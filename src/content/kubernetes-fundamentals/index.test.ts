@@ -3,6 +3,7 @@ import { kubernetesFundamentals } from './index';
 import { domains, findConceptById } from '../cloud-fundamentals/index';
 import { conceptLoaders, createConceptContentLoader, type LoadedConcept } from '../cloud-fundamentals/concept-loaders';
 import type { ConceptMeta, SimulationLab } from '../types';
+import { resolveNodeVisual, validateSceneVisuals } from '../../engines/visualization/visual-resolver';
 
 const allConcepts: ConceptMeta[] = kubernetesFundamentals.categories.flatMap((c) => c.concepts);
 
@@ -207,5 +208,108 @@ describe('Slice 3D loaded content & cross-reference integrity', () => {
     expect(new Set(allLessonIds).size).toBe(allLessonIds.length);
     expect(new Set(allLabIds).size).toBe(allLabIds.length);
     expect(allLabIds.filter((id) => allLessonIds.includes(id))).toEqual([]);
+  });
+});
+
+describe('Kubernetes visualization validation across Slices 3A–3D', () => {
+  const sliceGroups = [
+    {
+      name: 'Slice 3A',
+      categories: ['foundations', 'architecture', 'workloads', 'networking', 'configuration'],
+    },
+    {
+      name: 'Slice 3B',
+      categories: ['pod-lifecycle', 'scheduling', 'resource-management', 'scaling', 'deployment-strategies'],
+    },
+    {
+      name: 'Slice 3C',
+      categories: [
+        'networking-internals',
+        'ingress-and-traffic',
+        'network-security',
+        'identity-and-access',
+        'workload-security',
+      ],
+    },
+    {
+      name: 'Slice 3D',
+      categories: [
+        'storage-fundamentals',
+        'storage-internals',
+        'stateful-workloads',
+        'data-reliability',
+        'storage-operations',
+      ],
+    },
+  ] as const;
+
+  let loadedAll: LoadedConcept[] = [];
+
+  beforeAll(async () => {
+    const loader = createConceptContentLoader(conceptLoaders);
+    loadedAll = await Promise.all(allConcepts.map((c) => loader.load(c.id)));
+  });
+
+  it('discovers real scenes across all four slices (3A, 3B, 3C, and 3D)', () => {
+    const loadedById = new Map(loadedAll.map((c) => [c.conceptId, c]));
+
+    for (const slice of sliceGroups) {
+      const sliceConceptIds = kubernetesFundamentals.categories
+        .filter((c) => (slice.categories as readonly string[]).includes(c.id))
+        .flatMap((c) => c.concepts.map((con) => con.id));
+
+      const scenes = sliceConceptIds.flatMap((id) =>
+        (loadedById.get(id)?.lessons ?? []).flatMap((l) => (l.visualization ? [l.visualization] : [])),
+      );
+      expect(scenes.length, `${slice.name} should have discovered visualizations`).toBeGreaterThan(0);
+    }
+  });
+
+  it('every visualization across Slices 3A–3D is valid under the ADR-009 visual model and resolves to generic primitives', () => {
+    const seenSceneIds = new Set<string>();
+
+    for (const concept of loadedAll) {
+      for (const lesson of concept.lessons) {
+        const scene = lesson.visualization;
+        if (!scene) continue;
+        seenSceneIds.add(scene.id);
+
+        const visualResult = validateSceneVisuals(scene);
+        expect(visualResult.issues, `${concept.conceptId}:${scene.id}`).toEqual([]);
+        expect(visualResult.valid, `${concept.conceptId}:${scene.id}`).toBe(true);
+
+        for (const node of scene.nodes) {
+          const resolved = resolveNodeVisual(node, scene.visualContext);
+          expect(resolved.kind, `${scene.id}:${node.id}`).toBe('generic');
+          expect(resolved.primitive, `${scene.id}:${node.id}`).toBe(node.type);
+        }
+      }
+    }
+
+    expect(seenSceneIds.size).toBeGreaterThanOrEqual(25);
+  });
+
+  it('every visualization across Slices 3A–3D has non-empty states and valid edge/boundary node references', () => {
+    for (const concept of loadedAll) {
+      for (const lesson of concept.lessons) {
+        const scene = lesson.visualization;
+        if (!scene) continue;
+
+        expect(scene.states.length, `${concept.conceptId}:${scene.id}`).toBeGreaterThan(0);
+        const nodeIds = new Set(scene.nodes.map((n) => n.id));
+        for (const edge of scene.edges) {
+          expect(
+            nodeIds.has(edge.source) && nodeIds.has(edge.target),
+            `${scene.id}:${edge.id}`,
+          ).toBe(true);
+        }
+        for (const boundary of scene.boundaries ?? []) {
+          expect(boundary.nodeIds.length, `${scene.id}:${boundary.id}`).toBeGreaterThan(0);
+          for (const id of boundary.nodeIds) {
+            expect(nodeIds.has(id), `${scene.id}:${boundary.id}:${id}`).toBe(true);
+          }
+        }
+      }
+    }
   });
 });

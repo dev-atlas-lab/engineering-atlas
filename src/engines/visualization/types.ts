@@ -4,6 +4,36 @@
 // concept actually needs one (docs/M1B_DESIGN_DECISIONS.md §2.2 reasoning,
 // carried into the M2 implementation plan).
 
+import type { ComponentAssetId } from './assets/asset-registry';
+
+export const PROVIDER_VISUAL_SYSTEMS = ['aws', 'azure', 'kubernetes'] as const;
+
+/** Cloud/platform visual systems supported for opt-in official iconography (ADR-009). */
+export type ProviderVisualSystem = (typeof PROVIDER_VISUAL_SYSTEMS)[number];
+
+/** Visual system for a node or single-system scene. */
+export type VisualSystem = 'generic' | ProviderVisualSystem;
+
+/**
+ * Scene-level visual context (ADR-009). Strict discriminated union so invalid
+ * combinations (such as a single provider paired with a `systems` array, or
+ * `'mixed'` with fewer than two provider systems) cannot be represented.
+ */
+export type VisualContext =
+  | { readonly system: 'generic' }
+  | { readonly system: ProviderVisualSystem }
+  | {
+      readonly system: 'mixed';
+      readonly systems: readonly [
+        ProviderVisualSystem,
+        ProviderVisualSystem,
+        ...ProviderVisualSystem[],
+      ];
+    };
+
+/** Provider-qualified `<provider>:<asset-name>` identifier (e.g. `'kubernetes:pod'`). */
+export type QualifiedAssetId = `${ProviderVisualSystem}:${string}`;
+
 export type ScenePrimitive =
   | 'server'
   | 'database'
@@ -32,6 +62,10 @@ export interface SceneNode {
   position: { x: number; y: number };
   data: Record<string, string | number | boolean>;
   status?: 'active' | 'inactive' | 'error';
+  /** Optional provider-qualified official asset ID (ADR-009). Omit to render
+   *  the generic ScenePrimitive. Provider identity is derived from the ID
+   *  prefix rather than duplicated on the node. */
+  asset?: ComponentAssetId;
 }
 
 /** The outcome a flow represents. Distinguishing these is a technical-accuracy
@@ -64,6 +98,7 @@ export interface SceneState {
   id: string;
   label: string;
   description: string;
+  /** `asset` is intentionally excluded: component identity does not change across timeline steps. */
   nodeOverrides?: Record<string, Partial<Pick<SceneNode, 'status' | 'data' | 'label'>>>;
   edgeOverrides?: Record<string, Partial<Pick<SceneEdge, 'animated' | 'label' | 'flow'>>>;
 }
@@ -75,6 +110,8 @@ export interface SceneDefinition {
   /** One-sentence accessible description, emitted as the SVG <desc>. Falls
    *  back to the title. */
   description?: string;
+  /** Optional visual system context (ADR-009). Omitted defaults to generic primitives. */
+  visualContext?: VisualContext;
   nodes: SceneNode[];
   edges: SceneEdge[];
   states: SceneState[]; // always at least one — states[0] is the initial view

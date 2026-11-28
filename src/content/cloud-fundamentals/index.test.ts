@@ -12,6 +12,7 @@ import {
 import { conceptLoaders, createConceptContentLoader, type LoadedConcept } from './concept-loaders';
 import { providers } from '../providers';
 import type { ChallengeLab, ConceptMeta, LabDefinition, Lesson, SimulationLab } from '../types';
+import { validateSceneVisuals } from '../../engines/visualization/visual-resolver';
 
 const validStatuses = ['available', 'in-development', 'coming-soon'];
 
@@ -261,6 +262,10 @@ describe('content schema validation — loaded concept content', () => {
         expect(boundary.nodeIds.length, `${scene.id}:${boundary.id}`).toBeGreaterThan(0);
         for (const id of boundary.nodeIds) expect(nodeIds.has(id), `${scene.id}:${boundary.id}:${id}`).toBe(true);
       }
+      // Provider visual invariants (ADR-009 Slice 1).
+      const visualResult = validateSceneVisuals(scene);
+      expect(visualResult.issues, scene.id).toEqual([]);
+      expect(visualResult.valid, scene.id).toBe(true);
     }
   });
 

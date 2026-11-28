@@ -105,19 +105,19 @@ Maintain a small, curated asset collection with strict separation between **runt
 ```text
 src/engines/visualization/
   assets/
+    asset-registry.ts
     MANIFEST.json
     ATTRIBUTIONS.md
     aws/
     azure/
     kubernetes/
-  asset-registry.ts
   visual-resolver.ts
 ```
 
 **Runtime vs. provenance separation:**
 
-- **`asset-registry.ts` (runtime — minimal):** Maps each `ComponentAssetId` to only what the browser needs to render:
-  - `url`: statically imported via Vite **`?url&no-inline`** (e.g. `import awsS3Url from './assets/aws/s3.svg?url&no-inline'`).
+- **`assets/asset-registry.ts` (runtime — minimal):** Maps each `ComponentAssetId` to only what the browser needs to render:
+  - `url`: statically imported via Vite **`?url&no-inline`** (e.g. `import awsS3Url from './aws/s3.svg?url&no-inline'`).
   - `opticalInset?`: optional bounded inset (`0 | 1 | 2` px) to optically normalize full-bleed square icons against silhouetted icons inside the fixed icon slot without modifying the vendor SVG.
   - `darkBackdrop?`: optional override (`'default' | 'none'`) when an icon explicitly opts out of the uniform dark-mode icon container.
   - The owning `ProviderVisualSystem` is derived from the `<provider>:` key prefix, never duplicated as a separate mutable property.
@@ -384,3 +384,8 @@ This ADR remains **`Proposed`**. It must not be promoted to `Accepted` — and n
 4. **Geometry and dark-mode container validation:** Confirm exact provider-icon slot dimensions (`20×20` / `24×24`), updated `SvgSequenceScene` actor box sizing, and the exact CSS token for the uniform dark-mode icon container against `#0a0a0a` surfaces.
 5. **Vercel rewrite and caching review:** Confirm whether `vercel.json` should exclude `/assets/*` from the SPA HTML rewrite and set explicit immutable `Cache-Control` headers as part of renderer implementation.
 6. **Follow-up documentation updates:** Once accepted and implemented, update [docs/SVG_VISUALIZATION_STANDARD.md](../SVG_VISUALIZATION_STANDARD.md) and [docs/ARCHITECTURE.md](../ARCHITECTURE.md) to document `visualContext`, `asset`, and asset governance. [ADR-008](ADR-008-svg-first-visualization.md) remains `Accepted` and requires no modification.
+
+### Implementation Progress Notes
+
+- **Slice 0 (Source & Licensing Audit):** Completed in [docs/architecture/provider-icon-source-audit.md](../architecture/provider-icon-source-audit.md) (PR #18).
+- **Slice 1 (Pure TypeScript Foundation):** Implemented strict `VisualContext` types in `src/engines/visualization/types.ts`, an empty runtime registry in `src/engines/visualization/assets/asset-registry.ts`, pure `resolveNodeVisual` and `validateSceneVisuals` in `src/engines/visualization/visual-resolver.ts`, and cross-domain scene validation covering Cloud Fundamentals and Kubernetes Slices 3A–3D. No vendor SVG assets, renderer changes, Vite/Vercel changes, or scene migrations are included in Slice 1.
