@@ -16,6 +16,7 @@ export const GEOMETRY = {
   nodeHeight2: 56, // two label lines
   nodePadX: 12,
   iconSize: 15,
+  providerIconSlot: 22,
   iconGap: 7,
   labelFont: 12,
   charWidth: 6.4, // estimate for the 12px system font (no DOM measurement in SVG)
@@ -197,9 +198,9 @@ export function wrapLabel(label: string): string[] {
   return line2 ? [line1, line2] : [line1];
 }
 
-/** Estimated pixel width of a node box that fits its label. */
-export function nodeWidth(lines: string[]): number {
+/** Estimated pixel width of a node box that fits its label and icon slot. */
+export function nodeWidth(lines: string[], iconSlotSize: number = GEOMETRY.iconSize): number {
   const longest = Math.max(...lines.map((l) => l.length));
-  const raw = GEOMETRY.iconSize + GEOMETRY.iconGap + longest * GEOMETRY.charWidth + GEOMETRY.nodePadX * 2;
+  const raw = iconSlotSize + GEOMETRY.iconGap + longest * GEOMETRY.charWidth + GEOMETRY.nodePadX * 2;
   return Math.round(Math.min(Math.max(raw, GEOMETRY.nodeMinWidth), GEOMETRY.nodeMaxWidth));
 }

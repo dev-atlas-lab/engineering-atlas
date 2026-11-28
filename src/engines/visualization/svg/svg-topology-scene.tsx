@@ -1,5 +1,6 @@
 import { useId } from 'react';
 import type { SceneDefinition } from '../types';
+import type { VisualAssetRegistry } from '../assets/asset-registry';
 import { layoutScene } from './svg-layout';
 import { SvgBoundary, SvgEdge, SvgNode } from './svg-primitives';
 import { SvgLegend } from './svg-legend';
@@ -9,6 +10,7 @@ interface SvgTopologySceneProps {
   stateIndex: number;
   selectedNodeId: string | null;
   onSelectNode: (nodeId: string | null) => void;
+  assetRegistry?: VisualAssetRegistry;
 }
 
 /**
@@ -17,8 +19,14 @@ interface SvgTopologySceneProps {
  * an accessible title/description and a legend. Boundaries render behind
  * edges, which render behind nodes, so node boxes and labels stay on top.
  */
-export function SvgTopologyScene({ scene, stateIndex, selectedNodeId, onSelectNode }: SvgTopologySceneProps) {
-  const layout = layoutScene(scene, stateIndex);
+export function SvgTopologyScene({
+  scene,
+  stateIndex,
+  selectedNodeId,
+  onSelectNode,
+  assetRegistry,
+}: SvgTopologySceneProps) {
+  const layout = layoutScene(scene, stateIndex, assetRegistry);
   const titleId = useId();
   const descId = useId();
 

@@ -1,6 +1,6 @@
 import type { KeyboardEvent } from 'react';
 import { cn } from '../../../lib/utils';
-import { primitiveIcons } from '../primitives';
+import { SvgVisualIcon } from '../asset-icon';
 import type { PlacedBoundary, PlacedEdge, PlacedNode } from './svg-layout';
 import { boundaryStyle, edgeStyle, GEOMETRY, nodeOpacity, nodeStyle } from './svg-tokens';
 
@@ -66,6 +66,12 @@ export function SvgEdge({ placed, active }: { placed: PlacedEdge; active: boolea
 
 // --- Node -------------------------------------------------------------------
 
+const STATUS_DOT_FILL = {
+  active: 'fill-success',
+  error: 'fill-error',
+  inactive: 'fill-text-muted',
+} as const;
+
 interface SvgNodeProps {
   placed: PlacedNode;
   selected: boolean;
@@ -73,13 +79,12 @@ interface SvgNodeProps {
 }
 
 export function SvgNode({ placed, selected, onSelect }: SvgNodeProps) {
-  const { node, rect, lines } = placed;
-  const Icon = primitiveIcons[node.type];
+  const { node, rect, lines, visual, iconSlotSize } = placed;
   const style = nodeStyle(node.status, selected);
 
   const iconX = rect.x + GEOMETRY.nodePadX;
-  const iconY = rect.y + rect.h / 2 - GEOMETRY.iconSize / 2;
-  const textX = iconX + GEOMETRY.iconSize + GEOMETRY.iconGap;
+  const iconY = rect.y + rect.h / 2 - iconSlotSize / 2;
+  const textX = iconX + iconSlotSize + GEOMETRY.iconGap;
   const firstLineY = lines.length > 1 ? rect.y + rect.h / 2 - 5 : rect.y + rect.h / 2 + 4;
 
   function handleKeyDown(event: KeyboardEvent<SVGGElement>) {
@@ -111,7 +116,14 @@ export function SvgNode({ placed, selected, onSelect }: SvgNodeProps) {
         strokeWidth={2}
       />
       <rect x={rect.x} y={rect.y} width={rect.w} height={rect.h} rx={8} strokeWidth={style.strokeWidth} className={cn(style.fill, style.stroke)} />
-      <Icon x={iconX} y={iconY} width={GEOMETRY.iconSize} height={GEOMETRY.iconSize} className={style.icon} aria-hidden />
+      <SvgVisualIcon
+        visual={visual}
+        x={iconX}
+        y={iconY}
+        size={iconSlotSize}
+        fallbackSize={GEOMETRY.iconSize}
+        iconClassName={style.icon}
+      />
       <text className="fill-text text-[12px] font-medium">
         {lines.map((line, i) => (
           <tspan key={line} x={textX} y={firstLineY + i * 14}>
@@ -119,8 +131,14 @@ export function SvgNode({ placed, selected, onSelect }: SvgNodeProps) {
           </tspan>
         ))}
       </text>
-      {node.status && node.status !== 'active' && (
-        <circle cx={rect.x + rect.w - 8} cy={rect.y + 8} r={3} className={node.status === 'error' ? 'fill-error' : 'fill-text-muted'} />
+      {node.status && (
+        <circle
+          cx={rect.x + rect.w - 8}
+          cy={rect.y + 8}
+          r={3}
+          data-status-indicator={node.status}
+          className={STATUS_DOT_FILL[node.status]}
+        />
       )}
     </g>
   );

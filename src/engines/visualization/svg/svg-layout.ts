@@ -3,6 +3,8 @@
 // No DOM and no React — so it is unit-testable and deterministic.
 
 import { resolveSceneAtState, type SceneBoundary, type SceneDefinition, type SceneEdge, type SceneNode } from '../types';
+import { ASSET_REGISTRY, type VisualAssetRegistry } from '../assets/asset-registry';
+import { resolveNodeVisual, type ResolvedNodeVisual } from '../visual-resolver';
 import { GEOMETRY, nodeWidth, wrapLabel } from './svg-tokens';
 
 export interface Rect {
@@ -16,6 +18,8 @@ export interface PlacedNode {
   node: SceneNode;
   rect: Rect;
   lines: string[];
+  visual: ResolvedNodeVisual;
+  iconSlotSize: number;
 }
 
 export interface PlacedEdge {
@@ -56,14 +60,20 @@ function centerToBorder(rect: Rect, towardX: number, towardY: number): { x: numb
   return { x: cx + dx * t, y: cy + dy * t };
 }
 
-export function layoutScene(scene: SceneDefinition, stateIndex: number): SceneLayout {
+export function layoutScene(
+  scene: SceneDefinition,
+  stateIndex: number,
+  assetRegistry: VisualAssetRegistry = ASSET_REGISTRY,
+): SceneLayout {
   const { nodes, edges } = resolveSceneAtState(scene, stateIndex);
 
   const placed: PlacedNode[] = nodes.map((node) => {
     const lines = wrapLabel(node.label);
-    const w = nodeWidth(lines);
+    const visual = resolveNodeVisual(node, scene.visualContext, assetRegistry);
+    const iconSlotSize = visual.kind === 'asset' ? GEOMETRY.providerIconSlot : GEOMETRY.iconSize;
+    const w = nodeWidth(lines, iconSlotSize);
     const h = lines.length > 1 ? GEOMETRY.nodeHeight2 : GEOMETRY.nodeHeight1;
-    return { node, rect: { x: node.position.x, y: node.position.y, w, h }, lines };
+    return { node, rect: { x: node.position.x, y: node.position.y, w, h }, lines, visual, iconSlotSize };
   });
   const byId = new Map(placed.map((p) => [p.node.id, p]));
 

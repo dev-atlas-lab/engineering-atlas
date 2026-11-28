@@ -47,6 +47,8 @@ All conventions live in `src/engines/visualization/svg/svg-tokens.ts`. Do not ha
 
 **Node kinds** (`ScenePrimitive`, icon from `primitives.ts`): actors (`client`, `user`), compute (`server`, `function`, `host`), data (`database`, `storage`, `queue`), security (`key`, `secret`, `policy`, `firewall`), identity (`identity`), network (`gateway`, `loadbalancer`, `network`), infrastructure (`region`, `availabilityZone`, `scope`).
 
+**Provider-specific iconography (ADR-009, `Proposed`):** The renderer supports opt-in external SVG assets via `scene.visualContext` and `node.asset`, resolved through `resolveNodeVisual()` (`src/engines/visualization/visual-resolver.ts`) and rendered as external `<image href>` / `<img>` elements via `SvgVisualIcon` / `HtmlVisualIcon` (`src/engines/visualization/asset-icon.tsx`) with automatic `onError` fallback to the node's semantic `ScenePrimitive`. Generic `15 px` primitives remain the default; provider assets use a dedicated slot (`22 px` in topology, `20 px` in sequence), never inline vendor SVG markup, and never use `currentColor` for status. The production `ASSET_REGISTRY` currently ships empty — no real AWS, Azure, or Kubernetes vendor SVGs are registered yet.
+
 **Edges.** `edgeType` sets the base line: `dependency` is a structural "contains / belongs to" (dashed, no arrow); `request` / `response` / `data` are communicating links (solid, arrow); `network` is a network link (dotted). `flow` sets the **outcome**, and this is a technical-accuracy requirement:
 
 | `flow` | Means | Looks like |
