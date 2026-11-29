@@ -147,8 +147,22 @@ describe('Slice 2 — Topology SVG renderer integration', () => {
       ...k8sTopologyScene,
       visualContext: { system: 'kubernetes' },
       nodes: [
-        { id: 'unreg', type: 'storage', label: 'Unregistered PVC', position: { x: 0, y: 0 }, data: {}, asset: 'kubernetes:pvc' },
-        { id: 'wrong', type: 'storage', label: 'Wrong Provider', position: { x: 220, y: 0 }, data: {}, asset: 'aws:s3' },
+        {
+          id: 'unreg',
+          type: 'storage',
+          label: 'Unregistered PVC',
+          position: { x: 0, y: 0 },
+          data: {},
+          asset: 'kubernetes:unregistered-resource' as SceneDefinition['nodes'][number]['asset'],
+        },
+        {
+          id: 'wrong',
+          type: 'storage',
+          label: 'Wrong Provider',
+          position: { x: 220, y: 0 },
+          data: {},
+          asset: 'aws:s3' as SceneDefinition['nodes'][number]['asset'],
+        },
       ],
       edges: [],
     };
@@ -243,10 +257,11 @@ describe('Slice 2 — Sequence scene actor header geometry & fallback', () => {
         stateIndex={0}
         selectedNodeId={null}
         onSelectNode={() => {}}
+        assetRegistry={{}}
       />,
     );
     const svg = container.querySelector('svg')!;
-    // Empty production ASSET_REGISTRY -> all actors generic -> 2 × 180 = 360.
+    // Empty registry -> all actors generic -> 2 × 180 = 360.
     expect(svg.getAttribute('width')).toBe('360');
     expect(container.querySelectorAll('image')).toHaveLength(0);
   });
@@ -284,5 +299,51 @@ describe('Slice 2 — Inspector and VisualizationRegion integration', () => {
     await user.click(screen.getByRole('button', { name: 'Web Pod — select to inspect' }));
     expect(screen.getByRole('heading', { name: 'Web Pod' })).toBeInTheDocument();
     expect(container.querySelector('img')?.getAttribute('src')).toBe(syntheticIconUrl);
+  });
+});
+
+describe('Slice 3 — Production Kubernetes ASSET_REGISTRY renderer integration', () => {
+  it('renders real curated Kubernetes assets from the default production registry without inline data URIs', () => {
+    const { container } = render(
+      <SvgTopologyScene
+        scene={k8sTopologyScene}
+        stateIndex={0}
+        selectedNodeId={null}
+        onSelectNode={() => {}}
+      />,
+    );
+
+    const podImg = container.querySelector('[data-asset-id="kubernetes:pod"] image')!;
+    const svcImg = container.querySelector('[data-asset-id="kubernetes:service"] image')!;
+    expect(podImg).toBeTruthy();
+    expect(svcImg).toBeTruthy();
+    expect(podImg.getAttribute('href')).toContain('pod.svg');
+    expect(podImg.getAttribute('href')?.startsWith('data:')).toBe(false);
+    expect(podImg.getAttribute('preserveAspectRatio')).toBe('xMidYMid meet');
+    expect(svcImg.getAttribute('href')).toContain('svc.svg');
+
+    // Runtime load error on a real registered asset falls back cleanly to Lucide.
+    fireEvent.error(podImg);
+    expect(container.querySelector('[data-asset-id="kubernetes:pod"]')).toBeNull();
+    expect(screen.getByText('Web Pod')).toBeInTheDocument();
+    expect(container.querySelector('[data-status-indicator="error"]')).toBeTruthy();
+  });
+
+  it('keeps generic scenes generic even when nodes reference registered Kubernetes assets', () => {
+    const genericWithAssets: SceneDefinition = {
+      ...k8sTopologyScene,
+      visualContext: { system: 'generic' },
+    };
+    const { container } = render(
+      <SvgTopologyScene
+        scene={genericWithAssets}
+        stateIndex={0}
+        selectedNodeId={null}
+        onSelectNode={() => {}}
+      />,
+    );
+
+    expect(container.querySelectorAll('image')).toHaveLength(0);
+    expect(container.querySelectorAll('g[role="button"] svg')).toHaveLength(3);
   });
 });

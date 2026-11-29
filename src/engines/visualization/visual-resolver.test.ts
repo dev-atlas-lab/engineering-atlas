@@ -1,16 +1,18 @@
 import { describe, it, expect } from 'vitest';
-import type { SceneDefinition, SceneNode, SceneState, VisualContext } from './types';
-import type { VisualAssetRegistry } from './assets/asset-registry';
-import { resolveNodeVisual, validateSceneVisuals } from './visual-resolver';
+import type { QualifiedAssetId, SceneNode, SceneState, VisualContext } from './types';
+import { ASSET_REGISTRY, type VisualAssetRegistry } from './assets/asset-registry';
+import { resolveNodeVisual, validateSceneVisuals, type ValidatableScene } from './visual-resolver';
 
 const TEST_REGISTRY: VisualAssetRegistry = {
   'kubernetes:pod': { url: '/fixtures/k8s-pod.svg', opticalInset: 1 },
-  'kubernetes:pvc': { url: '/fixtures/k8s-pvc.svg' },
+  'kubernetes:persistent-volume-claim': { url: '/fixtures/k8s-pvc.svg' },
   'aws:s3': { url: '/fixtures/aws-s3.svg', opticalInset: 2, darkBackdrop: 'none' },
   'azure:blob-storage': { url: '/fixtures/azure-blob.svg' },
 };
 
-function makeNode(overrides: Partial<SceneNode> = {}): SceneNode {
+type TestNode = Omit<SceneNode, 'asset'> & { asset?: QualifiedAssetId };
+
+function makeNode(overrides: Partial<TestNode> = {}): TestNode {
   return {
     id: 'n1',
     type: 'server',
@@ -21,14 +23,10 @@ function makeNode(overrides: Partial<SceneNode> = {}): SceneNode {
   };
 }
 
-function makeScene(overrides: Partial<SceneDefinition> = {}): SceneDefinition {
+function makeScene(overrides: Partial<ValidatableScene> = {}): ValidatableScene {
   return {
     id: 'test-scene',
-    type: 'topology',
-    title: 'Test scene',
     nodes: [makeNode()],
-    edges: [],
-    states: [{ id: 's0', label: 'Initial', description: 'Initial state' }],
     ...overrides,
   };
 }
@@ -101,6 +99,19 @@ describe('resolveNodeVisual', () => {
     });
   });
 
+  it('resolves curated Kubernetes assets from the default production ASSET_REGISTRY', () => {
+    const pod = makeNode({ type: 'function', asset: 'kubernetes:pod' });
+    const resolved = resolveNodeVisual(pod, { system: 'kubernetes' });
+
+    expect(resolved).toEqual({
+      kind: 'asset',
+      primitive: 'function',
+      assetId: 'kubernetes:pod',
+      provider: 'kubernetes',
+      asset: ASSET_REGISTRY['kubernetes:pod'],
+    });
+  });
+
   it('resolves registered assets from declared providers in a mixed visualContext', () => {
     const mixed: VisualContext = { system: 'mixed', systems: ['aws', 'azure'] };
 
@@ -143,13 +154,20 @@ describe('resolveNodeVisual', () => {
     });
   });
 
-  it('falls back to generic when an asset is missing from the registry (including the empty production registry)', () => {
-    const pod = makeNode({ type: 'function', asset: 'kubernetes:pod' });
+  it('falls back to generic when an asset is missing from the registry (production or injected)', () => {
+    const unregisteredK8s = makeNode({ type: 'function', asset: 'kubernetes:unregistered-widget' });
 
-    // Default production ASSET_REGISTRY is empty in Slice 1.
-    expect(resolveNodeVisual(pod, { system: 'kubernetes' })).toEqual({
+    expect(resolveNodeVisual(unregisteredK8s, { system: 'kubernetes' })).toEqual({
       kind: 'generic',
       primitive: 'function',
+      fallbackReason: 'asset-not-registered',
+    });
+
+    // Deferred AWS assets remain unregistered in production ASSET_REGISTRY.
+    const deferredAws = makeNode({ type: 'storage', asset: 'aws:s3' });
+    expect(resolveNodeVisual(deferredAws, { system: 'aws' })).toEqual({
+      kind: 'generic',
+      primitive: 'storage',
       fallbackReason: 'asset-not-registered',
     });
 
@@ -194,12 +212,13 @@ describe('validateSceneVisuals', () => {
       visualContext: { system: 'kubernetes' },
       nodes: [
         makeNode({ id: 'pod', type: 'function', asset: 'kubernetes:pod' }),
-        makeNode({ id: 'pvc', type: 'policy', asset: 'kubernetes:pvc' }),
+        makeNode({ id: 'pvc', type: 'policy', asset: 'kubernetes:persistent-volume-claim' }),
         makeNode({ id: 'backing', type: 'storage' }),
       ],
     });
 
     expect(validateSceneVisuals(scene, TEST_REGISTRY)).toEqual({ valid: true, issues: [] });
+    expect(validateSceneVisuals(scene)).toEqual({ valid: true, issues: [] });
   });
 
   it('accepts valid mixed scenes with two distinct providers and generic actors', () => {
@@ -260,16 +279,15 @@ describe('validateSceneVisuals', () => {
   it('rejects unregistered assets and malformed asset IDs', () => {
     const unregistered = makeScene({
       visualContext: { system: 'kubernetes' },
-      nodes: [makeNode({ id: 'pod', type: 'function', asset: 'kubernetes:pod' })],
+      nodes: [makeNode({ id: 'widget', type: 'function', asset: 'kubernetes:unregistered-widget' })],
     });
-    // Empty default ASSET_REGISTRY rejects any asset reference in Slice 1.
     const unregResult = validateSceneVisuals(unregistered);
     expect(unregResult.valid).toBe(false);
     expect(unregResult.issues.map((i) => i.code)).toEqual(['unregistered-asset']);
 
     const malformed = makeScene({
       visualContext: { system: 'aws' },
-      nodes: [makeNode({ id: 'bad', type: 'server', asset: 'bad-id' as SceneNode['asset'] })],
+      nodes: [makeNode({ id: 'bad', type: 'server', asset: 'bad-id' as QualifiedAssetId })],
     });
     const malformedResult = validateSceneVisuals(malformed, TEST_REGISTRY);
     expect(malformedResult.valid).toBe(false);

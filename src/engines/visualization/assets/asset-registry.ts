@@ -6,15 +6,31 @@
 //   `<provider>:<name>` key prefix rather than duplicated as a property.
 // - Licensing, upstream package versions/SHAs, source filenames, and
 //   attribution notices live in docs/architecture/provider-icon-source-audit.md
-//   and (once assets are added) assets/MANIFEST.json + assets/ATTRIBUTIONS.md.
+//   and per-provider MANIFEST.json + ATTRIBUTIONS.md files.
 //
-// Slice 1 intentionally ships an empty registry with zero vendor SVG assets.
+// Slice 3 registers the curated Kubernetes pilot set (13 unlabeled SVGs from
+// kubernetes/community @ a620d469b204a55912856084eae1f92a299b4852) using Vite
+// `?url&no-inline` imports. AWS, Azure, and Microsoft Entra remain deferred.
 
 import {
   PROVIDER_VISUAL_SYSTEMS,
   type ProviderVisualSystem,
   type QualifiedAssetId,
 } from '../types';
+
+import kubernetesConfigMapUrl from './kubernetes/cm.svg?url&no-inline';
+import kubernetesDeploymentUrl from './kubernetes/deploy.svg?url&no-inline';
+import kubernetesDaemonSetUrl from './kubernetes/ds.svg?url&no-inline';
+import kubernetesIngressUrl from './kubernetes/ing.svg?url&no-inline';
+import kubernetesNodeUrl from './kubernetes/node.svg?url&no-inline';
+import kubernetesNamespaceUrl from './kubernetes/ns.svg?url&no-inline';
+import kubernetesPodUrl from './kubernetes/pod.svg?url&no-inline';
+import kubernetesPersistentVolumeUrl from './kubernetes/pv.svg?url&no-inline';
+import kubernetesPersistentVolumeClaimUrl from './kubernetes/pvc.svg?url&no-inline';
+import kubernetesStorageClassUrl from './kubernetes/sc.svg?url&no-inline';
+import kubernetesSecretUrl from './kubernetes/secret.svg?url&no-inline';
+import kubernetesStatefulSetUrl from './kubernetes/sts.svg?url&no-inline';
+import kubernetesServiceUrl from './kubernetes/svc.svg?url&no-inline';
 
 /** Bounded inset (px) inside the fixed provider-icon slot for optical balance. */
 export type AssetOpticalInset = 0 | 1 | 2;
@@ -24,7 +40,7 @@ export type AssetDarkBackdrop = 'default' | 'none';
 
 /** Minimal runtime metadata required to render a registered SVG asset. */
 export interface VisualAssetMetadata {
-  /** Static asset URL (emitted via Vite `?url&no-inline` when assets are added). */
+  /** Static asset URL (emitted via Vite `?url&no-inline`). */
   readonly url: string;
   /** Optional bounded optical inset (px) inside the provider-icon slot. */
   readonly opticalInset?: AssetOpticalInset;
@@ -37,19 +53,32 @@ export type VisualAssetRegistry = Readonly<Partial<Record<QualifiedAssetId, Visu
 
 /**
  * Production runtime registry of curated official SVG assets.
- * Intentionally empty in Slice 1 — an empty registry is a valid production
- * state in which all scenes fall back cleanly to generic primitives.
+ * Only assets with verified provenance from the Slice 0 audit are registered.
  */
-export const ASSET_REGISTRY = Object.freeze({}) as Readonly<Record<never, VisualAssetMetadata>>;
+export const ASSET_REGISTRY = Object.freeze({
+  'kubernetes:pod': Object.freeze({ url: kubernetesPodUrl }),
+  'kubernetes:deployment': Object.freeze({ url: kubernetesDeploymentUrl }),
+  'kubernetes:statefulset': Object.freeze({ url: kubernetesStatefulSetUrl }),
+  'kubernetes:daemonset': Object.freeze({ url: kubernetesDaemonSetUrl }),
+  'kubernetes:service': Object.freeze({ url: kubernetesServiceUrl }),
+  'kubernetes:ingress': Object.freeze({ url: kubernetesIngressUrl }),
+  'kubernetes:configmap': Object.freeze({ url: kubernetesConfigMapUrl }),
+  'kubernetes:secret': Object.freeze({ url: kubernetesSecretUrl }),
+  'kubernetes:persistent-volume': Object.freeze({ url: kubernetesPersistentVolumeUrl }),
+  'kubernetes:persistent-volume-claim': Object.freeze({ url: kubernetesPersistentVolumeClaimUrl }),
+  'kubernetes:storage-class': Object.freeze({ url: kubernetesStorageClassUrl }),
+  'kubernetes:node': Object.freeze({ url: kubernetesNodeUrl }),
+  'kubernetes:namespace': Object.freeze({ url: kubernetesNamespaceUrl }),
+} as const satisfies VisualAssetRegistry);
 
-/** Asset IDs currently registered in `ASSET_REGISTRY` (`never` while empty in Slice 1). */
+/** Asset IDs currently registered in `ASSET_REGISTRY`. */
 export type RegisteredAssetId = keyof typeof ASSET_REGISTRY;
 
 /**
  * Provider-qualified asset ID accepted by `SceneNode.asset`.
- * Narrows automatically to `RegisteredAssetId` once official assets are
- * registered; remains `QualifiedAssetId` while `ASSET_REGISTRY` is empty so
- * foundation tests and validators stay strongly typed without casts.
+ * Automatically narrows to `RegisteredAssetId` whenever `ASSET_REGISTRY` has
+ * registered entries, preventing production scenes from referencing
+ * unregistered or deferred provider assets at compile time.
  */
 export type ComponentAssetId = [RegisteredAssetId] extends [never]
   ? QualifiedAssetId
