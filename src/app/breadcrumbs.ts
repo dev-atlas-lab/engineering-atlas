@@ -1,4 +1,5 @@
-import { findDomain, findCategory, findConcept } from '../content/cloud-fundamentals';
+import { findDomain, findCategory, findConcept } from '../content/registry';
+import { findLearningPath } from '../content/paths';
 
 export interface BreadcrumbItem {
   label: string;
@@ -11,8 +12,20 @@ export function resolveBreadcrumbs(params: {
   conceptId?: string;
   lessonId?: string;
   labId?: string;
+  pathId?: string;
 }): BreadcrumbItem[] {
   const crumbs: BreadcrumbItem[] = [];
+
+  if (params.pathId) {
+    const learningPath = findLearningPath(params.pathId);
+    if (!learningPath) return crumbs;
+    const pathDomain = findDomain(learningPath.domainId);
+    if (pathDomain) {
+      crumbs.push({ label: pathDomain.title, path: `/${pathDomain.id}` });
+    }
+    crumbs.push({ label: learningPath.title, path: `/paths/${learningPath.id}` });
+    return crumbs;
+  }
 
   if (!params.domainId) return crumbs;
 

@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 import { Link, useParams } from 'react-router';
-import { findConcept, findLessonMeta } from '../content/cloud-fundamentals';
+import { findConcept, findLessonMeta } from '../content/registry';
 import type { Lesson } from '../content/types';
 import { useConceptContent } from '../hooks/use-concept-content';
 import { LessonNav } from '../app/layout/lesson-nav';

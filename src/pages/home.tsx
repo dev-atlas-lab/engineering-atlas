@@ -1,6 +1,7 @@
 import { Link } from 'react-router';
-import { BookOpen } from 'lucide-react';
-import { domains } from '../content/cloud-fundamentals';
+import { BookOpen, Route } from 'lucide-react';
+import { domains } from '../content/registry';
+import { learningPaths } from '../content/paths';
 import { countConceptsByStatus, formatStatusSummary } from '../content/status';
 
 export default function HomePage() {
@@ -48,6 +49,37 @@ export default function HomePage() {
           ))}
         </div>
       </div>
+
+      {learningPaths.length > 0 && (
+        <div className="mt-10">
+          <h2 className="text-xs font-medium uppercase tracking-wider text-text-muted">
+            Learning Paths
+          </h2>
+          <div className="mt-4 space-y-3">
+            {learningPaths.map((path) => (
+              <Link
+                key={path.id}
+                to={`/paths/${path.id}`}
+                className="group block rounded-lg border border-border p-5 transition-colors hover:border-accent hover:bg-bg-subtle"
+              >
+                <div className="flex items-start gap-3">
+                  <Route className="mt-0.5 size-5 shrink-0 text-text-muted transition-colors group-hover:text-accent" />
+                  <div>
+                    <h3 className="text-[15px] font-medium text-text">{path.title}</h3>
+                    <p className="mt-1 text-[13px] leading-relaxed text-text-secondary">
+                      {path.description}
+                    </p>
+                    <p className="mt-2 text-[13px] text-text-muted">
+                      {path.modules.length} modules &middot;{' '}
+                      {path.modules.reduce((sum, m) => sum + m.steps.length, 0)} steps
+                    </p>
+                  </div>
+                </div>
+              </Link>
+            ))}
+          </div>
+        </div>
+      )}
     </div>
   );
 }

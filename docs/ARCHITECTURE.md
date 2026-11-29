@@ -204,45 +204,47 @@ Stores are independent. No store imports another store. Cross-store coordination
 ## Content Pipeline
 
 ```
-src/content/<domain>/
-  │
-  ├── Metadata (eager, in the entry bundle)
-  │     index.ts, */index.ts, */meta.ts
-  │     domains, categories, ConceptMeta, LessonMeta[], LabMeta[]
-  │     → Home, domain/category pages, badges, breadcrumbs, lesson nav
-  │
-  └── Concept content (lazy, one chunk per concept)
-        */<concept>.ts (+ <concept>.scenes.ts, simulation views)
-        lesson bodies, scenes, labs, knowledge checks, simulations
-        → loaded by concept-loaders.ts when a concept, lesson or lab is opened
+src/content/
+  ├── registry.ts             Domain-neutral eager metadata index (ADR-011 Slice A)
+  ├── loaders.ts              Domain-neutral per-concept dynamic import registry (ADR-007 / ADR-011 Slice A)
+  ├── paths.ts                Eager LearningPath overlays referencing concepts/labs by ID (ADR-011 Slice A)
+  └── <domain>/
+        ├── Metadata (eager, in the entry bundle)
+        │     domain.ts / index.ts, */index.ts, */meta.ts
+        │     domains, categories, ConceptMeta, LessonMeta[], LabMeta[]
+        │     → Home, domain/category/path pages, badges, breadcrumbs, lesson nav, prerequisites
+        │
+        └── Concept content (lazy, one chunk per concept)
+              domain-loaders.ts, */<concept>.ts (+ <concept>.scenes.ts, simulation views)
+              lesson bodies (including optional lazy-safe activityRefs), scenes, labs, knowledge checks, simulations
+              → loaded through src/content/loaders.ts when a concept, lesson or lab is opened
 ```
 
 Content is code: no CMS, no content API. "Lazy" means a dynamic `import()` of a module bundled at build time from the same origin. Nothing is fetched from anywhere else.
 
 - **Metadata is the single source of truth** for ids, titles, order and status. Content modules hold bodies keyed by id, and the loader checks that both sides list exactly the same ids.
-- **Metadata never imports content.** A test reads the metadata files' source and fails if they import a content module.
+- **Metadata never imports content.** Tests read the metadata and registry files' source and fail if they import a content module or loader.
 - **Loading:**
   - `conceptContentLoader` caches each concept once it loads, and concurrent requests share one load. A failure is not cached.
   - Failures are typed as `ContentLoadError`.
   - `useConceptContent(conceptId)` turns a load into `loading` / `ready` / `error` state for a page and ignores results for a concept the user has already navigated away from.
-- **Pages:** lesson and lab pages render their heading, breadcrumbs and navigation from metadata straight away, then render the body when it loads. Discovery pages never load concept content.
+- **Pages:** lesson and lab pages render their heading, breadcrumbs and `LessonNav` from metadata straight away, then render the body when it loads. Discovery and Learning Path overview pages never load concept content.
 - **Recovery:** a failed download offers a full page reload. Chromium caches a failed dynamic import for the life of the page, so retrying in place cannot work.
 
-See `docs/decisions/ADR-007-per-concept-content-loading.md`.
+See `docs/decisions/ADR-007-per-concept-content-loading.md` and `docs/decisions/ADR-011-learning-progress-and-path-model.md` (Slice A implemented; progress v2 planned for Slice E).
 
 ---
 
 ## Routing
 
 ```
-/                                   → Home / Domain Explorer
-/domains/:domainId                  → Domain overview
-/domains/:domainId/:categoryId      → Category overview
-/concepts/:conceptId                → Concept (default lesson)
-/concepts/:conceptId/lessons/:id    → Specific lesson
-/concepts/:conceptId/providers/:id  → Provider implementation
-/concepts/:conceptId/compare        → Provider comparison
-/concepts/:conceptId/labs/:id       → Lab
+/                                                 → Home / Domain Explorer
+/paths/:pathId                                    → LearningPath overview (Slice A)
+/:domainId                                        → Domain overview
+/:domainId/:categoryId                            → Category overview
+/:domainId/:categoryId/:conceptId                 → Concept overview (with prerequisites & related links)
+/:domainId/:categoryId/:conceptId/:lessonId       → Specific lesson
+/:domainId/:categoryId/:conceptId/labs/:labId     → Lab (with LessonNav)
 ```
 
 ---

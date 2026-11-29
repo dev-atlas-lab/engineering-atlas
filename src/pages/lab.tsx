@@ -1,9 +1,10 @@
 import { Link, useParams } from 'react-router';
 import { Clock, FlaskConical } from 'lucide-react';
-import { findConcept, findLabMeta } from '../content/cloud-fundamentals';
-import type { LoadedConcept } from '../content/cloud-fundamentals/concept-loaders';
+import { findConcept, findLabMeta } from '../content/registry';
+import type { LoadedConcept } from '../content/loaders';
 import type { LabDefinition, SimulationLab, HandsOnLab, ChallengeLab } from '../content/types';
 import { useConceptContent } from '../hooks/use-concept-content';
+import { LessonNav } from '../app/layout/lesson-nav';
 import { ContentLoadErrorPanel, ContentLoading } from '../components/content-status';
 import { LabPrerequisites } from '../engines/lab/lab-prerequisites';
 import { HandsOnLabView } from '../engines/lab/hands-on-lab-view';
@@ -58,24 +59,28 @@ export default function LabPage() {
   const lab = content.status === 'ready' ? content.concept.labs.find((l) => l.id === labMeta.id) : undefined;
 
   return (
-    <div className="max-w-2xl">
-      <h1 className="mb-2 flex items-center gap-2 text-2xl font-semibold text-text">
-        <FlaskConical aria-hidden className="size-5 text-text-muted" />
-        {labMeta.title}
-      </h1>
+    <div className="flex flex-col gap-6 lg:flex-row">
+      <LessonNav domainId={domainId} categoryId={categoryId} concept={concept} activeLabId={labMeta.id} />
 
-      {content.status === 'error' && (
-        <ContentLoadErrorPanel error={content.error} backTo={base} backLabel={`Back to ${concept.title}`} />
-      )}
-      {(content.status === 'loading' || content.status === 'idle') && <ContentLoading label="Loading lab…" />}
-      {/* Keyed by lab so moving between labs resets simulation params and
-          challenge answers instead of carrying the previous lab's state over. */}
-      {content.status === 'ready' && lab && <LabBodyView key={lab.id} lab={lab} concept={content.concept} />}
+      <div className="min-w-0 max-w-2xl flex-1">
+        <h1 className="mb-2 flex items-center gap-2 text-2xl font-semibold text-text">
+          <FlaskConical aria-hidden className="size-5 text-text-muted" />
+          {labMeta.title}
+        </h1>
 
-      <div className="mt-6 border-t border-border-subtle pt-4 text-[13px]">
-        <Link to={base} className="font-medium text-accent hover:text-accent-hover">
-          ← Back to {concept.title}
-        </Link>
+        {content.status === 'error' && (
+          <ContentLoadErrorPanel error={content.error} backTo={base} backLabel={`Back to ${concept.title}`} />
+        )}
+        {(content.status === 'loading' || content.status === 'idle') && <ContentLoading label="Loading lab…" />}
+        {/* Keyed by lab so moving between labs resets simulation params and
+            challenge answers instead of carrying the previous lab's state over. */}
+        {content.status === 'ready' && lab && <LabBodyView key={lab.id} lab={lab} concept={content.concept} />}
+
+        <div className="mt-6 border-t border-border-subtle pt-4 text-[13px]">
+          <Link to={base} className="font-medium text-accent hover:text-accent-hover">
+            ← Back to {concept.title}
+          </Link>
+        </div>
       </div>
     </div>
   );

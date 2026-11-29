@@ -1,10 +1,11 @@
 import { useEffect } from 'react';
 import { Link, useParams } from 'react-router';
-import { conceptContentLoader } from '../content/cloud-fundamentals/concept-loaders';
 import { Clock, Wrench } from 'lucide-react';
-import { findConcept, type ConceptStatus } from '../content/cloud-fundamentals';
+import { conceptContentLoader } from '../content/loaders';
+import { findConcept, type ConceptStatus } from '../content/registry';
 import { normalizeConceptStatus } from '../content/status';
 import { ConceptStatusBadge } from '../components/concept-status-badge';
+import { ConceptRelations } from '../components/concept-relations';
 import { LessonNav } from '../app/layout/lesson-nav';
 import { NotFound } from './not-found';
 
@@ -66,6 +67,11 @@ export default function ConceptPage() {
           <Icon className="mt-0.5 size-5 shrink-0 text-text-muted" />
           <p className="text-[13px] leading-relaxed text-text-secondary">{detail.description}</p>
         </div>
+
+        <ConceptRelations
+          prerequisites={concept.prerequisites}
+          relatedConcepts={concept.relatedConcepts}
+        />
       </div>
     );
   }
@@ -103,6 +109,11 @@ export default function ConceptPage() {
             Start: {firstLesson.title} →
           </Link>
         )}
+
+        <ConceptRelations
+          prerequisites={concept.prerequisites}
+          relatedConcepts={concept.relatedConcepts}
+        />
       </div>
     </div>
   );

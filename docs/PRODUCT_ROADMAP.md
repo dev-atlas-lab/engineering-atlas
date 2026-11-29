@@ -54,8 +54,8 @@ Proposed multi-domain architecture evolving Engineering Atlas along the **Learn 
 
 | Slice | Scope | Status |
 |---|---|---|
-| Design | Architecture audit, Learning Experience / Practice / Local Lab specs, 14-lab Kubernetes track blueprint, ADR-010 & ADR-011 | Proposed |
-| A | Domain-neutral content registry (`src/content/registry.ts`), `LearningPath` & activity reference types, `LabPage` `LessonNav`, prerequisite links | Planned |
+| Design | Architecture audit, Learning Experience / Practice / Local Lab specs, 14-lab Kubernetes track blueprint, ADR-010 & ADR-011 | Merged (`647927a`, PR #22) |
+| A | Domain-neutral content registry (`src/content/registry.ts`), loaders (`src/content/loaders.ts`), `LearningPath` & activity reference types (`src/content/paths.ts`, `/paths/:pathId`), `LabPage` `LessonNav`, prerequisite & related concept links | Implemented (pending merge) |
 | B | Practice Engine foundation (`src/engines/practice/`), shared copyable `CodeBlock`, deterministic YAML/JSON/CLI/code/debugging validators, `KnowledgeCheck` retry | Planned |
 | C | Local Lab Engine evolution (`HandsOnLabView` rendering descriptions/expected outputs/copy/download/troubleshooting/cleanup) + `progressStore` `totalTasks` bug fix | Planned |
 | D | Kubernetes Local Lab MVP (Modules 1–2: Labs 1–6 — Local setup, `kubectl`, Pods, YAML, Deployments, Services — paired with YAML/CLI practice) | Planned |

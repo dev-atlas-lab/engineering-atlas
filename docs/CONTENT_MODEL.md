@@ -249,6 +249,18 @@ Each concept is described in two places (see `docs/decisions/ADR-007-per-concept
 - **One loader entry per concept that has lessons.** Each is an explicit dynamic import in `concept-loaders.ts`. Coming-soon concepts have no entry and no module.
 - **Simulation labs are bound in their own concept module** with `bindSimulation(simulation, renderState)`. A simulation's code therefore ships only in that concept's chunk.
 
+---
+
+## Domain-Neutral Registry, Learning Paths & Activity References (Slice A)
+
+As of Slice A (`feat/learning-domain-foundation`, implementing the foundation parts of [ADR-010](decisions/ADR-010-practice-and-local-lab-architecture.md) and [ADR-011](decisions/ADR-011-learning-progress-and-path-model.md)):
+
+- **Domain-neutral registry (`src/content/registry.ts`):** Registers `cloudFundamentals` (`src/content/cloud-fundamentals/domain.ts`) and `kubernetesFundamentals` (`src/content/kubernetes-fundamentals/index.ts`) without cross-domain coupling, providing `domains`, `findDomain`, `findCategory`, `findConcept`, `findConceptById`, `findConceptLocation`, `findLessonMeta`, `findLabMeta`, `findLabLocation`, `validateRegistry`, and `validateActivityRefs`. Backward-compatible re-exports remain in `src/content/cloud-fundamentals/index.ts`.
+- **Domain-neutral lazy loaders (`src/content/loaders.ts`):** Merges per-domain dynamic import maps (`cloud-fundamentals/domain-loaders.ts`, `kubernetes-fundamentals/domain-loaders.ts`) with duplicate-ID detection while preserving per-concept chunking (ADR-007). Backward-compatible re-exports remain in `src/content/cloud-fundamentals/concept-loaders.ts`.
+- **Curated `LearningPath` overlay (`src/content/paths.ts`):** Groups ordered `LearningPathModule`s and `LearningPathStep`s referencing existing concepts, lessons, and implemented labs by ID, plus optional `plannedActivities` (`status: 'planned'`) that clearly distinguish upcoming work from executable content. Exposed at `/paths/:pathId` without adding concept/step bloat to the Level 1 sidebar.
+- **Reusable `ActivityRef` contract (`src/content/types.ts`):** `LessonBody.activityRefs` supports stable ID references (`practice`, `lab`, `visualization`, `knowledge-check`) without duplicating activity implementations or breaking lessons when an activity engine is not yet implemented. `LessonKind` also supports `'practical'` and `'troubleshooting'` alongside `'concept'`, `'provider'`, and `'comparison'`.
+
+
 ### Adding a concept's content
 
 1. Add a `lessons` (and, if needed, `labs`) outline to its `ConceptMeta` in `<category>/meta.ts`, and set its status.

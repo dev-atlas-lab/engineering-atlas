@@ -68,4 +68,16 @@ describe('resolveBreadcrumbs', () => {
     });
     expect(crumbs[1]?.label).toBe('Identity and Access Management');
   });
+
+  it('returns domain + path breadcrumbs for a valid learning path', () => {
+    const crumbs = resolveBreadcrumbs({ pathId: 'kubernetes-local-lab-track' });
+    expect(crumbs).toEqual([
+      { label: 'Kubernetes Fundamentals', path: '/kubernetes-fundamentals' },
+      { label: 'Kubernetes Local Lab Track', path: '/paths/kubernetes-local-lab-track' },
+    ]);
+  });
+
+  it('returns empty array for an unknown learning path', () => {
+    expect(resolveBreadcrumbs({ pathId: 'unknown-path' })).toEqual([]);
+  });
 });

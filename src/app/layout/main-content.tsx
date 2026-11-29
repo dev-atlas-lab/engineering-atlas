@@ -10,6 +10,7 @@ export function MainContent() {
     conceptId: params.conceptId,
     lessonId: params.lessonId,
     labId: params.labId,
+    pathId: params.pathId,
   });
 
   return (

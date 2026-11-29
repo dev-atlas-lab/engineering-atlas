@@ -65,9 +65,50 @@ export interface ProviderImplementationDetails {
   documentationUrl: string;
 }
 
+// --- Reusable activity references (lazy-safe, stable IDs) ----------------
+// Lessons reference reusable activities by stable ID rather than embedding
+// duplicated implementations. Unimplemented references are tolerated cleanly
+// without breaking rendering (see ADR-010).
+
+export type ActivityRefKind = 'practice' | 'lab' | 'visualization' | 'knowledge-check';
+
+export interface PracticeActivityRef {
+  readonly kind: 'practice';
+  readonly id: string;
+  readonly title: string;
+  readonly placement?: 'inline' | 'end-of-lesson';
+  readonly required?: boolean;
+}
+
+export interface LabActivityRef {
+  readonly kind: 'lab';
+  readonly id: string;
+  readonly title: string;
+  readonly conceptId?: string;
+  readonly placement?: 'inline' | 'end-of-lesson';
+}
+
+export interface VisualizationActivityRef {
+  readonly kind: 'visualization';
+  readonly id: string;
+  readonly title: string;
+}
+
+export interface KnowledgeCheckActivityRef {
+  readonly kind: 'knowledge-check';
+  readonly id: string;
+  readonly title: string;
+}
+
+export type ActivityRef =
+  | PracticeActivityRef
+  | LabActivityRef
+  | VisualizationActivityRef
+  | KnowledgeCheckActivityRef;
+
 // --- Lessons ----------------------------------------------------------
 
-export type LessonKind = 'concept' | 'provider' | 'comparison';
+export type LessonKind = 'concept' | 'provider' | 'comparison' | 'practical' | 'troubleshooting';
 
 /** Eager metadata — enough for navigation, breadcrumbs, and prev/next.
  *  This is the single authoritative source of a lesson's id, title, kind,
@@ -87,6 +128,7 @@ export interface LessonBody {
   providerDetails?: ProviderImplementationDetails;
   visualization?: SceneDefinition;
   knowledgeCheck?: KnowledgeCheckQuestion[];
+  activityRefs?: readonly ActivityRef[];
   furtherReading?: ReferenceLink[];
 }
 
@@ -271,4 +313,46 @@ export interface Domain {
   title: string;
   description: string;
   categories: Category[];
+}
+
+// --- Learning paths (curated cross-category overlays — ADR-011) ---------
+
+export type LearningPathDifficulty = 'beginner' | 'intermediate' | 'advanced';
+
+export interface PathPlannedActivity {
+  readonly id: string;
+  readonly kind: 'local-lab' | 'practice';
+  readonly title: string;
+  readonly summary: string;
+  readonly status: 'planned';
+}
+
+export interface LearningPathStep {
+  readonly id: string;
+  readonly title: string;
+  readonly conceptId: string;
+  readonly lessonId?: string;
+  readonly labId?: string;
+  readonly summary?: string;
+  readonly activityRefs?: readonly ActivityRef[];
+  readonly plannedActivities?: readonly PathPlannedActivity[];
+}
+
+export interface LearningPathModule {
+  readonly id: string;
+  readonly title: string;
+  readonly description: string;
+  readonly steps: readonly LearningPathStep[];
+}
+
+export interface LearningPath {
+  readonly id: string;
+  readonly title: string;
+  readonly description: string;
+  readonly domainId: string;
+  readonly difficulty?: LearningPathDifficulty;
+  readonly estimatedDuration?: string;
+  readonly prerequisites?: readonly string[];
+  readonly learningObjectives?: readonly string[];
+  readonly modules: readonly LearningPathModule[];
 }
