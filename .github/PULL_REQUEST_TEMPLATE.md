@@ -2,9 +2,11 @@
 
 <!-- Briefly describe what this pull request changes and why. -->
 
-## Context / Motivation
+## Context, Requirements & Acceptance Criteria
 
-<!-- Explain the problem, requirement, or task driving this change (and link any relevant issue or design doc if known). -->
+<!-- Explain the problem, requirement, or task driving this change (link any issue/doc), and list the acceptance criteria satisfied. -->
+
+-
 
 ## Changes
 
@@ -12,7 +14,7 @@
 
 -
 
-## Technical Decisions (Optional)
+## Architecture & Technical Decisions (Optional)
 
 <!-- Skip if none. Summarize material design choices, trade-offs, or ADR references. -->
 
@@ -20,9 +22,11 @@
 
 <!-- Report only checks actually executed in this session. Never claim a skipped check passed. -->
 
-- **Checks executed:**
+- **Tests executed:**
   - `<command>` — `<result>`
-- **Checks skipped (with reasons):**
+- **Build / lint / typecheck / diff checks:**
+  - `<command>` — `<result>`
+- **Checks intentionally skipped (with reasons):**
   - `<check>` — `<reason>`
 
 ## Screenshots / Visual Evidence (Optional)

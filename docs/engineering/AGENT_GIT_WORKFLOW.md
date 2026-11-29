@@ -93,8 +93,7 @@ Commit rules:
   fabricate issue numbers.
 - Do not add a fake `Co-Authored-By` identity.
 - Use explicit file staging (`git add <path>...`). **Never** use `git add -A`
-  or `git add .` when unrelated or untracked work may exist in the working
-  tree.
+  or `git add .` — always stage only explicitly reviewed paths.
 - Never amend existing commits unless explicitly requested by the user.
 
 ### Step 6 — Push
@@ -161,3 +160,21 @@ The following operations require **explicit user approval** before execution:
 > behaviour, not authorization bypasses. They do **not** substitute for actual
 > platform-level permissions, branch protection rules, credential policies, or
 > explicit user approval.
+
+---
+
+## Autonomous Multi-Agent Workflow Alignment
+
+When a user invokes Engineering Atlas's autonomous multi-agent workflow
+([docs/agent-workflow/README.md](../agent-workflow/README.md) and
+[.agents/workflows/autonomous-engineering.md](../../.agents/workflows/autonomous-engineering.md)):
+
+- Invoking the autonomous workflow constitutes explicit task authorization for
+  `orchestrator` to create a task branch and for `release-manager` to stage
+  explicitly reviewed paths (`git add <path>...`, never `git add .` or
+  `git add -A`), create Conventional Commits with required attribution trailers,
+  push the feature branch, and open or update a Pull Request against `main`.
+- Every prohibition in the **Git Safety Policy** above remains strictly enforced
+  — in particular, `release-manager` must **never** merge a Pull Request into
+  `main`, force-push, rewrite published history, run `git reset --hard` or
+  `git clean`, bypass hooks, or commit secrets.

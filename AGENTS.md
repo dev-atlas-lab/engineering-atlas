@@ -15,8 +15,9 @@ Before doing any non-trivial work, read:
 5. [docs/decisions/](docs/decisions/) — the accepted ADRs, especially ADR-007 (per-concept loading) and ADR-008 (SVG-first visualization).
 6. [docs/PRODUCT_ROADMAP.md](docs/PRODUCT_ROADMAP.md) — milestone status, current slice.
 7. [docs/engineering/AGENT_GIT_WORKFLOW.md](docs/engineering/AGENT_GIT_WORKFLOW.md) — canonical agent-agnostic Git contribution standard (branches, commits, attribution, PRs, safety).
+8. [docs/agent-workflow/README.md](docs/agent-workflow/README.md) — autonomous multi-agent engineering workflow, agent roster, handoff contract, quality gates, and escalation policy.
 
-Then consult the relevant agent workflow in [docs/agents/](docs/agents/).
+Then consult the relevant workflow in [.agents/workflows/autonomous-engineering.md](.agents/workflows/autonomous-engineering.md) or [docs/agents/](docs/agents/).
 
 ---
 
@@ -297,12 +298,21 @@ requests. Project-specific reminders:
 - Conventional commit messages: `feat(scope): …`, `fix(scope): …`,
   `docs(scope): …`, `refactor(scope): …`, `test(scope): …`, `chore(scope): …`,
   with `Agent:` and `Model:` trailers per [.gitmessage](.gitmessage).
-- One logical change per commit; use explicit file staging when unrelated or
-  untracked work exists.
+- One logical change per commit; **never use `git add .` or `git add -A`** —
+  stage only explicitly reviewed paths (`git add <path>...`).
 - **Never commit directly to `main`** unless the user explicitly requests it.
-- **Never force-push, never rewrite history, never skip hooks** unless the
+- **Never force-push, never rewrite history, never amend published commits,
+  never skip hooks, never run `git reset --hard` or `git clean`** unless the
   user explicitly asks.
-- **Never merge branches or create pull requests unless explicitly requested.**
+- **Never merge branches or Pull Requests into `main`** unless explicitly
+  approved by the user.
+- **Interactive vs. autonomous release authorization:** In interactive mode,
+  do not commit, push, or open a PR unless requested. When the user invokes
+  the autonomous multi-agent workflow (`/teamwork` or `/autonomous-engineering`
+  per [docs/agent-workflow/README.md](docs/agent-workflow/README.md)), the
+  workflow is authorized through feature-branch creation, Conventional Commit,
+  push, and PR creation/update via `release-manager` — still strictly
+  forbidding merging into `main` or any destructive Git command.
 - Run `git status` before any command that could discard uncommitted work.
 
 Before making changes:
@@ -315,15 +325,21 @@ Before making changes:
 
 ## 11. Validation Policy
 
-Do **not** run the entire test suite for ordinary feature tasks. Prefer:
+Do **not** run the entire test suite for ordinary feature tasks.
 
-- Vitest for the files directly affected and any related simulation / content
-  module tests: `npm test -- <path-pattern>`.
-- `npm run lint`.
-- `npm run typecheck`.
-- `npm run build` — a successful production build is mandatory before
-  committing feature work (it runs `tsc -b` then `vite build`, so it also
-  guards against type regressions in the whole project).
+- **Application / content / build config changes:**
+  - Vitest for the files directly affected and any related simulation / content
+    module tests: `npm test -- <path-pattern>`.
+  - `npm run lint`.
+  - `npm run typecheck`.
+  - `npm run build` — a successful production build is mandatory before
+    committing feature work (it runs `tsc -b` then `vite build`, so it also
+    guards against type regressions in the whole project).
+  - `git diff --check`.
+- **Documentation / governance-only changes:**
+  - Validate Markdown cross-references and configuration consistency.
+  - `git diff --check`.
+  - Skip irrelevant application tests and report the skip reason honestly.
 
 On Windows PowerShell, if execution policy blocks `npm.ps1` / `npx.ps1`, run
 commands via `cmd /c npm ...` (for example `cmd /c npm run lint`). Do not
@@ -331,7 +347,7 @@ modify the user's PowerShell execution policy.
 
 If pre-existing baseline failures surface:
 
-- Identify whether they are pre-existing (`git stash && npm test -- …`).
+- Confirm they are pre-existing with evidence.
 - Do **not** modify unrelated tests to hide them.
 - Report them honestly in the final summary.
 
@@ -360,12 +376,13 @@ Behave as an engineering collaborator, not an auto-completer:
 - Overwriting any important configuration file.
 - Removing an existing ADR, architecture document, or agent instruction.
 - Any destructive git operation (`reset --hard`, `clean -f`, `checkout --`,
-  force-push, history rewrite).
+  force-push, history rewrite, merging into `main`).
 - Removing or downgrading a dependency.
 - Changing product behaviour not explicitly requested.
 - Introducing a backend, a build-time content API, or any new dependency.
 
-For normal, non-destructive implementation tasks, proceed autonomously.
+For normal, non-destructive implementation tasks, proceed autonomously (see
+[docs/agent-workflow/escalation-policy.md](docs/agent-workflow/escalation-policy.md)).
 
 Important files include, but are not limited to: `CLAUDE.md`, `AGENTS.md`,
 `README.md` (if added), `package.json`, `package-lock.json`, `tsconfig*.json`,
@@ -379,13 +396,18 @@ and `docs/decisions/`, every file under `src/content/**/meta.ts` and
 
 Prescriptive, step-by-step playbooks for the recurring tasks in this
 repository. Native Antigravity Skills under [.agents/skills/](.agents/skills/)
-are the primary way to invoke these. The Phase 1 workflow documents in
-[docs/agents/](docs/agents/) are preserved as reference material — the
-Skills summarise them and, where useful, link out to deeper reference
-files inside the skill directory.
+are the primary slash-command entrypoints. The modular autonomous workflow
+playbooks live under [.agents/workflows/](.agents/workflows/), and historical
+Phase 1 workflow documents under [docs/agents/](docs/agents/) are preserved as
+reference material.
 
 ### Native Antigravity Skills (invoke these)
 
+- **autonomous-engineering** — [.agents/skills/autonomous-engineering/SKILL.md](.agents/skills/autonomous-engineering/SKILL.md)
+  — end-to-end autonomous multi-agent workflow (intake → requirements →
+  architecture → planning → parallel implementation → integration →
+  independent QA/security/code review → bounded remediation → commit, push &
+  PR). Delegates to [.agents/workflows/autonomous-engineering.md](.agents/workflows/autonomous-engineering.md).
 - **implement-learning-domain** — [.agents/skills/implement-learning-domain/SKILL.md](.agents/skills/implement-learning-domain/SKILL.md)
   — authoring or extending a concept, category, or domain. References:
   [content-quality.md](.agents/skills/implement-learning-domain/references/content-quality.md),
@@ -396,7 +418,7 @@ files inside the skill directory.
   — adding a simulation, hands-on, or challenge lab to an existing concept.
 - **validate-and-prepare-commit** — [.agents/skills/validate-and-prepare-commit/SKILL.md](.agents/skills/validate-and-prepare-commit/SKILL.md)
   — targeted vitest / lint / typecheck / build run plus git review, before
-  any commit suggestion.
+  a manual commit suggestion.
 - **write-architecture-decision** — [.agents/skills/write-architecture-decision/SKILL.md](.agents/skills/write-architecture-decision/SKILL.md)
   — drafting a new ADR for a material architectural change. Starts
   `Proposed`; the user promotes to `Accepted`.
@@ -413,7 +435,8 @@ files inside the skill directory.
 ## 14. Native Antigravity Customization
 
 This workspace is configured for Google Antigravity's native customization
-layout under [.agents/](.agents/). The structure:
+layout under [.agents/](.agents/) and local workflow state templates under
+[.context/](.context/). The structure:
 
 ```
 .agents/
@@ -424,18 +447,43 @@ layout under [.agents/](.agents/). The structure:
 │   ├── visualization.md                 (trigger: glob — scenes + engine)
 │   └── simulation-engineering.md        (trigger: glob — sim + lab engine)
 ├── skills/                   Reusable, slash-invokable procedures (see §13)
+│   ├── autonomous-engineering/          (/autonomous-engineering entrypoint)
 │   ├── implement-learning-domain/
 │   ├── review-educational-content/
 │   ├── implement-interactive-lab/
 │   ├── validate-and-prepare-commit/
 │   └── write-architecture-decision/
-├── agents/                   Specialised custom subagents the main agent delegates to
-│   ├── educational-content-reviewer.md
-│   ├── architecture-reviewer.md
-│   ├── simulation-engineer.md
-│   └── qa-reviewer.md
+├── workflows/                Modular autonomous multi-agent playbooks
+│   ├── autonomous-engineering.md
+│   └── autonomous-engineering/
+│       ├── requirements.md
+│       ├── planning.md
+│       ├── implementation.md
+│       ├── integration.md
+│       ├── verification.md
+│       ├── remediation.md
+│       └── release.md
+├── agents/                   Custom subagents invoked by orchestrator / main agent
+│   ├── orchestrator.md                  (Sentinel / Engineering Orchestrator)
+│   ├── product-analyst.md               (PO + BA)
+│   ├── architecture-tech-lead.md        (SA + Tech Lead)
+│   ├── planner.md                       (PM / DAG + exclusive file ownership)
+│   ├── implementer.md                   (Parallelizable implementation agent)
+│   ├── qa-verification.md               (Independent QA & verification)
+│   ├── security-performance.md          (Security & performance reviewer)
+│   ├── independent-reviewer.md          (Read-only independent code reviewer)
+│   ├── release-manager.md               (Git commit / push / PR — never merges)
+│   ├── educational-content-reviewer.md  (Domain specialist — src/content/**)
+│   ├── simulation-engineer.md           (Domain specialist — simulations/labs)
+│   ├── architecture-reviewer.md         (Preserved legacy read-only helper)
+│   └── qa-reviewer.md                   (Preserved legacy validation helper)
 ├── mcp_config.example.json   Committed template for workspace MCP servers (GitHub + Playwright)
 └── mcp_config.json           Gitignored active config — holds the GitHub PAT; copy from .example
+
+.context/
+├── TASK_STATE_TEMPLATE.md    Canonical single-source-of-truth run state schema
+├── TASK_PROMPT_TEMPLATE.md   Reusable one-prompt task templates (/teamwork & fallbacks)
+└── runs/                     Gitignored active run state files (local resumability)
 ```
 
 **MCP servers** (see `docs/agents/MCP_INTEGRATION.md`):
@@ -447,32 +495,36 @@ layout under [.agents/](.agents/). The structure:
 
 **Operations and orchestration documentation:**
 
+- [docs/agent-workflow/README.md](docs/agent-workflow/README.md) —
+  quick-start guide, verified Antigravity capabilities, and index to the full
+  autonomous multi-agent governance suite (`agent-architecture.md`,
+  `execution-protocol.md`, `handoff-contract.md`, `escalation-policy.md`,
+  `parallel-execution.md`, `quality-gates.md`, `troubleshooting.md`).
 - [docs/agents/ANTIGRAVITY_OPERATIONS.md](docs/agents/ANTIGRAVITY_OPERATIONS.md)
-  — opening the repo, invoking skills, delegating to agents, using the
-  MCP servers, recommended flow for a slice.
+  — opening the repo, invoking skills, delegating to agents, using MCP servers.
 - [docs/agents/AGENT_ORCHESTRATION.md](docs/agents/AGENT_ORCHESTRATION.md)
-  — how the main agent delegates to the review agents and resolves
-  conflicts.
+  — interactive learning-slice delegation reference.
 - [docs/agents/MCP_INTEGRATION.md](docs/agents/MCP_INTEGRATION.md) —
   per-server setup, credential handling, verification, troubleshooting.
 
 **How to use it in Antigravity.**
 
+- **One-prompt autonomous mode (recommended):** Start a task with `/teamwork`
+  or `/autonomous-engineering` using [.context/TASK_PROMPT_TEMPLATE.md](.context/TASK_PROMPT_TEMPLATE.md).
+  The `orchestrator` drives Phases 0–8 through PR creation without manual
+  phase-by-phase coordination (never merges into `main`).
 - **Rules** load automatically. The two `always_on` rules are in context
   every turn. The three `glob` rules activate when matching files are
   touched (content, visualization, simulation). Nothing to invoke.
-- **Skills** can be invoked implicitly (the agent picks one that fits) or
-  explicitly by slash command — `/implement-learning-domain`,
+- **Skills** can be invoked implicitly or explicitly by slash command —
+  `/autonomous-engineering`, `/implement-learning-domain`,
   `/review-educational-content`, `/implement-interactive-lab`,
   `/validate-and-prepare-commit`, `/write-architecture-decision`. Run
   `/skills reload` after editing a skill file.
-- **Custom agents** are invoked by the main agent via
-  `invoke_subagent` (or selected in `/agents`). Use
-  `educational-content-reviewer` for content QA, `architecture-reviewer`
-  for architectural soundness, `simulation-engineer` for simulation/lab
-  engineering review, and `qa-reviewer` for running targeted validation
-  commands. They report to the main agent, which integrates and talks to
-  the user.
+- **Custom agents** are registered from `.agents/agents/*.md` and invoked via
+  `invoke_subagent` (or selected in `/agents`). They do not run automatically
+  merely because markdown files exist; `orchestrator` (or the main session)
+  invokes them explicitly.
 
 ## 15. Claude Code Compatibility
 

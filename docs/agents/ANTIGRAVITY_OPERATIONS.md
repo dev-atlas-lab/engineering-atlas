@@ -34,53 +34,51 @@ No action needed.
 
 ## 2. Invoking skills
 
-Five project skills are available (one more than Phase 2):
+Six project skills are available:
 
 | Skill | When to use |
 |---|---|
+| `autonomous-engineering` | Running the full autonomous multi-agent workflow from task intake through commit, push, and PR creation (see [docs/agent-workflow/README.md](../agent-workflow/README.md)). |
 | `implement-learning-domain` | Adding or extending a concept, category, or domain. |
 | `implement-interactive-lab` | Adding a simulation, hands-on, or challenge lab to a concept. |
 | `review-educational-content` | Reviewing lessons, provider details, scenes, or knowledge checks. |
-| `validate-and-prepare-commit` | Running targeted lint/typecheck/tests/build before a commit proposal. |
+| `validate-and-prepare-commit` | Running targeted lint/typecheck/tests/build before a manual commit proposal. |
 | `write-architecture-decision` | Drafting an ADR for a material architectural change. |
 
 How to invoke:
 
+- **Autonomous multi-agent mode (recommended):** Use `/teamwork` or
+  `/autonomous-engineering` with the one-prompt template in
+  [.context/TASK_PROMPT_TEMPLATE.md](../../.context/TASK_PROMPT_TEMPLATE.md).
 - **App:** ask in plain language — the main agent picks the matching
   skill. You can also open the skill picker and run it explicitly.
 - **CLI:** each skill is exposed as a slash command:
-  `/implement-learning-domain`, `/implement-interactive-lab`,
-  `/review-educational-content`, `/validate-and-prepare-commit`,
-  `/write-architecture-decision`.
+  `/autonomous-engineering`, `/implement-learning-domain`,
+  `/implement-interactive-lab`, `/review-educational-content`,
+  `/validate-and-prepare-commit`, `/write-architecture-decision`.
 - After editing a skill file, run `/skills reload` so the new metadata
   and body are picked up.
-
-Skills are safe to invoke even when they don't fully fit — each has a
-"Stop and ask" section that tells the agent when to pause.
 
 ---
 
 ## 3. Delegating to custom agents
 
-Four custom agents live under `.agents/agents/`. The main agent delegates
-to them via `invoke_subagent`; you can also pick one explicitly through
-`/agents`.
+Custom agents live under `.agents/agents/`. The `orchestrator` (or main agent)
+delegates to them via `invoke_subagent`; you can also pick one explicitly
+through `/agents`.
 
-| Agent | Policy | What to ask for |
-|---|---|---|
-| `educational-content-reviewer` | read-only | "Review the Kubernetes storage concepts for technical accuracy and depth." |
-| `architecture-reviewer` | read-only | "Review this diff against ADR-007 and ADR-008." |
-| `simulation-engineer` | read-only | "Audit the new storage simulation for determinism and step-back correctness." |
-| `qa-reviewer` | auto (commands) | "Run the targeted validation for this change — content + lint + typecheck + build." |
+- **Core autonomous team (9 agents):** `orchestrator`, `product-analyst`,
+  `architecture-tech-lead`, `planner`, `implementer`, `qa-verification`,
+  `security-performance`, `independent-reviewer`, `release-manager`.
+- **Engineering Atlas domain specialists & preserved helpers (4 agents):**
+  `educational-content-reviewer` (read-only), `simulation-engineer` (read-only),
+  `architecture-reviewer` (legacy read-only), `qa-reviewer` (legacy validation
+  helper for `/validate-and-prepare-commit`).
 
-All four return structured findings (file, severity, suggestion). The
-main agent integrates them into a single user-facing summary. Only
-`qa-reviewer` can run shell commands; the three review agents are
-strictly read-only.
-
-See [AGENT_ORCHESTRATION.md](AGENT_ORCHESTRATION.md) for the canonical
-delegation flow (which reviewers run in parallel, when to skip one, how
-conflicts are resolved).
+See [docs/agent-workflow/agent-architecture.md](../agent-workflow/agent-architecture.md)
+for the complete role, permission, and tool matrix, and
+[AGENT_ORCHESTRATION.md](AGENT_ORCHESTRATION.md) for the interactive
+learning-slice delegation flow.
 
 ---
 
@@ -105,9 +103,10 @@ Antigravity:
 - The server is launched with `--read-only` and an `enabledTools`
   allow-list in `.agents/mcp_config.json`. Mutation tools are not
   exposed.
-- Do not grant write scopes to the PAT even if a workflow would benefit
-  — mutations (open PR, merge, push, approve review, close issue) require
-  an explicit, bespoke change and your approval each time.
+- Do not grant write scopes to the GitHub MCP PAT — the MCP server stays
+  strictly read-only for inspection. Git pushes and PR creation in autonomous
+  mode are performed exclusively by `release-manager` through `git` and `gh`
+  CLI per §8 (and never merge into `main`).
 
 ---
 
@@ -205,15 +204,24 @@ real responsive behaviour. Use it when the change affects what learners see.
 
 ## 8. Git operations
 
-- **No commits, pushes, PRs, or merges happen automatically.** All of
-  them require explicit user approval.
+- **Interactive mode:** No commits, pushes, PRs, or merges happen
+  automatically; all require explicit user approval.
+- **Autonomous multi-agent mode (`/teamwork` / `/autonomous-engineering`):**
+  Invoking the autonomous workflow authorizes `orchestrator` to create a task
+  branch and `release-manager` to stage explicit reviewed paths, create a
+  Conventional Commit with `Agent:`/`Model:` trailers, push the branch, and
+  open/update a PR against `main`. See
+  [docs/agent-workflow/README.md](../agent-workflow/README.md) and
+  [docs/engineering/AGENT_GIT_WORKFLOW.md](../engineering/AGENT_GIT_WORKFLOW.md).
+- **Always prohibited without explicit approval:** merging into `main`,
+  `git add .` / `git add -A`, `--no-verify`, `--force`, history rewrites,
+  `git reset --hard`, `git clean`, and deleting remote branches.
 - Conventional commits: `feat(scope): …`, `fix(scope): …`,
   `docs(scope): …`, `refactor(scope): …`, `test(scope): …`,
-  `chore(scope): …`.
-- Branch naming: `feat/<scope>`, `fix/<scope>`, `docs/<scope>`.
-- `main` is protected — never commit directly without an explicit ask.
-- `--no-verify`, `--force`, history rewrites, and destructive resets are
-  all off-limits without a per-case ask.
+  `chore(scope): …` with `Agent:` and `Model:` trailers per `.gitmessage`.
+- Branch naming: `feat/<scope>`, `fix/<scope>`, `refactor/<scope>`,
+  `docs/<scope>`, `test/<scope>`, `chore/<scope>`.
+- `main` is protected — never commit or push directly to `main`.
 
 ---
 
