@@ -59,6 +59,16 @@ function isProviderAllowedByContext(
   return visualContext.system === provider;
 }
 
+export type ResolvableSceneNode = Pick<SceneNode, 'type'> & {
+  readonly asset?: QualifiedAssetId;
+};
+
+export type ValidatableScene = Pick<SceneDefinition, 'id' | 'visualContext'> & {
+  readonly nodes: readonly (Pick<SceneNode, 'id' | 'type'> & {
+    readonly asset?: QualifiedAssetId;
+  })[];
+};
+
 /**
  * Resolves how a scene node should be visually represented.
  *
@@ -70,7 +80,7 @@ function isProviderAllowedByContext(
  *   fall back to the node's semantic `ScenePrimitive`.
  */
 export function resolveNodeVisual(
-  node: Pick<SceneNode, 'type' | 'asset'>,
+  node: ResolvableSceneNode,
   visualContext?: VisualContext,
   registry: VisualAssetRegistry = ASSET_REGISTRY,
 ): ResolvedNodeVisual {
@@ -158,7 +168,7 @@ export interface SceneVisualValidationResult {
  * - Every referenced asset exists in `registry`.
  */
 export function validateSceneVisuals(
-  scene: Pick<SceneDefinition, 'id' | 'visualContext' | 'nodes'>,
+  scene: ValidatableScene,
   registry: VisualAssetRegistry = ASSET_REGISTRY,
 ): SceneVisualValidationResult {
   const issues: SceneVisualValidationIssue[] = [];
