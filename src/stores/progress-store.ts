@@ -8,6 +8,8 @@ import { get as idbGet, set as idbSet } from 'idb-keyval';
 // card, and written by lesson/lab/knowledge-check views — genuinely
 // cross-cutting, unlike the others.
 
+export type LabProgressStatus = 'not-started' | 'in-progress' | 'self-completed' | 'completed';
+
 export interface LabTaskProgress {
   taskId: string;
   completed: boolean;
@@ -16,8 +18,19 @@ export interface LabTaskProgress {
 
 export interface LabProgress {
   labId: string;
-  status: 'not-started' | 'in-progress' | 'completed';
+  status: LabProgressStatus;
+  totalTasks?: number;
   taskProgress: Record<string, LabTaskProgress>;
+}
+
+export interface LabCompletionOptions {
+  /** Total number of required tasks in the lab definition. */
+  totalTasks?: number;
+  /** Full list of task IDs from the lab definition (preferred when available). */
+  taskIds?: readonly string[];
+  /** Status label to assign when every required task is complete.
+   *  Local hands-on labs pass `'self-completed'`; legacy callers default to `'completed'`. */
+  completionStatus?: 'self-completed' | 'completed';
 }
 
 interface PersistedProgress {
@@ -28,6 +41,48 @@ interface PersistedProgress {
 
 function emptyPersisted(): PersistedProgress {
   return { completedLessons: {}, knowledgeCheckResults: {}, labs: {} };
+}
+
+function hasLabActivity(taskProgress: Record<string, LabTaskProgress>): boolean {
+  return Object.values(taskProgress).some(
+    (task) => task.completed || Object.values(task.checklist).some(Boolean),
+  );
+}
+
+/** Deterministically computes lab status from the full task definition rather
+ *  than only the subset of tasks the learner has interacted with so far.
+ *  - Zero-task labs never auto-complete (remain `'not-started'` or `'in-progress'`).
+ *  - Unvisited tasks count as incomplete whenever `taskIds` or `totalTasks` is supplied. */
+export function computeLabStatus(
+  taskProgress: Record<string, LabTaskProgress>,
+  options: LabCompletionOptions = {},
+): LabProgressStatus {
+  const doneStatus = options.completionStatus ?? 'completed';
+  const active = hasLabActivity(taskProgress);
+
+  if (options.taskIds !== undefined) {
+    if (options.taskIds.length === 0) {
+      return active ? 'in-progress' : 'not-started';
+    }
+    const allDone = options.taskIds.every((id) => taskProgress[id]?.completed === true);
+    if (allDone) return doneStatus;
+    return active ? 'in-progress' : 'not-started';
+  }
+
+  if (options.totalTasks !== undefined) {
+    if (options.totalTasks <= 0) {
+      return active ? 'in-progress' : 'not-started';
+    }
+    const completedCount = Object.values(taskProgress).filter((t) => t.completed).length;
+    if (completedCount >= options.totalTasks) return doneStatus;
+    return active ? 'in-progress' : 'not-started';
+  }
+
+  // Legacy fallback when neither taskIds nor totalTasks was supplied.
+  const entries = Object.values(taskProgress);
+  if (entries.length === 0) return 'not-started';
+  if (entries.every((t) => t.completed)) return doneStatus;
+  return active ? 'in-progress' : 'not-started';
 }
 
 /** Merges two lessonId -> questionId -> boolean maps, one level deep —
@@ -53,10 +108,31 @@ function mergeLabs(
   const merged: Record<string, LabProgress> = { ...stored };
   for (const [labId, lab] of Object.entries(current)) {
     const storedLab = merged[labId];
+    const mergedTaskProgress: Record<string, LabTaskProgress> = { ...storedLab?.taskProgress };
+    for (const [taskId, task] of Object.entries(lab.taskProgress)) {
+      const prevTask = mergedTaskProgress[taskId];
+      mergedTaskProgress[taskId] = {
+        taskId,
+        completed: task.completed,
+        checklist: { ...prevTask?.checklist, ...task.checklist },
+      };
+    }
+
+    const totalTasks = lab.totalTasks ?? storedLab?.totalTasks;
+    const completionStatus =
+      lab.status === 'self-completed' || storedLab?.status === 'self-completed'
+        ? 'self-completed'
+        : 'completed';
+    const status =
+      totalTasks !== undefined
+        ? computeLabStatus(mergedTaskProgress, { totalTasks, completionStatus })
+        : lab.status;
+
     merged[labId] = {
       labId,
-      status: lab.status,
-      taskProgress: { ...storedLab?.taskProgress, ...lab.taskProgress },
+      status,
+      ...(totalTasks !== undefined ? { totalTasks } : {}),
+      taskProgress: mergedTaskProgress,
     };
   }
   return merged;
@@ -78,8 +154,19 @@ interface ProgressState extends PersistedProgress {
   load: () => Promise<void>;
   markLessonComplete: (lessonId: string) => void;
   recordKnowledgeCheckAnswer: (lessonId: string, questionId: string, correct: boolean) => void;
-  setLabChecklistItem: (labId: string, taskId: string, item: string, checked: boolean) => void;
-  setLabTaskCompleted: (labId: string, taskId: string, completed: boolean) => void;
+  setLabChecklistItem: (
+    labId: string,
+    taskId: string,
+    item: string,
+    checked: boolean,
+    options?: LabCompletionOptions,
+  ) => void;
+  setLabTaskCompleted: (
+    labId: string,
+    taskId: string,
+    completed: boolean,
+    options?: LabCompletionOptions,
+  ) => void;
 }
 
 export const useProgressStore = create<ProgressState>((set, get) => {
@@ -145,24 +232,76 @@ export const useProgressStore = create<ProgressState>((set, get) => {
       persistCurrent();
     },
 
-    setLabChecklistItem: (labId, taskId, item, checked) => {
-      const lab = get().labs[labId] ?? { labId, status: 'in-progress' as const, taskProgress: {} };
+    setLabChecklistItem: (labId, taskId, item, checked, options) => {
+      const existing = get().labs[labId];
+      const lab = existing ?? { labId, status: 'not-started' as const, taskProgress: {} };
       const task = lab.taskProgress[taskId] ?? { taskId, completed: false, checklist: {} };
+      const totalTasks = options?.taskIds?.length ?? options?.totalTasks ?? lab.totalTasks;
       const checklist = { ...task.checklist, [item]: checked };
       const taskProgress = { ...lab.taskProgress, [taskId]: { ...task, checklist } };
-      set({ labs: { ...get().labs, [labId]: { ...lab, taskProgress } } });
-      persistCurrent();
-    },
+      const completionStatus =
+        options?.completionStatus ?? (lab.status === 'self-completed' ? 'self-completed' : 'completed');
+      const status = computeLabStatus(taskProgress, {
+        totalTasks,
+        taskIds: options?.taskIds,
+        completionStatus,
+      });
 
-    setLabTaskCompleted: (labId, taskId, completed) => {
-      const lab = get().labs[labId] ?? { labId, status: 'in-progress' as const, taskProgress: {} };
-      const task = lab.taskProgress[taskId] ?? { taskId, completed: false, checklist: {} };
-      const taskProgress = { ...lab.taskProgress, [taskId]: { ...task, completed } };
-      const allDone = Object.values(taskProgress).every((t) => t.completed);
+      if (
+        existing &&
+        task.checklist[item] === checked &&
+        existing.status === status &&
+        existing.totalTasks === totalTasks
+      ) {
+        return;
+      }
+
       set({
         labs: {
           ...get().labs,
-          [labId]: { ...lab, status: allDone ? ('completed' as const) : ('in-progress' as const), taskProgress },
+          [labId]: {
+            ...lab,
+            status,
+            ...(totalTasks !== undefined ? { totalTasks } : {}),
+            taskProgress,
+          },
+        },
+      });
+      persistCurrent();
+    },
+
+    setLabTaskCompleted: (labId, taskId, completed, options) => {
+      const existing = get().labs[labId];
+      const lab = existing ?? { labId, status: 'not-started' as const, taskProgress: {} };
+      const task = lab.taskProgress[taskId] ?? { taskId, completed: false, checklist: {} };
+      const totalTasks = options?.taskIds?.length ?? options?.totalTasks ?? lab.totalTasks;
+      const taskProgress = { ...lab.taskProgress, [taskId]: { ...task, completed } };
+      const completionStatus =
+        options?.completionStatus ?? (lab.status === 'self-completed' ? 'self-completed' : 'completed');
+      const status = computeLabStatus(taskProgress, {
+        totalTasks,
+        taskIds: options?.taskIds,
+        completionStatus,
+      });
+
+      if (
+        existing &&
+        existing.taskProgress[taskId]?.completed === completed &&
+        existing.status === status &&
+        existing.totalTasks === totalTasks
+      ) {
+        return;
+      }
+
+      set({
+        labs: {
+          ...get().labs,
+          [labId]: {
+            ...lab,
+            status,
+            ...(totalTasks !== undefined ? { totalTasks } : {}),
+            taskProgress,
+          },
         },
       });
       persistCurrent();

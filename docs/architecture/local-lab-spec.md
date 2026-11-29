@@ -1,9 +1,11 @@
 # Local Hands-on Lab Engine Specification — Engineering Atlas
 
-**Status:** Proposed Specification
+**Status:** Partially Implemented (Slice C Foundation Implemented; `blocked` status & `PersistedProgressV2` planned for Slice E; Kubernetes lab content planned for Slices D & F)
 **Parent Architecture:** [Learning Experience Architecture](./learning-experience-architecture.md)
 **Related ADR:** [ADR-010: Practice Engine, Local Lab Evolution & Activity Decoupling](../decisions/ADR-010-practice-and-local-lab-architecture.md) (`Proposed`)
 **Related Existing Spec:** [LAB_ENGINE.md](../LAB_ENGINE.md)
+
+> **Slice C implemented contract:** `src/content/types.ts` implements `CommandPlatform`, extended `CommandBlock` (`description`, `platform`, `expectedOutput`, `workingDirectory`, `platformVariants`), `LabCodeSnippet`, `LabTroubleshootingItem`, `LabCleanupStep`, extended `StarterFile` (`language`), extended `LabTask`, and extended `HandsOnLab`. `src/engines/lab/hands-on-lab-view.tsx` renders all of these reusing `CodeBlock` and `src/lib/download-file.ts`, and `src/stores/progress-store.ts` fixes the premature multi-task completion bug via `computeLabStatus` + `totalTasks`/`taskIds` + `self-completed` semantics (without introducing `PersistedProgressV2`).
 
 ---
 

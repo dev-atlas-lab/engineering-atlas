@@ -267,6 +267,14 @@ As of Slice A (`feat/learning-domain-foundation`, implementing the foundation pa
 - **Referencing from a lesson:** Attach `{ kind: 'practice', id: '<exercise-id>', title: '<display title>' }` inside `LessonBody.activityRefs`. `LessonPage` lazily mounts `LessonPracticeSection` only when a lesson declares practice refs, resolving each exercise through `practiceRegistry` and degrading cleanly if an ID is not yet registered.
 - **Security & honesty boundaries:** All validators are pure deterministic TypeScript functions (`src/engines/practice/`). No exercise executes shell commands, invokes `eval`/`Function`, contacts a backend, or claims validation against a live Kubernetes/cloud API server.
 
+### Local Hands-on Lab Foundation (Slice C)
+
+- **Extended backward-compatible contracts (`src/content/types.ts`):**
+  - `CommandBlock`: `command`, `description`, `platform` (`bash` | `powershell` | `any`), optional `expectedOutput`, `workingDirectory`, and `platformVariants`.
+  - `LabTask`: supports `commands`, `codeBlocks` (`LabCodeSnippet[]`), task-level `starterFiles`, `expectedOutput`, `verificationCommands`, `hints`, structured `troubleshooting` (`LabTroubleshootingItem[]`), task-level `cleanupSteps` (`LabCleanupStep[]`), and `validationChecklist`.
+  - `HandsOnLab`: supports `environment`, `starterFiles` (with client-side `Blob` download via `src/lib/download-file.ts`), `tasks`, lab-level `troubleshooting`, `cleanupInstructions`, structured `cleanupSteps` (with `destructive` flag), and `cleanupWarning`.
+- **Self-completed honesty & `progressStore` fix:** `HandsOnLabView` never executes commands and never claims remote verification. Task progress writes pass `totalTasks` / `taskIds` and `completionStatus: 'self-completed'` into `progressStore`, preventing premature lab completion after Task 1 while preserving compatibility with legacy `'completed'` records.
+
 
 ### Adding a concept's content
 

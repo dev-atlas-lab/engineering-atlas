@@ -148,15 +148,13 @@ The simulation engine is **decoupled from the visualization engine**. A simulati
 
 Manages lab experiences: instructions, tasks, validation, and progress, alongside interactive browser-based practice drills.
 
-**Lab Engine responsibilities:**
-- Load lab definitions.
-- Render prerequisites, instructions, and tasks.
-- Track task completion (user self-reports).
-- Display expected results and validation criteria.
-- Provide hints and troubleshooting guidance.
-- Save lab progress.
+**Lab Engine (`src/engines/lab/`, Local Lab Foundation evolved in Slice C):**
+- Load lab definitions (`simulation`, `hands-on`, `challenge`).
+- Render prerequisites, environment verification commands, starter files (with safe client-side `Blob` download via `src/lib/download-file.ts`), tasks, command descriptions/platforms/shell variants, code snippets (via shared `CodeBlock`), expected outputs, verification commands, structured troubleshooting, and clearly separated cleanup sections with destructive warnings.
+- Track task completion using explicit `self-completed` semantics (never remotely verified; zero local shell execution) and full-lab `totalTasks`/`taskIds` evaluation in `progressStore`.
+- Save lab progress locally in IndexedDB.
 
-See [LAB_ENGINE.md](LAB_ENGINE.md) for full specification.
+See [LAB_ENGINE.md](LAB_ENGINE.md) and [local-lab-spec.md](architecture/local-lab-spec.md) for full specifications.
 
 **Practice Engine (`src/engines/practice/`, implemented in Slice B):**
 - Domain-neutral pure TypeScript validation engine supporting 9 exercise types (`choice`, `ordering`, `matching`, `fill-blank`, `yaml-config`, `json-config`, `cli-command`, `debugging`, `scenario-decision`).
@@ -164,7 +162,7 @@ See [LAB_ENGINE.md](LAB_ENGINE.md) for full specification.
 - Lazily loaded (`LessonPracticeSection` via `React.lazy` + `src/content/practice-loaders.ts`) only when a lesson declares `kind: 'practice'` `activityRefs`, keeping the `yaml` parser and practice content out of the eager app bundle and out of lessons without practice drills.
 - Shared `CodeBlock` (`src/components/code-block.tsx`) with zero-dependency syntax highlighting (`yaml`, `json`, `shell`, `text`), copy-to-clipboard, and lightweight accessible `<textarea>` editing (no Monaco/CodeMirror).
 
-> **Remaining proposed evolution (ADR-010, Slices C–F, not yet implemented):** [Local Hands-on Lab Engine Specification](architecture/local-lab-spec.md) and the 14-lab [Kubernetes Local Lab Track](architecture/kubernetes-local-lab-track.md) remain planned for Slices C, D, and F. See [ADR-010](decisions/ADR-010-practice-and-local-lab-architecture.md) (`Proposed`).
+> **Remaining proposed evolution (ADR-010, Slices D & F, not yet implemented):** Authoring the 14-lab [Kubernetes Local Lab Track](architecture/kubernetes-local-lab-track.md) and multi-domain local lab expansion remain planned for Slices D and F. See [ADR-010](decisions/ADR-010-practice-and-local-lab-architecture.md) (`Proposed`).
 
 ### 7. Persistence Layer
 

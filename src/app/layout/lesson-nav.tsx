@@ -70,7 +70,8 @@ export function LessonNav({ domainId, categoryId, concept, activeLessonId, activ
 
         {conceptLabs.map((lab) => {
           const isActive = lab.id === activeLabId;
-          const isComplete = labs[lab.id]?.status === 'completed';
+          const labStatus = labs[lab.id]?.status;
+          const isComplete = labStatus === 'completed' || labStatus === 'self-completed';
           return (
             <li key={lab.id} className="shrink-0 lg:shrink">
               <Link

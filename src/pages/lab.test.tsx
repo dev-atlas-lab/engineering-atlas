@@ -223,7 +223,9 @@ describe('LabPage — DNS hands-on lab', () => {
   it('presents local commands with the honesty note and no claim of verification', async () => {
     await renderLab('/cloud-fundamentals/networking/dns-and-content-delivery/labs/trace-dns-resolution-locally');
     expect(screen.getByText('hands-on lab')).toBeInTheDocument();
-    expect(screen.getByText('$ dig +trace www.example.com')).toBeInTheDocument();
+    expect(
+      screen.getByText((_, el) => el?.tagName === 'CODE' && el.textContent === 'dig +trace www.example.com'),
+    ).toBeInTheDocument();
     expect(screen.getByText(/Self-reported — not automatically verified/)).toBeInTheDocument();
   });
 });
