@@ -5,19 +5,31 @@ Pull Request, while bounded retry rules prevent infinite self-correction loops.
 
 ---
 
-## 1. Mandatory Independent Review Gate
+## 1. Mandatory Independent Review Gate & QA Permission Boundary
 
 No task may transition to `VERIFIED` or enter Phase 8 Release based solely on
 the implementer's own checks. Every integrated change passes through independent
-agents:
+read-only agents:
 
-| Gate | Agent | Mandatory? | Scope |
-|---|---|---|---|
-| **Independent QA** | `qa-verification` | **Always** | `AC-*` traceability, edge cases, docs accuracy, validation commands |
-| **Independent Code Review** | `independent-reviewer` | **Always** | Architecture challenge, correctness, maintainability, regressions, `AC-*` fidelity |
-| **Security & Performance** | `security-performance` | When task-relevant | Secrets, input/YAML/DOM safety, ADR-005 deps, ADR-007/008/010 lazy-loading & bundle checks, Git/MCP safety |
-| **Educational Content** | `educational-content-reviewer` | When `src/content/**` changes | Technical accuracy, depth, provider honesty, scenes, knowledge checks |
-| **Simulation / Lab Engineering** | `simulation-engineer` | When simulation/lab files change | Determinism, step-back immutability, failure scenarios, bindings |
+| Gate | Agent | Mandatory? | Permission Boundary | Scope |
+|---|---|---|---|---|
+| **Independent QA** | `qa-verification` | **Always** | Strictly read-only (`enable_write_tools: false`, `commandExecutionPolicy: off`) | `AC-*` traceability, changed-file & edge-case inspection, docs accuracy, and independent audit of raw validation outputs executed by `orchestrator` |
+| **Independent Code Review** | `independent-reviewer` | **Always** | Strictly read-only (`enable_write_tools: false`, `commandExecutionPolicy: off`) | Architecture challenge, correctness, maintainability, regressions, `AC-*` fidelity |
+| **Security & Performance** | `security-performance` | When task-relevant | Strictly read-only (`enable_write_tools: false`, `commandExecutionPolicy: off`) | Secrets, input/YAML/DOM safety, ADR-005 deps, ADR-007/008/Proposed ADR-010 lazy-loading & bundle checks, Git/MCP safety |
+| **Educational Content** | `educational-content-reviewer` | When `src/content/**` changes | Strictly read-only (`enable_write_tools: false`, `commandExecutionPolicy: off`) | Technical accuracy, depth, provider honesty, scenes, knowledge checks |
+| **Simulation / Lab Engineering** | `simulation-engineer` | When simulation/lab files change | Strictly read-only (`enable_write_tools: false`, `commandExecutionPolicy: off`) | Determinism, step-back immutability, failure scenarios, bindings |
+
+**Why `orchestrator` executes validation commands while `qa-verification` audits them:**
+Antigravity's `define_subagent` runtime cannot grant shell access without also
+granting file-write tools (`enable_write_tools: true` bundles both). Keeping
+`qa-verification` at `enable_write_tools: false` guarantees technically enforced
+read-only isolation on repository files. `orchestrator` runs only the exact
+non-destructive validation commands for the active profile (plus any additional
+focused commands requested by QA) and forwards complete, unmodified
+stdout/stderr, exit codes, and `git status` to `qa-verification` for independent
+audit. *(Remaining limitation: `orchestrator` is trusted to forward raw outputs
+without alteration; QA independently reads all repository files and rejects
+missing, truncated, or stale evidence.)*
 
 ---
 
@@ -86,7 +98,7 @@ To guarantee convergence without infinite loops:
 
 ```text
 Findings Logged -> Orchestrator Classifies -> Assign to Implementer
-  -> Implementer Fixes & Runs Focused Tests -> QA Re-Runs Mandatory Checks
+  -> Implementer Fixes & Runs Focused Tests -> Orchestrator Re-Runs Mandatory Checks & QA Audits Raw Outputs
   -> Reviewer Confirms Finding IDs RESOLVED
 ```
 

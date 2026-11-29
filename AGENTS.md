@@ -499,7 +499,8 @@ layout under [.agents/](.agents/) and local workflow state templates under
   quick-start guide, verified Antigravity capabilities, and index to the full
   autonomous multi-agent governance suite (`agent-architecture.md`,
   `execution-protocol.md`, `handoff-contract.md`, `escalation-policy.md`,
-  `parallel-execution.md`, `quality-gates.md`, `troubleshooting.md`).
+  `parallel-execution.md`, `quality-gates.md`, `first-run-smoke-test.md`,
+  `troubleshooting.md`).
 - [docs/agents/ANTIGRAVITY_OPERATIONS.md](docs/agents/ANTIGRAVITY_OPERATIONS.md)
   — opening the repo, invoking skills, delegating to agents, using MCP servers.
 - [docs/agents/AGENT_ORCHESTRATION.md](docs/agents/AGENT_ORCHESTRATION.md)

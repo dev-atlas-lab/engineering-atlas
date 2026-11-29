@@ -25,9 +25,17 @@ workflow.
 4. **Verified runtime fix (`define_subagent`):** When static `.agents/agents/*.md`
    invocation fails with `no tool converter registered for <tool>`, read the
    agent prompt from `.agents/agents/<name>.md` and register it for the session
-   via `define_subagent` (`enable_write_tools: false` for read-only reviewers;
-   `enable_write_tools: true` for `implementer`, `qa-verification`, and
-   `release-manager`), then invoke via `invoke_subagent` (see
+   via `define_subagent`:
+   - `enable_write_tools: false` *(technically read-only)* for all non-editing
+     roles **including `qa-verification`**, `product-analyst`,
+     `architecture-tech-lead`, `planner`, `security-performance`,
+     `independent-reviewer`, `educational-content-reviewer`, and
+     `simulation-engineer`.
+   - `enable_write_tools: true` **only** for `implementer` and `release-manager`
+     (note: `release-manager`'s no-source-edit rule is prompt-enforced in this
+     mode and verified via `git diff --cached --stat`).
+   `orchestrator` executes validation commands verbatim and forwards raw outputs
+   to read-only `qa-verification` (see
    [execution-protocol.md](execution-protocol.md) §Fallback Level 2).
 
 ---
@@ -76,8 +84,9 @@ the installed Antigravity environment.
 2. Run `git status` and `git diff --stat` to verify what is actually on disk.
 3. Prompt the Orchestrator:
    `"Resume the autonomous workflow from .context/runs/<task-id>.md per docs/agent-workflow/execution-protocol.md §3."`
-4. Always re-run `qa-verification` on the live working tree after resuming; do
-   not reuse stale test logs.
+4. Always have `orchestrator` re-run validation commands on the live working
+   tree and forward fresh raw outputs to `qa-verification`; do not reuse stale
+   test logs.
 
 ---
 
@@ -123,8 +132,9 @@ policy.
 
 ## 9. Pre-Existing Baseline Test Failure Blocks QA
 
-**Fix:** `qa-verification` must verify whether the failure is outside the task's
-diff (reproducible against `origin/main` without discarding uncommitted work).
-Do **not** modify unrelated tests to hide it. Report the pre-existing failure
-honestly with evidence in `.context/runs/<task-id>.md` and the PR description;
-triage separately with the user if it blocks CI.
+**Fix:** `orchestrator` collects baseline evidence (confirming whether the
+failure reproduces outside the task's diff without discarding uncommitted work)
+and forwards raw outputs to `qa-verification` for independent audit. Do **not**
+modify unrelated tests to hide it. Report the pre-existing failure honestly with
+evidence in `.context/runs/<task-id>.md` and the PR description; triage
+separately with the user if it blocks CI.

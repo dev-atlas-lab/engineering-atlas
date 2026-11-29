@@ -19,10 +19,10 @@ requests a different tier.
 | `architecture-tech-lead` | `.agents/agents/architecture-tech-lead.md` | No | No | `off` | SA + Tech Lead — module boundaries, design trade-offs, ADR & compatibility check |
 | `planner` | `.agents/agents/planner.md` | No | No | `off` | PM — task DAG, parallel waves, exclusive `Files Owned`, integration order |
 | `implementer` | `.agents/agents/implementer.md` | Yes (owned files only) | Yes (focused tests) | `auto` | Implementation Agent (1..N instances on disjoint files) — code, tests, docs |
-| `qa-verification` | `.agents/agents/qa-verification.md` | No | Yes (validation only) | `auto` | Independent QA — `AC-*` audit, focused Vitest, lint, typecheck, build, `git diff --check` |
+| `qa-verification` | `.agents/agents/qa-verification.md` | No | No | `off` | Independent QA (strictly read-only) — `AC-*` audit, edge cases, docs, and independent audit of raw validation outputs executed by `orchestrator` |
 | `security-performance` | `.agents/agents/security-performance.md` | No | No | `off` | Security & Performance — secrets, input/DOM/YAML safety, ADR-005 deps, lazy-loading & bundle checks |
 | `independent-reviewer` | `.agents/agents/independent-reviewer.md` | No | No | `off` | Independent Reviewer — challenges architecture, finds bugs/regressions, verifies `AC-*` fidelity |
-| `release-manager` | `.agents/agents/release-manager.md` | No | Yes (Git + `gh`) | `auto` | Release / Git Agent — explicit staging, Conventional Commit + trailers, push, open/update PR (never merges) |
+| `release-manager` | `.agents/agents/release-manager.md` | No (prompt-enforced in `define_subagent` mode) | Yes (Git + `gh`) | `auto` | Release / Git Agent — explicit staging, Conventional Commit + trailers, push, open/update PR (never merges) |
 
 ---
 
@@ -47,29 +47,56 @@ backward compatibility with existing skills and interactive `/agents` usage:
 | Existing Agent | Status in Autonomous Workflow | Backward Compatibility |
 |---|---|---|
 | `architecture-reviewer` | Superseded for autonomous runs by `architecture-tech-lead` (pre-implementation design) + `independent-reviewer` (post-implementation audit) | Kept intact for manual `/agents` reviews and legacy references in `docs/agents/AGENT_ORCHESTRATION.md` |
-| `qa-reviewer` | Superseded for autonomous runs by `qa-verification` (which adds `AC-*` traceability, docs-only profile, and `git diff --check`) | Kept intact for manual `/validate-and-prepare-commit` skill runs |
+| `qa-reviewer` | Superseded for autonomous runs by `qa-verification` (read-only audit + `AC-*` traceability + docs-only profile) paired with `orchestrator` validation execution | Kept intact for manual `/validate-and-prepare-commit` skill runs |
 
 Do **not** delete these legacy agents without explicit approval; existing skills
 and documentation reference them.
 
 ---
 
-## 4. Separation of Duties (Hard Invariants)
+## 4. Separation of Duties & Actual Enforced Permission Boundaries
 
-1. **Designers do not code:** `product-analyst`, `architecture-tech-lead`, and
-   `planner` are strictly read-only (`commandExecutionPolicy: off`).
-2. **Implementers do not self-verify or release:** `implementer` instances edit
-   only their assigned `Files Owned`, run focused local checks, and hand back
-   `IMPLEMENTED`. They never commit, push, open PRs, or mark tasks `VERIFIED`.
-3. **Reviewers do not mutate code:** `independent-reviewer`,
-   `security-performance`, `educational-content-reviewer`, and
-   `simulation-engineer` are strictly read-only during review. Findings flow
-   through `orchestrator` to `implementer`.
-4. **QA verifies independently:** `qa-verification` runs commands directly on
-   the integrated tree and never takes an implementer's report on faith.
-5. **Release owns Git mutations:** Only `orchestrator` creates the initial task
-   branch (Phase 0), and only `release-manager` stages, commits, pushes, and
-   opens/updates PRs (Phase 8). Neither ever merges into `main`.
+Antigravity's `define_subagent` runtime exposes a single `enable_write_tools`
+boolean that bundles file editing (`write_to_file`, `replace_file_content`) and
+shell execution (`run_command`); it does **not** provide a shell-without-write
+permission tier. Engineering Atlas therefore enforces the following boundaries
+honestly (never claiming technical isolation where only prompt policy applies):
+
+1. **Designers & Reviewers are technically read-only:** `product-analyst`,
+   `architecture-tech-lead`, `planner`, `qa-verification`,
+   `security-performance`, `independent-reviewer`,
+   `educational-content-reviewer`, and `simulation-engineer` all use
+   `commandExecutionPolicy: off` and `enable_write_tools: false` (when
+   registered via `define_subagent`). They physically cannot edit repository
+   files or run shell commands.
+2. **QA verification splits command execution from independent audit:**
+   Because `qa-verification` cannot be granted shell access without also
+   receiving file-write tools in Antigravity's `define_subagent` runtime,
+   **`orchestrator` executes the non-destructive validation commands** verbatim
+   (Profile A or Profile B, plus any extra focused commands requested by QA)
+   and forwards complete, unmodified stdout/stderr, exit codes, and `git status`
+   to `qa-verification`. `qa-verification` independently reads the changed
+   files, verifies every `AC-*`, audits the raw outputs, and issues the QA
+   verdict.
+   - *Remaining limitation:* `orchestrator` sits inside the command-execution
+     trust boundary (it must forward unmodified logs and exit codes). QA's
+     read-only isolation on repository files is technically enforced, and QA
+     independently verifies all source, test, and documentation files directly.
+3. **Implementers do not self-verify or release:** `implementer` runs with
+   `enable_write_tools: true` and is bounded to its assigned `Files Owned`
+   (prompt-enforced and audited by `orchestrator` via `git status` /
+   `git diff --stat`). Implementers never commit, push, open PRs, or mark tasks
+   `VERIFIED`.
+4. **Release owns Git mutations (prompt-enforced no-edit boundary):** Only
+   `orchestrator` creates the initial task branch (Phase 0), and only
+   `release-manager` stages, commits, pushes, and opens/updates PRs (Phase 8).
+   Neither ever merges into `main`.
+   - *Remaining limitation:* In `define_subagent` mode, `release-manager`
+     requires `enable_write_tools: true` solely to run `git` and `gh` CLI
+     commands, which also exposes file-write tools. Its no-source-edit rule is
+     therefore **prompt-enforced (not technically isolated)** and mitigated by
+     `orchestrator` verifying that `git diff --cached --stat` matches the
+     verified file list from `.context/runs/<task-id>.md`.
 
 ---
 
@@ -84,20 +111,22 @@ file with `subagent: true` and a non-empty `description`.
   `name:` field and `Model: "inherit"`.
 - **Dynamic registration via `define_subagent` (verified path for remote devbox
   runtimes & legacy specialist agents):** Remote devbox builds can fail static
-  `.agents/agents/*.md` invocation with `no tool converter registered for read_file`
-  (either from desktop/CLI `tools:` arrays on legacy agents or static loader
-  defaults). When that occurs, `orchestrator` reads the prompt from
+  `.agents/agents/*.md` invocation with `no tool converter registered for read_file`.
+  When that occurs, `orchestrator` reads the prompt from
   `.agents/agents/<name>.md` and calls `define_subagent` once per session using
   Antigravity's native tool-group flags:
-  - `enable_write_tools: false` — `product-analyst`, `architecture-tech-lead`,
-    `planner`, `security-performance`, `independent-reviewer`,
+  - `enable_write_tools: false` *(technically enforced read-only)* —
+    `product-analyst`, `architecture-tech-lead`, `planner`,
+    **`qa-verification`**, `security-performance`, `independent-reviewer`,
     `educational-content-reviewer`, `simulation-engineer`.
-  - `enable_write_tools: true` — `implementer` (strictly within `Files Owned`),
-    `qa-verification` (shell validation commands only; strict prompt rule never
-    to edit files), and `release-manager` (Git/`gh` commands only; strict prompt
-    rule never to edit files).
+  - `enable_write_tools: true` *(write + shell bundled by runtime)* —
+    `implementer` (bounded to `Files Owned`) and `release-manager` (Git/`gh`
+    CLI only; no-source-edit rule is prompt-enforced and audited against the
+    verified file list).
 - **Follow-up / remediation:** `orchestrator` continues an existing subagent via
-  `send_message` using its `conversationID`, avoiding duplicate context reloads.
+  `send_message` using its `conversationID`, avoiding duplicate context reloads
+  (including forwarding raw validation logs to `qa-verification` or assigning
+  remediation findings to `implementer`).
 - **Single-agent fallback:** If neither `invoke_subagent` nor `define_subagent`
   is available in the active environment, execute the sequential role-switching
   fallback in [execution-protocol.md](execution-protocol.md).

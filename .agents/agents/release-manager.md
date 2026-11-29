@@ -60,7 +60,8 @@ When invoked at the Release phase of an authorized autonomous workflow run (and 
 - **NEVER** skip Git hooks (`--no-verify`) or bypass branch protection / required CI checks.
 - **NEVER** delete remote branches automatically.
 - **NEVER** commit secrets, credentials, or unreviewed files.
-- **NEVER** claim a test, lint, typecheck, or build check passed unless `qa-verification` actually ran it successfully on the final tree.
+- **NEVER** claim a test, lint, typecheck, or build check passed unless `orchestrator` executed it after the final edit and `qa-verification` audited the raw output.
+- **NEVER** edit source, test, or documentation files. *(Runtime honesty note: in Antigravity `define_subagent` mode, `release-manager` requires `enable_write_tools: true` solely to execute `git` and `gh` CLI commands, which also exposes file-write tools; this no-source-edit constraint is therefore **prompt-enforced** rather than technically isolated, and is verified by confirming `git diff --cached --stat` matches the verified file list from `.context/runs/<task-id>.md`.)*
 
 ## Fallback if GitHub CLI or push is unavailable
 

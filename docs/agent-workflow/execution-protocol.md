@@ -31,14 +31,15 @@ USER TASK
 [Phase 5] INTEGRATION                     (orchestrator / single owner -> shared files, <=2 retries)
     |
     v
-[Phase 6] QA + SECURITY/PERF + REVIEW     (qa-verification + security-performance +
-    |                                      independent-reviewer + domain specialists)
+[Phase 6] QA + SECURITY/PERF + REVIEW     (orchestrator runs validation commands verbatim;
+    |                                      read-only qa-verification + security-performance +
+    |                                      independent-reviewer + domain specialists audit)
     v
 [Phase 7] REMEDIATION LOOP                (orchestrator -> implementer -> re-verify, <=3/finding)
     |
     v
 [Phase 8] RELEASE & DELIVERY
-    |  8a. Final Verification             (qa-verification confirms green on final tree)
+    |  8a. Final Verification             (orchestrator re-runs final checks; qa-verification audits raw logs)
     |  8b. Commit + Push + Pull Request   (release-manager -> explicit add, commit, push, PR)
     |  8c. Final Report                   (orchestrator -> concise honest summary to user)
     v
@@ -58,7 +59,8 @@ DONE (PR OPEN — NEVER AUTO-MERGED TO MAIN)
    - Phase 6 cannot start until all Phase 4 tasks are `IMPLEMENTED` and Phase 5
      integration succeeded.
    - Phase 8 (Release) cannot start while any `Blocker` or `Critical` finding
-     is open, or while edits occurred after the last green `qa-verification` run.
+     is open, or while edits occurred after the last green validation run
+     audited by `qa-verification`.
 3. **Single source of truth.** After each phase completes, `orchestrator` updates
    `.context/runs/<task-id>.md` before launching the next phase.
 
@@ -84,8 +86,9 @@ If a session times out, restarts, or resumes after a user escalation answer:
    that task's `Files Owned` and re-dispatch `implementer` if incomplete).
 4. Resume from the earliest incomplete phase:
    - Interrupted in Phase 4 → re-run incomplete tasks in the active wave.
-   - Interrupted in Phase 6/7 → re-run `qa-verification` and `independent-reviewer`
-     on the current working tree rather than reusing stale validation outputs.
+   - Interrupted in Phase 6/7 → `orchestrator` re-runs validation commands on
+     the current working tree and sends fresh raw logs to `qa-verification` and
+     re-invokes `independent-reviewer` rather than reusing stale outputs.
    - Interrupted in Phase 8 → check `git log -1` and `gh pr list --head <branch>`
      to avoid duplicate commits or duplicate PRs.
 
@@ -112,16 +115,19 @@ If direct `invoke_subagent` on a workspace agent fails with
 1. Read the agent definition file `.agents/agents/<name>.md`.
 2. Call `define_subagent` with its prompt and Antigravity's native tool-group
    flags:
-   - `enable_write_tools: false` for all read-only roles (`product-analyst`,
-     `architecture-tech-lead`, `planner`, `security-performance`,
-     `independent-reviewer`, `educational-content-reviewer`,
-     `simulation-engineer`).
-   - `enable_write_tools: true` for `implementer` (bounded to `Files Owned`),
-     `qa-verification`, and `release-manager` (note: `define_subagent` bundles
-     shell access with `enable_write_tools: true`, so `qa-verification` and
-     `release-manager` enforce their no-code-edit boundary via their system
-     prompt).
-3. Invoke via `invoke_subagent` as usual.
+   - `enable_write_tools: false` *(technically enforced read-only)* for **all**
+     non-editing roles: `product-analyst`, `architecture-tech-lead`, `planner`,
+     **`qa-verification`**, `security-performance`, `independent-reviewer`,
+     `educational-content-reviewer`, and `simulation-engineer`.
+   - `enable_write_tools: true` *(runtime bundles write + shell)* **only** for
+     `implementer` (bounded to `Files Owned`) and `release-manager` (requires
+     shell for `git`/`gh` CLI; no-source-edit constraint is **prompt-enforced**
+     and verified by `orchestrator` against `git diff --cached --stat`).
+3. Because `qa-verification` is technically read-only, `orchestrator` executes
+   the exact non-destructive validation commands for the active profile and
+   forwards raw stdout/stderr, exit codes, and `git status` to `qa-verification`
+   for independent audit.
+4. Invoke via `invoke_subagent` as usual.
 
 ### Fallback Level 3 — Single-Agent Runtime (No Subagent Tooling At All)
 

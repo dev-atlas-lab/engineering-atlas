@@ -48,7 +48,7 @@ ORCHESTRATOR (Preflight, branch setup, .context/runs/<task-id>.md init)
     |
     v
 8. FINAL VERIFICATION -> COMMIT + PUSH -> PR     --> release.md
-   (qa-verification -> release-manager)
+   (orchestrator + qa-verification -> release-manager)
     |
     v
 FINAL REPORT TO USER
@@ -65,9 +65,9 @@ FINAL REPORT TO USER
 | 2–3. Architecture & Planning | [planning.md](autonomous-engineering/planning.md) | `architecture-tech-lead`, `planner` | ADR/compatibility checked; DAG + exclusive `Files Owned` plan `ACCEPTED` |
 | 4. Implementation | [implementation.md](autonomous-engineering/implementation.md) | `implementer` (1..N) | All wave tasks report `IMPLEMENTED` with focused local checks |
 | 5. Integration | [integration.md](autonomous-engineering/integration.md) | `orchestrator` (or designated shared-file owner) | All wave outputs integrated cleanly, shared files reconciled |
-| 6. Verification & Review | [verification.md](autonomous-engineering/verification.md) | `qa-verification`, `security-performance`, `independent-reviewer`, optional `educational-content-reviewer` / `simulation-engineer` | Independent QA, security/perf, and code review reports returned |
+| 6. Verification & Review | [verification.md](autonomous-engineering/verification.md) | `orchestrator` (runs validation commands), `qa-verification` (read-only audit), `security-performance`, `independent-reviewer`, optional `educational-content-reviewer` / `simulation-engineer` | Independent QA (on raw command outputs), security/perf, and code review reports returned |
 | 7. Remediation Loop | [remediation.md](autonomous-engineering/remediation.md) | `orchestrator`, `implementer`, `qa-verification`, `independent-reviewer` | All `Blocker`/`Critical` findings resolved (<=3 cycles/finding) or escalated |
-| 8. Release & Final Report | [release.md](autonomous-engineering/release.md) | `release-manager`, `orchestrator` | Final checks pass, explicit staging, commit with trailers, push, PR opened/updated, report delivered |
+| 8. Release & Final Report | [release.md](autonomous-engineering/release.md) | `orchestrator` (final checks + report), `qa-verification` (raw-log audit), `release-manager` (Git/PR) | Final checks pass after last edit, explicit staging, commit with trailers, push, PR opened/updated, report delivered |
 
 ---
 

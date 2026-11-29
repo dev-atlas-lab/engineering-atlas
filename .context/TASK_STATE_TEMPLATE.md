@@ -86,7 +86,7 @@
 
 ---
 
-## 6. Validation Ledger (QA Evidence Only)
+## 6. Validation Ledger (Executed by Orchestrator, Audited by Read-Only QA)
 
 - **Profile:** `application-code` | `docs-governance-only`
 - **Commands Executed (on latest working tree):**

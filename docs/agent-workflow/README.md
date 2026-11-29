@@ -94,7 +94,8 @@ Antigravity runtime or paired with an explicit fallback:
 | Capability | Verified Status | How Engineering Atlas Uses It |
 |---|---|---|
 | Custom agent definitions (`.agents/agents/*.md`) | **Discovered natively; runtime-dependent invocation** | Antigravity indexes all 9 core + 4 specialist/legacy definitions from `.agents/agents/*.md`. In remote devbox runtimes where static `.agents/agents/*.md` invocation fails with `no tool converter registered for read_file`, `orchestrator` loads the prompt from `.agents/agents/<name>.md` via **`define_subagent`** (verified working) and invokes it with `invoke_subagent`. |
-| Dynamic subagent orchestration (`define_subagent`, `invoke_subagent`, `send_message`, `manage_subagents`) | **Verified native (live tested)** | Orchestrator registers/invokes role-scoped subagents (`enable_write_tools: false` for read-only reviewers, `true` for `implementer` / `qa-verification` / `release-manager`), reuses idle subagents for remediation, and manages lifecycles |
+| Dynamic subagent orchestration (`define_subagent`, `invoke_subagent`, `send_message`, `manage_subagents`) | **Verified native (live tested)** | Orchestrator registers/invokes role-scoped subagents (`enable_write_tools: false` — technically read-only — for all analysts, reviewers, and `qa-verification`; `enable_write_tools: true` only for `implementer` and `release-manager`), executes validation commands verbatim for QA audit, reuses idle subagents via `send_message`, and manages lifecycles |
+| Shell-without-file-write subagent tier | **Unavailable in `define_subagent`** | `enable_write_tools: true` bundles file editing and shell execution. `qa-verification` therefore runs strictly read-only (`enable_write_tools: false`), while `orchestrator` executes QA-specified validation commands verbatim and forwards raw logs/exit codes to QA for independent audit; see [agent-architecture.md](agent-architecture.md) §4 |
 | Parallel subagent execution | **Verified native** | Single `invoke_subagent` call launches independent implementers (disjoint files) or parallel review panels |
 | Native Skills (`.agents/skills/<name>/SKILL.md`) | **Verified native** | `/autonomous-engineering` skill delegates directly to `.agents/workflows/autonomous-engineering.md` |
 | `/teamwork` slash command | **Verified native** | User-facing entrypoint launching coordinated multi-agent execution |
@@ -109,12 +110,13 @@ Antigravity runtime or paired with an explicit fallback:
 
 | Document | Purpose |
 |---|---|
-| [agent-architecture.md](agent-architecture.md) | Complete team topology, 9 core agents + domain specialists, tool/permission matrix, and compatibility with existing agents |
+| [agent-architecture.md](agent-architecture.md) | Complete team topology, 9 core agents + domain specialists, enforced vs. prompt-level permission boundaries, and compatibility with existing agents |
 | [execution-protocol.md](execution-protocol.md) | Full Phases 0–8 autonomous execution contract, resumability protocol, and fallback guide for environments without `/teamwork` or subagents |
 | [handoff-contract.md](handoff-contract.md) | Mandatory 12-field handoff report schema, 9 lifecycle statuses, transition authority, conflict resolution, and single-source-of-truth state rules |
 | [escalation-policy.md](escalation-policy.md) | Autonomous decision scope vs. mandatory escalation triggers and 4-part escalation format |
 | [parallel-execution.md](parallel-execution.md) | Parallelization criteria, exclusive file ownership rules, shared-file single-owner policy, and `inherit` vs. worktree rules |
-| [quality-gates.md](quality-gates.md) | Independent QA, Security/Performance, Domain Specialists, Independent Reviewer, severity rubric, bounded retries, and Engineering Atlas validation profiles |
+| [quality-gates.md](quality-gates.md) | Independent QA (read-only audit + orchestrator command execution), Security/Performance, Domain Specialists, Independent Reviewer, severity rubric, bounded retries, and Engineering Atlas validation profiles |
+| [first-run-smoke-test.md](first-run-smoke-test.md) | Practical post-merge smoke-test procedure and observable-evidence checklist for validating the first real end-to-end autonomous task (not yet executed) |
 | [troubleshooting.md](troubleshooting.md) | Diagnosing agent discovery, skill reloads, worktree errors, remediation loops, `gh`/MCP auth, PowerShell policy, and run resumption |
 
 Canonical repository standards preserved alongside this workflow:

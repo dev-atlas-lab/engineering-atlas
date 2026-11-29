@@ -1,14 +1,14 @@
 # Phase 8 — Final Verification, Commit, Push, Pull Request & Final Report
 
-**Owners:** `qa-verification` (final check confirmation), `release-manager` (Git & PR), `orchestrator` (final user report).
+**Owners:** `orchestrator` (final validation execution & final user report), `qa-verification` (raw-output audit), `release-manager` (Git & PR).
 **Input:** Verified working tree with zero unresolved `Blocker`/`Critical` findings and complete `.context/runs/<task-id>.md`.
 **Output:** Conventional Commit on feature branch, pushed branch, opened/updated PR against `main`, and final report to user.
 
 ## Step 1 — Final Verification Check
 
-Confirm `qa-verification` ran all mandatory checks **after the very last edit** (zero edits occurred after the final green run):
-- Application/content/config changes: focused Vitest tests, `npm run lint`, `npm run typecheck`, `npm run build`, `git diff --check`.
-- Documentation/governance-only changes: reference/consistency checks, `git diff --check`.
+Confirm `orchestrator` ran all mandatory validation commands **after the very last edit** (zero edits occurred after the final green run) and `qa-verification` independently audited the raw outputs and returned `PASS` (or `PASS WITH NON-BLOCKING NOTES`):
+- Application/content/config changes (Profile A): focused Vitest tests, `npm run lint`, `npm run typecheck`, `npm run build`, `git diff --check`.
+- Documentation/governance-only changes (Profile B): Markdown/link/frontmatter/reference integrity checks, `git diff --check`.
 - Update verified tasks to `VERIFIED` in `.context/runs/<task-id>.md`.
 
 ## Step 2 — Delegate Release (`release-manager`)

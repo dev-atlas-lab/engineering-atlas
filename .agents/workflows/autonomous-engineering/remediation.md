@@ -18,8 +18,8 @@
 ## Re-Verification
 
 After `implementer` reports `IMPLEMENTED` for a remediation cycle:
-1. Re-run `qa-verification` on every affected test plus all mandatory final checks (`lint`, `typecheck`, `build`, `git diff --check` for code changes; link/consistency/`git diff --check` for docs-only changes).
-2. Re-invoke `independent-reviewer` (and `security-performance` / specialist if their finding was remediated) via `send_message` or `invoke_subagent` to confirm each finding ID is `RESOLVED` and no new regressions were introduced.
+1. `orchestrator` re-runs every affected test plus all mandatory final checks (`lint`, `typecheck`, `build`, `git diff --check` for Profile A; link/consistency/`git diff --check` for Profile B) verbatim on the post-fix tree and captures raw stdout/stderr, exit codes, and `git status`.
+2. Send the post-fix diff and raw validation outputs to `qa-verification` (read-only, via `send_message`) and re-invoke `independent-reviewer` (and `security-performance` / specialist if their finding was remediated) to independently verify each finding ID is `RESOLVED` and no new regressions were introduced.
 3. Increment the finding's `Retry Count` in `.context/runs/<task-id>.md`.
 
 ## Bounded Retry Policy (Anti-Loop Guard)
