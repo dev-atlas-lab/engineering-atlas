@@ -1,8 +1,13 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, beforeEach } from 'vitest';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import LabPage from './lab';
+import { useProgressStore } from '../stores/progress-store';
+
+beforeEach(() => {
+  useProgressStore.setState({ loaded: true, completedLessons: {}, knowledgeCheckResults: {}, labs: {} });
+});
 
 /** Renders a lab route and waits until its lazily loaded body is on screen
  *  (immediately, if the concept's content is already cached). */
@@ -56,6 +61,47 @@ describe('LabPage — hands-on lab', () => {
     expect(screen.getByText('hands-on lab')).toBeInTheDocument();
     expect(screen.getByText('Run a container')).toBeInTheDocument();
     expect(screen.getByText(/Self-reported — not automatically verified/)).toBeInTheDocument();
+  });
+
+  it('reconciles a partially completed legacy lab so LessonNav and HandsOnLabView agree before and after completing all tasks', async () => {
+    const user = userEvent.setup();
+    const labId = 'run-and-inspect-a-container-locally';
+
+    // Simulate a legacy persisted record with only task-1 done, wrongly marked completed.
+    useProgressStore.setState({
+      loaded: true,
+      labs: {
+        [labId]: {
+          labId,
+          status: 'completed',
+          taskProgress: {
+            'task-1': { taskId: 'task-1', completed: true, checklist: {} },
+          },
+        },
+      },
+    });
+
+    await renderLab(`/cloud-fundamentals/compute/containers/labs/${labId}`);
+
+    // Both LessonNav and HandsOnLabView must agree on in-progress (1 of 3), and store must be reconciled.
+    const nav = screen.getByRole('navigation', { name: 'Lesson navigation' });
+    const navLabLink = within(nav).getByText('Run and Inspect a Container Locally').closest('a')!;
+    await waitFor(() => {
+      expect(useProgressStore.getState().labs[labId]?.status).toBe('in-progress');
+    });
+    expect(navLabLink).toHaveAttribute('data-lab-status', 'in-progress');
+    expect(navLabLink.querySelector('.bg-success')).toBeNull();
+    expect(screen.getByText('1 of 3 tasks self-completed')).toBeInTheDocument();
+
+    // Completing task-2 and task-3 transitions BOTH HandsOnLabView and LessonNav to self-completed.
+    const checkboxes = screen.getAllByLabelText('Mark task complete (self-reported)');
+    await user.click(checkboxes[1]!);
+    expect(navLabLink).toHaveAttribute('data-lab-status', 'in-progress');
+
+    await user.click(checkboxes[2]!);
+    expect(screen.getByText('3 of 3 tasks self-completed')).toBeInTheDocument();
+    expect(navLabLink).toHaveAttribute('data-lab-status', 'self-completed');
+    expect(navLabLink.querySelector('.bg-success')).not.toBeNull();
   });
 });
 

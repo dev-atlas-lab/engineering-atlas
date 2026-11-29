@@ -57,10 +57,24 @@ export default function LabPage() {
 
   const base = `/${domainId}/${categoryId}/${concept.id}`;
   const lab = content.status === 'ready' ? content.concept.labs.find((l) => l.id === labMeta.id) : undefined;
+  const labTaskIds =
+    content.status === 'ready'
+      ? Object.fromEntries(
+          content.concept.labs
+            .filter((l) => l.type === 'hands-on')
+            .map((l) => [l.id, (l.content as HandsOnLab).tasks.map((t) => t.id)]),
+        )
+      : undefined;
 
   return (
     <div className="flex flex-col gap-6 lg:flex-row">
-      <LessonNav domainId={domainId} categoryId={categoryId} concept={concept} activeLabId={labMeta.id} />
+      <LessonNav
+        domainId={domainId}
+        categoryId={categoryId}
+        concept={concept}
+        activeLabId={labMeta.id}
+        labTaskIds={labTaskIds}
+      />
 
       <div className="min-w-0 max-w-2xl flex-1">
         <h1 className="mb-2 flex items-center gap-2 text-2xl font-semibold text-text">

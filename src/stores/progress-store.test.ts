@@ -159,7 +159,7 @@ describe('progressStore — multi-task lab completion regressions', () => {
     expect(useProgressStore.getState().labs['idem-lab']?.status).toBe('in-progress');
   });
 
-  it('6. never auto-completes a lab with zero tasks', () => {
+  it('6. never auto-completes a lab with zero tasks (even if obsolete entries exist)', () => {
     expect(computeLabStatus({}, { totalTasks: 0, taskIds: [], completionStatus: 'self-completed' })).toBe(
       'not-started',
     );
@@ -168,11 +168,10 @@ describe('progressStore — multi-task lab completion regressions', () => {
         { orphan: { taskId: 'orphan', completed: true, checklist: {} } },
         { totalTasks: 0, taskIds: [], completionStatus: 'self-completed' },
       ),
-    ).toBe('in-progress');
+    ).toBe('not-started');
   });
 
-  it('7. reconciles legacy persisted records that have missing task entries honestly', async () => {
-    // Legacy record written before the totalTasks fix: only task-1 exists, prematurely marked completed.
+  it('7. reconciles legacy completed record with 1/3 tasks to in-progress while preserving valid progress', async () => {
     db.set(STORAGE_KEY, {
       completedLessons: {},
       knowledgeCheckResults: {},
@@ -181,22 +180,155 @@ describe('progressStore — multi-task lab completion regressions', () => {
           labId: 'legacy-lab',
           status: 'completed',
           taskProgress: {
-            'task-1': { taskId: 'task-1', completed: true, checklist: {} },
+            'task-1': { taskId: 'task-1', completed: true, checklist: { 'ran-cmd': true } },
           },
         },
       },
     });
 
     await useProgressStore.getState().load();
-    const legacy = useProgressStore.getState().labs['legacy-lab']!;
-    // Evaluating against the real 3-task definition immediately reports in-progress, not complete.
-    expect(computeLabStatus(legacy.taskProgress, localLabOpts)).toBe('in-progress');
+    idbSetMock.mockClear();
 
-    // Checking a checklist item on task-2 reconciles persisted status to in-progress with totalTasks=3.
-    useProgressStore.getState().setLabChecklistItem('legacy-lab', 'task-2', 'step-done', true, localLabOpts);
-    expect(useProgressStore.getState().labs['legacy-lab']).toMatchObject({
+    useProgressStore.getState().reconcileLabProgress('legacy-lab', localLabOpts);
+
+    const reconciled = useProgressStore.getState().labs['legacy-lab'];
+    expect(reconciled).toMatchObject({
       status: 'in-progress',
       totalTasks: 3,
+      taskIds: threeTasks,
+      taskProgress: {
+        'task-1': { taskId: 'task-1', completed: true, checklist: { 'ran-cmd': true } },
+      },
     });
+    expect(idbSetMock).toHaveBeenCalledTimes(1);
+
+    // Repeating reconciliation is idempotent and causes zero extra IndexedDB writes.
+    useProgressStore.getState().reconcileLabProgress('legacy-lab', localLabOpts);
+    expect(idbSetMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('8. keeps a legacy completed record completed when all required tasks are completed', async () => {
+    db.set(STORAGE_KEY, {
+      completedLessons: {},
+      knowledgeCheckResults: {},
+      labs: {
+        'legacy-done': {
+          labId: 'legacy-done',
+          status: 'completed',
+          taskProgress: {
+            'task-1': { taskId: 'task-1', completed: true, checklist: {} },
+            'task-2': { taskId: 'task-2', completed: true, checklist: {} },
+            'task-3': { taskId: 'task-3', completed: true, checklist: {} },
+          },
+        },
+      },
+    });
+
+    await useProgressStore.getState().load();
+    useProgressStore.getState().reconcileLabProgress('legacy-done', localLabOpts);
+
+    expect(useProgressStore.getState().labs['legacy-done']).toMatchObject({
+      status: 'completed',
+      totalTasks: 3,
+      taskIds: threeTasks,
+    });
+  });
+
+  it('9. ignores obsolete completed task IDs during computeLabStatus, reconciliation, and mergeLabs()', async () => {
+    // Stored snapshot has 2 obsolete completed tasks + 1 valid task out of 2 required tasks.
+    db.set(STORAGE_KEY, {
+      completedLessons: {},
+      knowledgeCheckResults: {},
+      labs: {
+        'obsolete-lab': {
+          labId: 'obsolete-lab',
+          status: 'completed',
+          taskProgress: {
+            'obsolete-a': { taskId: 'obsolete-a', completed: true, checklist: {} },
+            'obsolete-b': { taskId: 'obsolete-b', completed: true, checklist: {} },
+          },
+        },
+      },
+    });
+
+    // Interleave an in-memory write for task-1 with authoritative taskIds before load() resolves.
+    holdReads = true;
+    const loading = useProgressStore.getState().load();
+    useProgressStore.getState().setLabTaskCompleted('obsolete-lab', 'task-1', true, {
+      taskIds: ['task-1', 'task-2'],
+      totalTasks: 2,
+      completionStatus: 'self-completed',
+    });
+
+    releaseRead!();
+    await loading;
+
+    // Even though 3 entries in taskProgress have completed=true, task-2 is missing -> must stay in-progress!
+    expect(useProgressStore.getState().labs['obsolete-lab']?.status).toBe('in-progress');
+
+    // Duplicate taskIds must not inflate completion either.
+    expect(
+      computeLabStatus(
+        { 'task-1': { taskId: 'task-1', completed: true, checklist: {} } },
+        { taskIds: ['task-1', 'task-1', 'task-2'], completionStatus: 'self-completed' },
+      ),
+    ).toBe('in-progress');
+
+    // Only obsolete tasks completed -> not-started (zero required tasks touched).
+    expect(
+      computeLabStatus(
+        { 'obsolete-only': { taskId: 'obsolete-only', completed: true, checklist: {} } },
+        { taskIds: ['task-1', 'task-2'], completionStatus: 'self-completed' },
+      ),
+    ).toBe('not-started');
+  });
+
+  it('10. does not write to IndexedDB when reconciling an untouched lab or an already-consistent record', async () => {
+    await useProgressStore.getState().load();
+    idbSetMock.mockClear();
+
+    // Untouched lab: strict no-op, zero writes.
+    useProgressStore.getState().reconcileLabProgress('never-started-lab', localLabOpts);
+    expect(useProgressStore.getState().labs['never-started-lab']).toBeUndefined();
+    expect(idbSetMock).not.toHaveBeenCalled();
+
+    // Already-consistent record: zero extra writes.
+    useProgressStore.getState().setLabTaskCompleted('clean-lab', 'task-1', true, localLabOpts);
+    expect(idbSetMock).toHaveBeenCalledTimes(1);
+    useProgressStore.getState().reconcileLabProgress('clean-lab', localLabOpts);
+    expect(idbSetMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('11. never silently upgrades an incomplete legacy status to completed during reconciliation', async () => {
+    db.set(STORAGE_KEY, {
+      completedLessons: {},
+      knowledgeCheckResults: {},
+      labs: {
+        'incomplete-status-lab': {
+          labId: 'incomplete-status-lab',
+          status: 'in-progress',
+          taskProgress: {
+            'task-1': { taskId: 'task-1', completed: true, checklist: {} },
+            'task-2': { taskId: 'task-2', completed: true, checklist: {} },
+          },
+        },
+      },
+    });
+
+    await useProgressStore.getState().load();
+    useProgressStore.getState().reconcileLabProgress('incomplete-status-lab', {
+      taskIds: ['task-1', 'task-2'],
+      completionStatus: 'self-completed',
+    });
+
+    expect(useProgressStore.getState().labs['incomplete-status-lab']?.status).toBe('in-progress');
+  });
+
+  it('12. preserves backward compatibility for callers supplying only totalTasks', () => {
+    useProgressStore.getState().setLabTaskCompleted('total-only-lab', 't1', true, { totalTasks: 2 });
+    expect(useProgressStore.getState().labs['total-only-lab']?.status).toBe('in-progress');
+
+    useProgressStore.getState().setLabTaskCompleted('total-only-lab', 't2', true, { totalTasks: 2 });
+    expect(useProgressStore.getState().labs['total-only-lab']?.status).toBe('completed');
   });
 });

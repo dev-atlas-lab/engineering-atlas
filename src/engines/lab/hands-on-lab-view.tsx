@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   AlertTriangle,
   CheckCircle2,
@@ -12,7 +12,8 @@ import {
   Wrench,
 } from 'lucide-react';
 import {
-  computeLabStatus,
+  isLabCompleteStatus,
+  resolveLabStatus,
   useProgressStore,
   type LabCompletionOptions,
   type LabProgressStatus,
@@ -312,22 +313,35 @@ function CleanupSection({
  *  and never claims to have verified a local lab result — every completion
  *  checkbox is explicitly self-reported (`self-completed`). */
 export function HandsOnLabView({ lab, content }: HandsOnLabViewProps) {
+  const loaded = useProgressStore((s) => s.loaded);
   const labProgress = useProgressStore((s) => s.labs[lab.id]);
   const setChecklistItem = useProgressStore((s) => s.setLabChecklistItem);
   const setTaskCompleted = useProgressStore((s) => s.setLabTaskCompleted);
+  const reconcileLabProgress = useProgressStore((s) => s.reconcileLabProgress);
 
   const taskIds = content.tasks.map((t) => t.id);
+  const taskIdsKey = taskIds.join('\0');
   const completionOptions: LabCompletionOptions = {
-    totalTasks: content.tasks.length,
+    totalTasks: taskIds.length,
     taskIds,
     completionStatus: 'self-completed',
   };
+
+  useEffect(() => {
+    const authoritativeIds = taskIdsKey ? taskIdsKey.split('\0') : [];
+    reconcileLabProgress(lab.id, {
+      totalTasks: authoritativeIds.length,
+      taskIds: authoritativeIds,
+      completionStatus: 'self-completed',
+    });
+  }, [lab.id, taskIdsKey, loaded, reconcileLabProgress]);
 
   const taskProgressMap = labProgress?.taskProgress ?? {};
   const completedCount = content.tasks.filter(
     (task) => taskProgressMap[task.id]?.completed === true,
   ).length;
-  const derivedStatus = computeLabStatus(taskProgressMap, completionOptions);
+  const derivedStatus = resolveLabStatus(labProgress, completionOptions);
+  const isLabDone = isLabCompleteStatus(derivedStatus);
 
   const hasCleanup =
     Boolean(content.cleanupInstructions) ||
@@ -342,7 +356,7 @@ export function HandsOnLabView({ lab, content }: HandsOnLabViewProps) {
             <CheckCircle2
               aria-hidden
               className={
-                derivedStatus === 'self-completed' ? 'size-4 text-success' : 'size-4 text-text-muted'
+                isLabDone ? 'size-4 text-success' : 'size-4 text-text-muted'
               }
             />
             <span>
