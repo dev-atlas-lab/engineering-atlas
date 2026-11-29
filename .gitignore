@@ -15,6 +15,10 @@ dist-ssr
 # Commit `.agents/mcp_config.example.json` instead; copy to `mcp_config.json` locally.
 .agents/mcp_config.json
 
+# Autonomous multi-agent workflow — local ephemeral run state (resumability).
+# Commit `.context/*_TEMPLATE.md`; never commit per-run state files.
+.context/runs/
+
 # Logs
 *.log
 npm-debug.log*

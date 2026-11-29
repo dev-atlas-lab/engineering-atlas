@@ -1,9 +1,23 @@
 # Antigravity Operations
 
 Practical, step-by-step guide to running Engineering Atlas work inside
-Google Antigravity. Pair this with [AGENT_ORCHESTRATION.md](AGENT_ORCHESTRATION.md)
-for how delegation flows and [MCP_INTEGRATION.md](MCP_INTEGRATION.md) for
-how external tools are wired in.
+Google Antigravity. Pair this with
+[docs/agent-workflow/README.md](../agent-workflow/README.md) for the autonomous
+multi-agent workflow, [AGENT_ORCHESTRATION.md](AGENT_ORCHESTRATION.md) for
+interactive learning-slice delegation, and
+[MCP_INTEGRATION.md](MCP_INTEGRATION.md) for external tool wiring.
+
+## Workflow Modes: Autonomous vs. Interactive
+
+Engineering Atlas supports **two distinct operating modes** inside Antigravity.
+Choose the mode that matches how much hands-on control you want:
+
+| Aspect | Autonomous Multi-Agent Mode (Recommended) | Interactive / Manual Mode |
+|---|---|---|
+| **Entrypoint** | `/teamwork` or `/autonomous-engineering` (see [.context/TASK_PROMPT_TEMPLATE.md](../../.context/TASK_PROMPT_TEMPLATE.md)) | Individual skills (`/implement-learning-domain`, `/implement-interactive-lab`, `/review-educational-content`, `/validate-and-prepare-commit`, `/write-architecture-decision`) or plain prompts |
+| **Phase Progression** | **Automatic across Phases 0–8.** No manual approval is required between routine phases (requirements → architecture → planning → implementation → integration → independent QA/review → bounded remediation → final verification → commit, push, PR). Escalates only on [escalation-policy.md](../agent-workflow/escalation-policy.md) triggers. | **Step-by-step human-guided.** The main agent pauses to confirm outlines, review findings, and next steps with you. |
+| **Verification & QA** | `orchestrator` executes validation commands verbatim and strictly read-only `qa-verification` + `independent-reviewer` (+ specialists) audit independently. | Main agent delegates to specialist reviewers and `qa-reviewer` via `/validate-and-prepare-commit`. |
+| **Git & Pull Requests** | Authorized to create feature branch, Conventional Commit with `Agent:`/`Model:` trailers, push, and open/update PR against `main` via `release-manager`. **Never merges into `main`.** | Proposes commit message and waits for explicit user approval before committing, pushing, or opening a PR. **Never merges into `main`.** |
 
 ---
 
@@ -34,53 +48,51 @@ No action needed.
 
 ## 2. Invoking skills
 
-Five project skills are available (one more than Phase 2):
+Six project skills are available:
 
 | Skill | When to use |
 |---|---|
+| `autonomous-engineering` | Running the full autonomous multi-agent workflow from task intake through commit, push, and PR creation (see [docs/agent-workflow/README.md](../agent-workflow/README.md)). |
 | `implement-learning-domain` | Adding or extending a concept, category, or domain. |
 | `implement-interactive-lab` | Adding a simulation, hands-on, or challenge lab to a concept. |
 | `review-educational-content` | Reviewing lessons, provider details, scenes, or knowledge checks. |
-| `validate-and-prepare-commit` | Running targeted lint/typecheck/tests/build before a commit proposal. |
+| `validate-and-prepare-commit` | Running targeted lint/typecheck/tests/build before a manual commit proposal. |
 | `write-architecture-decision` | Drafting an ADR for a material architectural change. |
 
 How to invoke:
 
+- **Autonomous multi-agent mode (recommended):** Use `/teamwork` or
+  `/autonomous-engineering` with the one-prompt template in
+  [.context/TASK_PROMPT_TEMPLATE.md](../../.context/TASK_PROMPT_TEMPLATE.md).
 - **App:** ask in plain language — the main agent picks the matching
   skill. You can also open the skill picker and run it explicitly.
 - **CLI:** each skill is exposed as a slash command:
-  `/implement-learning-domain`, `/implement-interactive-lab`,
-  `/review-educational-content`, `/validate-and-prepare-commit`,
-  `/write-architecture-decision`.
+  `/autonomous-engineering`, `/implement-learning-domain`,
+  `/implement-interactive-lab`, `/review-educational-content`,
+  `/validate-and-prepare-commit`, `/write-architecture-decision`.
 - After editing a skill file, run `/skills reload` so the new metadata
   and body are picked up.
-
-Skills are safe to invoke even when they don't fully fit — each has a
-"Stop and ask" section that tells the agent when to pause.
 
 ---
 
 ## 3. Delegating to custom agents
 
-Four custom agents live under `.agents/agents/`. The main agent delegates
-to them via `invoke_subagent`; you can also pick one explicitly through
-`/agents`.
+Custom agents live under `.agents/agents/`. The `orchestrator` (or main agent)
+delegates to them via `invoke_subagent`; you can also pick one explicitly
+through `/agents`.
 
-| Agent | Policy | What to ask for |
-|---|---|---|
-| `educational-content-reviewer` | read-only | "Review the Kubernetes storage concepts for technical accuracy and depth." |
-| `architecture-reviewer` | read-only | "Review this diff against ADR-007 and ADR-008." |
-| `simulation-engineer` | read-only | "Audit the new storage simulation for determinism and step-back correctness." |
-| `qa-reviewer` | auto (commands) | "Run the targeted validation for this change — content + lint + typecheck + build." |
+- **Core autonomous team (9 agents):** `orchestrator`, `product-analyst`,
+  `architecture-tech-lead`, `planner`, `implementer`, `qa-verification`,
+  `security-performance`, `independent-reviewer`, `release-manager`.
+- **Engineering Atlas domain specialists & preserved helpers (4 agents):**
+  `educational-content-reviewer` (read-only), `simulation-engineer` (read-only),
+  `architecture-reviewer` (legacy read-only), `qa-reviewer` (legacy validation
+  helper for `/validate-and-prepare-commit`).
 
-All four return structured findings (file, severity, suggestion). The
-main agent integrates them into a single user-facing summary. Only
-`qa-reviewer` can run shell commands; the three review agents are
-strictly read-only.
-
-See [AGENT_ORCHESTRATION.md](AGENT_ORCHESTRATION.md) for the canonical
-delegation flow (which reviewers run in parallel, when to skip one, how
-conflicts are resolved).
+See [docs/agent-workflow/agent-architecture.md](../agent-workflow/agent-architecture.md)
+for the complete role, permission, and tool matrix, and
+[AGENT_ORCHESTRATION.md](AGENT_ORCHESTRATION.md) for the interactive
+learning-slice delegation flow.
 
 ---
 
@@ -105,9 +117,10 @@ Antigravity:
 - The server is launched with `--read-only` and an `enabledTools`
   allow-list in `.agents/mcp_config.json`. Mutation tools are not
   exposed.
-- Do not grant write scopes to the PAT even if a workflow would benefit
-  — mutations (open PR, merge, push, approve review, close issue) require
-  an explicit, bespoke change and your approval each time.
+- Do not grant write scopes to the GitHub MCP PAT — the MCP server stays
+  strictly read-only for inspection. Git pushes and PR creation in autonomous
+  mode are performed exclusively by `release-manager` through `git` and `gh`
+  CLI per §8 (and never merge into `main`).
 
 ---
 
@@ -144,16 +157,56 @@ Then, inside Antigravity:
 
 ---
 
-## 6. Recommended workflow for a new learning-domain slice
+## 6. Recommended workflows
 
-This is the full flow, matching
-[AGENT_ORCHESTRATION.md](AGENT_ORCHESTRATION.md):
+Engineering Atlas supports two complementary operational workflows. Use **6A**
+for end-to-end autonomous delivery from a single prompt, or **6B** when you
+want manual, step-by-step confirmation at each stage of a learning-domain slice.
+
+### 6A. Autonomous multi-agent workflow (recommended — one prompt to PR)
+
+Follows [docs/agent-workflow/execution-protocol.md](../agent-workflow/execution-protocol.md)
+and [.agents/workflows/autonomous-engineering.md](../../.agents/workflows/autonomous-engineering.md):
+
+1. **Submit one task prompt** using `/teamwork` or `/autonomous-engineering`
+   (templates in [.context/TASK_PROMPT_TEMPLATE.md](../../.context/TASK_PROMPT_TEMPLATE.md)).
+2. **Automatic Phases 0–5 (no manual phase approval):** `orchestrator` runs
+   preflight, creates a feature branch from `origin/main`, initializes
+   `.context/runs/<task-id>.md`, and drives `product-analyst` →
+   `architecture-tech-lead` → `planner` → parallel/sequential `implementer`
+   waves → integration automatically.
+3. **Automatic Phases 6–7 (independent QA, review & bounded remediation):**
+   `orchestrator` runs the required validation commands verbatim and forwards
+   raw outputs to strictly read-only `qa-verification`, while running
+   `independent-reviewer` (plus `security-performance`,
+   `educational-content-reviewer`, and `simulation-engineer` when relevant).
+   Any actionable findings enter the bounded remediation loop (<=3 cycles per
+   finding) automatically.
+4. **Automatic Phase 8 (commit, push & PR — never merge):** Once verified,
+   `release-manager` stages explicit reviewed paths, creates a Conventional
+   Commit with `Agent:`/`Model:` trailers, pushes the branch, and opens/updates
+   a PR against `main`. You review and merge manually.
+5. **Escalation only on real blockers:** The workflow pauses for user input
+   **only** for triggers listed in
+   [docs/agent-workflow/escalation-policy.md](../agent-workflow/escalation-policy.md)
+   (material ambiguity with no safe default, ADR conflict, breaking contract,
+   secrets, destructive Git operation, or exhausted retry budget on a blocking
+   finding).
+
+For verifying your first live autonomous run after setup, follow
+[docs/agent-workflow/first-run-smoke-test.md](../agent-workflow/first-run-smoke-test.md).
+
+### 6B. Interactive / manual workflow for a learning-domain slice
+
+Preserved for hands-on curriculum authoring matching
+[AGENT_ORCHESTRATION.md](AGENT_ORCHESTRATION.md) (human-in-the-loop at each
+checkpoint):
 
 1. **Prepare.** Say what slice you want: concept names, category, scope,
    providers. Attach any outline you have.
 2. **Invoke** `/implement-learning-domain`.
-3. **Confirm the outline.** The skill will propose Domain → Category →
-   Concept → Lesson/Lab shape before authoring. Correct it if needed.
+3. **Confirm the outline.** The skill proposes Domain → Category → Concept →
+   Lesson/Lab shape before authoring so you can adjust it interactively.
 4. **Author.** The skill authors metadata, lesson bodies, scenes,
    knowledge checks, and (if in scope) labs. For labs it invokes
    `/implement-interactive-lab`.
@@ -161,7 +214,7 @@ This is the full flow, matching
    `educational-content-reviewer`, `architecture-reviewer`, and (if labs
    were added) `simulation-engineer`. All three return findings.
 6. **Apply findings.** The main agent synthesises the three reports,
-   applies the fixes, flags genuine conflicts for your decision.
+   applies the fixes, and flags genuine conflicts for your decision.
 7. **(Optional) UI inspection.** With the dev server running, inspect the new
    concept pages and snapshot key lessons / labs using Playwright MCP (if
    configured) or Antigravity's built-in `browser` subagent at
@@ -169,9 +222,9 @@ This is the full flow, matching
 8. **Validate.** The main agent invokes `/validate-and-prepare-commit`,
    which delegates to `qa-reviewer` for targeted vitest, lint, typecheck,
    and build.
-9. **Approve the commit.** The main agent proposes a conventional-commit
-   message. You approve or redirect. No automatic commits, no automatic
-   pushes, no automatic PRs.
+9. **Explicit manual commit approval.** In interactive mode, the main agent
+   proposes a conventional-commit message and waits for your explicit approval
+   before committing, pushing, or opening a PR.
 
 ---
 
@@ -180,16 +233,28 @@ This is the full flow, matching
 Lightweight validation only — do not run the full test suite for
 ordinary tasks.
 
-- `npm test -- src/content/<domain>` for a content slice.
-- `npm test -- src/engines/<engine>` for an engine change.
-- `npm run lint`.
-- `npm run typecheck`.
-- `npm run build` — **mandatory** before committing feature work. Runs
-  `tsc -b && vite build`.
+- **Application / content / build config changes:**
+  - `npm test -- src/content/<domain>` for a content slice.
+  - `npm test -- src/engines/<engine>` for an engine change.
+  - `npm run lint`.
+  - `npm run typecheck`.
+  - `npm run build` — **mandatory** before committing feature work. Runs
+    `tsc -b && vite build`.
+  - `git diff --check`.
+- **Documentation / governance-only changes:**
+  - Markdown cross-reference, frontmatter, and configuration consistency checks.
+  - `git diff --check`.
+  - Skip irrelevant application tests (`vitest`, `eslint src`, `tsc`, `vite build`)
+    and report the skip reason honestly.
 
-`qa-reviewer` automates this sequence, distinguishes pre-existing
-failures from regressions with evidence, and never claims a step passed
-unless it actually ran.
+**How validation executes by mode:**
+- **Autonomous mode:** `orchestrator` runs the exact non-destructive validation
+  commands verbatim and forwards raw stdout/stderr, exit codes, and `git status`
+  to strictly read-only `qa-verification` (`enable_write_tools: false`,
+  `commandExecutionPolicy: off`) for independent audit.
+- **Interactive mode:** `/validate-and-prepare-commit` delegates to
+  `qa-reviewer`, which distinguishes pre-existing failures from regressions
+  with evidence and never claims a step passed unless it actually ran.
 
 On Windows PowerShell, if execution policy blocks `npm.ps1` / `npx.ps1`
 (`PSSecurityException`), invoke npm through `cmd /c npm ...` (for example
@@ -205,15 +270,24 @@ real responsive behaviour. Use it when the change affects what learners see.
 
 ## 8. Git operations
 
-- **No commits, pushes, PRs, or merges happen automatically.** All of
-  them require explicit user approval.
+- **Interactive mode:** No commits, pushes, PRs, or merges happen
+  automatically; all require explicit user approval.
+- **Autonomous multi-agent mode (`/teamwork` / `/autonomous-engineering`):**
+  Invoking the autonomous workflow authorizes `orchestrator` to create a task
+  branch and `release-manager` to stage explicit reviewed paths, create a
+  Conventional Commit with `Agent:`/`Model:` trailers, push the branch, and
+  open/update a PR against `main`. See
+  [docs/agent-workflow/README.md](../agent-workflow/README.md) and
+  [docs/engineering/AGENT_GIT_WORKFLOW.md](../engineering/AGENT_GIT_WORKFLOW.md).
+- **Always prohibited without explicit approval:** merging into `main`,
+  `git add .` / `git add -A`, `--no-verify`, `--force`, history rewrites,
+  `git reset --hard`, `git clean`, and deleting remote branches.
 - Conventional commits: `feat(scope): …`, `fix(scope): …`,
   `docs(scope): …`, `refactor(scope): …`, `test(scope): …`,
-  `chore(scope): …`.
-- Branch naming: `feat/<scope>`, `fix/<scope>`, `docs/<scope>`.
-- `main` is protected — never commit directly without an explicit ask.
-- `--no-verify`, `--force`, history rewrites, and destructive resets are
-  all off-limits without a per-case ask.
+  `chore(scope): …` with `Agent:` and `Model:` trailers per `.gitmessage`.
+- Branch naming: `feat/<scope>`, `fix/<scope>`, `refactor/<scope>`,
+  `docs/<scope>`, `test/<scope>`, `chore/<scope>`.
+- `main` is protected — never commit or push directly to `main`.
 
 ---
 
@@ -226,13 +300,14 @@ real responsive behaviour. Use it when the change affects what learners see.
 - **A skill doesn't show up in the picker:** confirm the folder is
   `.agents/skills/<name>/SKILL.md` (uppercase SKILL.md). Then
   `/skills reload`.
-- **A custom agent doesn't show up:** confirm `.agents/agents/<name>.md`
-  (or `.agents/agents/<name>/agent.md`), `subagent: true` in frontmatter,
-  and a non-empty `description`.
+- **A custom agent doesn't show up or fails with `no tool converter registered for read_file`:**
+  confirm `.agents/agents/<name>.md` has `subagent: true` and a non-empty
+  `description`, or load its prompt dynamically via `define_subagent` (see
+  [docs/agent-workflow/troubleshooting.md](../agent-workflow/troubleshooting.md)).
 - **MCP tool fails or hangs:** see [MCP_INTEGRATION.md](MCP_INTEGRATION.md)
   §Troubleshooting for each server.
-- **Validation reports pre-existing failures:** that's by design —
-  `qa-reviewer` surfaces them rather than hiding them. Triage separately.
+- **Validation reports pre-existing failures:** that's by design — surface them
+  with evidence rather than hiding them, and triage separately.
 - **Windows PowerShell blocks `npm` or `npx` (`PSSecurityException` on `.ps1`):**
   run via `cmd /c npm ...` (e.g. `cmd /c npm run typecheck`) or `node ./node_modules/...`.
   Do not modify the user's PowerShell execution policy.

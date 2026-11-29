@@ -1,17 +1,24 @@
 # Agent Orchestration
 
-How the main Antigravity agent should delegate work to Engineering Atlas's
-specialised custom agents and skills. This document is the authoritative
-delegation contract; the always-on rule `project-core.md` and the five
-skills under `.agents/skills/` encode the mechanics.
+> **Autonomous Multi-Agent Workflow:** For end-to-end autonomous task execution
+> (intake → requirements → architecture → planning → parallel implementation →
+> integration → independent QA/security/review → bounded remediation → commit,
+> push & PR), see [docs/agent-workflow/README.md](../agent-workflow/README.md),
+> [docs/agent-workflow/agent-architecture.md](../agent-workflow/agent-architecture.md),
+> and [.agents/workflows/autonomous-engineering.md](../../.agents/workflows/autonomous-engineering.md).
+>
+> The section below documents the **interactive single-agent learning-slice
+> delegation flow** and the domain-specialist skills/reviewers preserved for
+> manual or curriculum-focused runs.
 
 ---
 
-## Roles
+## Interactive Learning-Slice Roles
 
 | Role | Where it lives | Writes code? | Runs commands? |
 |---|---|---|---|
 | **Main agent** | The Antigravity session you interact with | Yes | Yes |
+| `autonomous-engineering` skill | `.agents/skills/autonomous-engineering/` | Delegates via `orchestrator` | Yes |
 | `implement-learning-domain` skill | `.agents/skills/implement-learning-domain/` | Main agent executes | Yes (via `qa-reviewer`) |
 | `implement-interactive-lab` skill | `.agents/skills/implement-interactive-lab/` | Main agent executes | Yes (via `qa-reviewer`) |
 | `review-educational-content` skill | `.agents/skills/review-educational-content/` | No (review only) | No |
@@ -22,8 +29,12 @@ skills under `.agents/skills/` encode the mechanics.
 | `simulation-engineer` agent | `.agents/agents/simulation-engineer.md` | No (read-only) | No |
 | `qa-reviewer` agent | `.agents/agents/qa-reviewer.md` | No (read-only) | Yes (`auto` policy) |
 
-The main agent owns the task, synthesises review findings, and is the only
-one that talks to the user.
+For the full 9-agent autonomous team (`orchestrator`, `product-analyst`,
+`architecture-tech-lead`, `planner`, `implementer`, `qa-verification`,
+`security-performance`, `independent-reviewer`, `release-manager`) plus how the
+two domain specialists (`educational-content-reviewer`, `simulation-engineer`)
+integrate into Phase 6, see
+[docs/agent-workflow/agent-architecture.md](../agent-workflow/agent-architecture.md).
 
 ---
 
@@ -133,8 +144,11 @@ one that talks to the user.
   types, or new abstractions. Safe to skip for pure lesson-body edits.
 - **Content reviewer** — skip for pure engine or infrastructure changes
   that don't touch `src/content/**`. Keep for every content touch.
-- **QA reviewer** — never skip. Even documentation changes get a lint
-  pass at minimum.
+- **QA reviewer** — never skip. Code/content changes run targeted Vitest,
+  lint, typecheck, build, and `git diff --check`; documentation/governance-only
+  changes run Markdown/cross-reference integrity checks and `git diff --check`
+  (skipping `eslint src` with explicit reason, per
+  `.agents/rules/testing-and-git.md`).
 
 ---
 
@@ -154,17 +168,27 @@ ADR draft itself (that is the user's call).
 
 ---
 
-## Custom-agent constraints (restated so delegation is honest)
+## Legacy / specialist review agent constraints
 
-- All four custom agents set `mainAgent: false, subagent: true`. They are
-  only reachable via `invoke_subagent` from the main agent.
+The four pre-existing interactive/specialist review agents
+(`educational-content-reviewer`, `architecture-reviewer`,
+`simulation-engineer`, `qa-reviewer`) enforce these boundaries (for the 9
+autonomous team agents including write-enabled `orchestrator` and `implementer`,
+see [docs/agent-workflow/agent-architecture.md](../agent-workflow/agent-architecture.md)):
+
+- All four set `mainAgent: false, subagent: true`. They are only reachable via
+  `invoke_subagent`.
 - Three reviewers (`educational-content-reviewer`, `architecture-reviewer`,
   `simulation-engineer`) run with `commandExecutionPolicy: off`. They
   cannot run tests, lint, or any shell command.
 - Only `qa-reviewer` has `commandExecutionPolicy: auto`. It can run the
   documented validation commands non-interactively; destructive operations
   still prompt.
-- None of the custom agents can modify files.
+- None of these four review agents can modify files.
+- Note: These four legacy agent definitions include desktop/CLI `tools:` arrays
+  (`read_file`, etc.). In Antigravity runtimes where those tool names are not
+  registered, load their prompts via `define_subagent` (see
+  [docs/agent-workflow/troubleshooting.md](../agent-workflow/troubleshooting.md)).
 - Reviewers report uncertainty (e.g. "could not verify current EBS limit")
   rather than inventing certainty. The main agent treats such findings as
   follow-up research tasks, not as verified bugs.
