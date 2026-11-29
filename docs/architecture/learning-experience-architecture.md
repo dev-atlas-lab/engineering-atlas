@@ -410,20 +410,20 @@ Based on the Phase 1 codebase audit, the roadmap refines the suggested sequence 
 - **Testing strategy:** Pure validator unit tests (`validators.test.ts`), component interaction tests (`practice-view.test.tsx`), bundle-size check on Lesson chunk.
 - **Documentation:** Update `docs/architecture/practice-and-validation-spec.md` with implemented validator signatures.
 
-### Slice C — Local Lab Engine Foundation (Evolving `HandsOnLab`)
+### Slice C — Local Lab Engine Foundation (Evolving `HandsOnLab`) — *Implemented*
 - **Scope:**
-  - Extend `HandsOnLab` / `LabTask` / `CommandBlock` types backward-compatibly in `src/content/types.ts` (adding optional `setupSteps`, `verificationCommands`, `troubleshooting`, `cleanupCommands`, `furtherChallenges`, and OS/shell tabs on `CommandBlock`).
+  - Extend `HandsOnLab` / `LabTask` / `CommandBlock` types backward-compatibly in `src/content/types.ts` (adding optional `workingDirectory`, `platformVariants`, `codeBlocks`, `starterFiles`, `verificationCommands`, `troubleshooting`, `cleanupSteps`, and `cleanupWarning`).
   - Upgrade `src/engines/lab/hands-on-lab-view.tsx`:
     - Render previously ignored `cmd.description`, `cmd.platform`, and `task.expectedOutput`.
-    - Reuse shared copyable `CodeBlock` for environment verify commands, starter files (with download button), task commands, verification commands, and cleanup commands.
-    - Add structured troubleshooting accordions (`symptom / likely cause / recovery`) and collapsible step cards for narrow screens.
-    - Preserve strict honesty banner (`Self-reported — not automatically verified`).
-  - Fix the premature lab-completion bug in `progress-store.ts` by passing `totalTasks` into `setLabTaskCompleted`.
-- **Non-goals:** Local execution bridge, backend verification, authoring the full 14-lab Kubernetes track.
-- **Dependencies:** Slice A (and shared `CodeBlock` from Slice B, or build `CodeBlock` here if Slice C precedes Slice B).
-- **Acceptance criteria:** All 3 existing Cloud Fundamentals hands-on labs (`run-and-inspect-a-container-locally`, `trace-dns-resolution-locally`, `inspect-a-token-lab`) render cleanly with zero regressions; completing 1 of 3 tasks leaves status `in-progress`, not `completed`; copy/download/hints/troubleshooting/checklist work on desktop (`1440×900`) and mobile (`390×844`).
-- **Testing strategy:** `hands-on-lab-view.test.tsx`, `progress-store.test.ts` (multi-task completion edge cases), Cloud Fundamentals hands-on lab schema tests.
-- **Documentation:** Update `docs/LAB_ENGINE.md` to match the evolved `HandsOnLab` schema.
+    - Reuse shared copyable `CodeBlock` for environment verify commands, starter files (with browser-side download via `src/lib/download-file.ts`), task commands, verification commands, and cleanup commands.
+    - Add structured troubleshooting disclosures (`symptom / likelyCause / diagnosticSteps / diagnosticCommand / resolution`) and destructive cleanup warnings.
+    - Preserve strict honesty banner (`Self-reported — not automatically verified`) and `self-completed` semantics.
+  - Fix the premature lab-completion bug in `progress-store.ts` via `computeLabStatus`, `totalTasks`/`taskIds`, and `self-completed` status without introducing `PersistedProgressV2`.
+- **Non-goals:** Local execution bridge, backend verification, `PersistedProgressV2`, authoring the 14-lab Kubernetes track.
+- **Dependencies:** Slice A and shared `CodeBlock` from Slice B.
+- **Acceptance criteria:** All 3 existing Cloud Fundamentals hands-on labs (`run-and-inspect-a-container-locally`, `trace-dns-resolution-locally`, `inspect-a-token-lab`) render cleanly with zero regressions; completing 1 of N tasks leaves status `in-progress`, not complete; copy/download/hints/troubleshooting/cleanup/checklist work cleanly.
+- **Testing strategy:** `download-file.test.ts`, `hands-on-lab-view.test.tsx`, `progress-store.test.ts` (all 7 multi-task completion regression cases), `lab.test.tsx`, `lesson-nav.test.tsx`, and Cloud Fundamentals schema tests.
+- **Documentation:** Updated `docs/architecture/local-lab-spec.md`, `docs/CONTENT_MODEL.md`, `docs/ARCHITECTURE.md`, `docs/PRODUCT_ROADMAP.md`, and `ADR-010`.
 
 ### Slice D — Kubernetes Local Lab MVP (Labs 1–6 + YAML/CLI Practice)
 - **Scope:**

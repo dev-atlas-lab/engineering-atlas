@@ -1,7 +1,11 @@
 import { Link } from 'react-router';
 import { FlaskConical } from 'lucide-react';
 import { cn } from '../../lib/utils';
-import { useProgressStore } from '../../stores/progress-store';
+import {
+  isLabCompleteStatus,
+  resolveLabStatus,
+  useProgressStore,
+} from '../../stores/progress-store';
 import type { ConceptMeta, LessonKind } from '../../content/types';
 
 interface LessonNavProps {
@@ -10,6 +14,9 @@ interface LessonNavProps {
   concept: ConceptMeta;
   activeLessonId?: string;
   activeLabId?: string;
+  /** Optional map of labId -> authoritative required task IDs when the
+   *  concept's full lab definitions are loaded, ensuring consistent status. */
+  labTaskIds?: Readonly<Record<string, readonly string[]>>;
 }
 
 const kindLabel: Record<LessonKind, string> = {
@@ -23,7 +30,14 @@ const kindLabel: Record<LessonKind, string> = {
 /** Level 2 — Learning Navigation. See docs/M1B_UX_ARCHITECTURE.md §2 and
  *  docs/M1B_LEARNING_WORKSPACE_SPEC.md §3. Never locks a sequence — every
  *  entry is a direct link regardless of completion state. */
-export function LessonNav({ domainId, categoryId, concept, activeLessonId, activeLabId }: LessonNavProps) {
+export function LessonNav({
+  domainId,
+  categoryId,
+  concept,
+  activeLessonId,
+  activeLabId,
+  labTaskIds,
+}: LessonNavProps) {
   const completedLessons = useProgressStore((s) => s.completedLessons);
   const labs = useProgressStore((s) => s.labs);
 
@@ -70,12 +84,18 @@ export function LessonNav({ domainId, categoryId, concept, activeLessonId, activ
 
         {conceptLabs.map((lab) => {
           const isActive = lab.id === activeLabId;
-          const isComplete = labs[lab.id]?.status === 'completed';
+          const authoritativeTaskIds = labTaskIds?.[lab.id];
+          const resolvedStatus = resolveLabStatus(
+            labs[lab.id],
+            authoritativeTaskIds !== undefined ? { taskIds: authoritativeTaskIds } : undefined,
+          );
+          const isComplete = isLabCompleteStatus(resolvedStatus);
           return (
             <li key={lab.id} className="shrink-0 lg:shrink">
               <Link
                 to={`${base}/labs/${lab.id}`}
                 aria-current={isActive ? 'page' : undefined}
+                data-lab-status={resolvedStatus}
                 className={cn(
                   'flex items-center gap-2 whitespace-nowrap rounded-md px-2 py-1.5 text-[13px] transition-colors lg:whitespace-normal',
                   isActive

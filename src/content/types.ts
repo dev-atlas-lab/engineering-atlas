@@ -176,11 +176,15 @@ export interface SimulationLab {
   validationRules: ValidationRule[];
 }
 
+export type CommandPlatform = 'bash' | 'powershell' | 'any';
+
 export interface CommandBlock {
   command: string;
-  platform?: 'bash' | 'powershell' | 'any';
+  platform?: CommandPlatform;
   description: string;
   expectedOutput?: string;
+  workingDirectory?: string;
+  platformVariants?: Partial<Record<CommandPlatform, string>>;
 }
 
 export interface EnvironmentRequirement {
@@ -190,27 +194,59 @@ export interface EnvironmentRequirement {
   verifyCommand: string;
 }
 
-export interface LabTask {
+export interface LabCodeSnippet {
+  code: string;
+  language?: string;
+  caption?: string;
+}
+
+export interface LabTroubleshootingItem {
   id: string;
-  title: string;
-  instructions: string;
-  commands?: CommandBlock[];
-  expectedOutput?: string;
-  hints: string[];
-  validationChecklist: string[];
+  symptom: string;
+  likelyCause: string;
+  diagnosticSteps?: string[];
+  diagnosticCommand?: string;
+  resolution: string;
+}
+
+export interface LabCleanupStep {
+  description: string;
+  command: string;
+  platform?: CommandPlatform;
+  effect?: string;
+  destructive?: boolean;
 }
 
 export interface StarterFile {
   filename: string;
   content: string;
   description: string;
+  language?: string;
+}
+
+export interface LabTask {
+  id: string;
+  title: string;
+  instructions: string;
+  commands?: CommandBlock[];
+  codeBlocks?: LabCodeSnippet[];
+  starterFiles?: StarterFile[];
+  expectedOutput?: string;
+  verificationCommands?: CommandBlock[];
+  hints: string[];
+  troubleshooting?: LabTroubleshootingItem[];
+  cleanupSteps?: LabCleanupStep[];
+  validationChecklist: string[];
 }
 
 export interface HandsOnLab {
   environment: EnvironmentRequirement[];
   tasks: LabTask[];
   starterFiles?: StarterFile[];
+  troubleshooting?: LabTroubleshootingItem[];
   cleanupInstructions?: string;
+  cleanupSteps?: LabCleanupStep[];
+  cleanupWarning?: string;
 }
 
 /** Authored feedback on one option, shown after evaluation whether or not the

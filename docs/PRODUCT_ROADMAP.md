@@ -56,8 +56,8 @@ Proposed multi-domain architecture evolving Engineering Atlas along the **Learn 
 |---|---|---|
 | Design | Architecture audit, Learning Experience / Practice / Local Lab specs, 14-lab Kubernetes track blueprint, ADR-010 & ADR-011 | Merged (`647927a`, PR #22) |
 | A | Domain-neutral content registry (`src/content/registry.ts`), loaders (`src/content/loaders.ts`), `LearningPath` & activity reference types (`src/content/paths.ts`, `/paths/:pathId`), `LabPage` `LessonNav`, prerequisite & related concept links | Merged (`3a8c535`, PR #23) |
-| B | Practice Engine MVP (`src/engines/practice/`), shared copyable `CodeBlock`, all 9 deterministic exercise validators (`yaml` lazy-loaded per ADR-005), `PracticeExerciseView`, `KnowledgeCheck` retry, 9 Kubernetes pilot exercises wired via `ActivityRef` | Implemented (pending merge) |
-| C | Local Lab Engine evolution (`HandsOnLabView` rendering descriptions/expected outputs/copy/download/troubleshooting/cleanup) + `progressStore` `totalTasks` bug fix | Planned |
+| B | Practice Engine MVP (`src/engines/practice/`), shared copyable `CodeBlock`, all 9 deterministic exercise validators (`yaml` lazy-loaded per ADR-005), `PracticeExerciseView`, `KnowledgeCheck` retry, 9 Kubernetes pilot exercises wired via `ActivityRef` | Merged (`ae30583`, PR #24) |
+| C | Local Lab Engine foundation (extended contracts, upgraded `HandsOnLabView` with command descriptions/platforms/expected outputs/copy/starter-file downloads/structured troubleshooting/destructive cleanup warnings, `self-completed` semantics, and `progressStore` `totalTasks` bug fix) | Implemented (pending merge) |
 | D | Kubernetes Local Lab MVP (Modules 1–2: Labs 1–6 — Local setup, `kubectl`, Pods, YAML, Deployments, Services — paired with YAML/CLI practice) | Planned |
 | E | Unified progress schema v2 (`PersistedProgressV2` + v1→v2 migration), Home "Continue Learning" resume card, weak-area review, JSON Export/Import | Planned |
 | F | Expand Kubernetes Local Lab Track (Modules 3–5: Labs 7–14) & validate multi-domain reuse (Docker lab upgrade + Azure/AWS CLI/JSON pilot) | Planned |

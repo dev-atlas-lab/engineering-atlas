@@ -1,7 +1,7 @@
 import { lazy, Suspense, useEffect } from 'react';
 import { Link, useParams } from 'react-router';
 import { findConcept, findLessonMeta } from '../content/registry';
-import type { Lesson, PracticeActivityRef } from '../content/types';
+import type { HandsOnLab, Lesson, PracticeActivityRef } from '../content/types';
 import { useConceptContent } from '../hooks/use-concept-content';
 import { LessonNav } from '../app/layout/lesson-nav';
 import { LessonSectionView, ProviderDetailsView } from '../components/lesson-content';
@@ -93,6 +93,23 @@ export default function LessonPage() {
   // Only load content for a lesson that exists in the metadata; an unknown
   // lesson id is a Not Found, decided without downloading anything.
   const content = useConceptContent(lessonMeta ? concept?.id : undefined);
+  const loaded = useProgressStore((s) => s.loaded);
+  const reconcileLabProgress = useProgressStore((s) => s.reconcileLabProgress);
+
+  const loadedLabs = content.status === 'ready' ? content.concept.labs : undefined;
+  useEffect(() => {
+    if (!loadedLabs) return;
+    for (const lab of loadedLabs) {
+      if (lab.type === 'hands-on') {
+        const taskIds = (lab.content as HandsOnLab).tasks.map((t) => t.id);
+        reconcileLabProgress(lab.id, {
+          taskIds,
+          totalTasks: taskIds.length,
+          completionStatus: 'self-completed',
+        });
+      }
+    }
+  }, [loadedLabs, loaded, reconcileLabProgress]);
 
   if (!concept || !lessonMeta || !domainId || !categoryId) return <NotFound />;
 
@@ -102,10 +119,23 @@ export default function LessonPage() {
   const next = index >= 0 && index < lessons.length - 1 ? lessons[index + 1] : undefined;
   const base = `/${domainId}/${categoryId}/${concept.id}`;
   const lesson = content.status === 'ready' ? content.concept.lessons.find((l) => l.id === lessonMeta.id) : undefined;
+  const labTaskIds = loadedLabs
+    ? Object.fromEntries(
+        loadedLabs
+          .filter((l) => l.type === 'hands-on')
+          .map((l) => [l.id, (l.content as HandsOnLab).tasks.map((t) => t.id)]),
+      )
+    : undefined;
 
   return (
     <div className="flex flex-col gap-6 lg:flex-row">
-      <LessonNav domainId={domainId} categoryId={categoryId} concept={concept} activeLessonId={lessonMeta.id} />
+      <LessonNav
+        domainId={domainId}
+        categoryId={categoryId}
+        concept={concept}
+        activeLessonId={lessonMeta.id}
+        labTaskIds={labTaskIds}
+      />
 
       <div className="min-w-0 max-w-2xl flex-1 space-y-6">
         <h1 className="text-2xl font-semibold text-text">{lessonMeta.title}</h1>
