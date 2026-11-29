@@ -48,6 +48,16 @@ The M1B plan below listed these as "M1B dependencies" before M1B was re-scoped t
 
 **`motion` was installed, then removed before this slice shipped.** It was pre-approved for M1B in the original table below and installed alongside the other three M2 dependencies — but a review before committing found it was never actually imported anywhere: every M2 animation (timeline step transitions, inspector reveal) turned out to need nothing beyond CSS transitions already available through Tailwind. Per this ADR's own standard ("is it needed now, not will it be useful"), an installed-but-unused dependency is exactly what M2 should not ship, so it was uninstalled rather than left in `package.json` against future need. It moves back to "Future Dependencies" below — a one-line reinstall whenever a concept's visualization actually needs JS-driven animation (e.g., spring physics, gesture-driven transitions) that CSS transitions can't express.
 
+### Slice B Dependencies — Practice Engine (YAML Parsing & Syntax Highlighting)
+
+| Concern | Decision | Rationale |
+|---|---|---|
+| **YAML parsing** | **Adopt `yaml` (`^2.9.1`, ISC, 0 transitive deps)** — lazy-loaded inside the Practice Engine chunk only | Real Kubernetes manifests use flow collections (`{ app: hello }`, `[{ containerPort: 80 }]`), comments, quoted strings with colons (`nginx:1.27-alpine`), block scalars, and multi-level indentation. A hand-rolled subset parser breaks on valid learner YAML and misreports indentation errors. `yaml` is pure JS (browser-safe, no `eval`/`Function`), TypeScript-native, reports 1-based `line:col` syntax errors via `parseDocument()`, and stays completely out of the initial app bundle because the Practice Engine is lazily loaded only when a lesson declares practice `activityRefs`. |
+| **Syntax highlighting** | **Zero external dependency** — lightweight custom token renderer (`yaml`, `json`, `bash`/`sh`, plain text) | Adding `shiki` (WASM + grammars) or `prismjs`/`highlight.js` adds disproportionate bundle weight for 4 narrow languages. A small pure React tokenizer (~120 lines) uses existing CSS theme tokens (`globals.css`), requires zero `dangerouslySetInnerHTML`, and aligns automatically with light/dark themes. |
+| **Code editing** | **Zero external dependency** — native accessible `<textarea>` with optional line gutter & Tab/indent handling | Rejects Monaco Editor and CodeMirror to avoid hundreds of KB, mobile keyboard friction, and focus traps on short 10–40 line configuration exercises. |
+
+**Measured Slice B production bundle impact (`npm run build`):** Entry bundle `index-*.js` stayed unchanged at **516.10 kB (153.87 kB gzip)** (+0.00 kB); `lesson-*.js` grew by ~2.25 kB gzip (to 13.64 kB gzip) for the shared zero-dependency `CodeBlock` + tokenizer; the `yaml` parser + Practice Engine + `PracticeExerciseView` split cleanly into lazy chunk `lesson-practice-section-*.js` (**136.16 kB / 40.67 kB gzip**) and `pilot-exercises-*.js` (**15.71 kB / 5.24 kB gzip**), loaded only on lessons declaring practice `activityRefs`.
+
 ### Future Dependencies (Not Before M3+)
 
 | Dependency | Purpose | Why Later |

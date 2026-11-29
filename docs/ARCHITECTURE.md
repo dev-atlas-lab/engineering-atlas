@@ -144,11 +144,11 @@ SimulationRuntime
 
 The simulation engine is **decoupled from the visualization engine**. A simulation produces state; the visualization engine renders it. This allows the same simulation to power different visual representations.
 
-### 6. Lab Engine
+### 6. Lab Engine & Practice Engine
 
-Manages lab experiences: instructions, tasks, validation, and progress.
+Manages lab experiences: instructions, tasks, validation, and progress, alongside interactive browser-based practice drills.
 
-**Responsibilities:**
+**Lab Engine responsibilities:**
 - Load lab definitions.
 - Render prerequisites, instructions, and tasks.
 - Track task completion (user self-reports).
@@ -158,7 +158,13 @@ Manages lab experiences: instructions, tasks, validation, and progress.
 
 See [LAB_ENGINE.md](LAB_ENGINE.md) for full specification.
 
-> **Proposed evolution (ADR-010, not yet implemented):** [Learning Experience Architecture](architecture/learning-experience-architecture.md), [Practice Engine & Validation Specification](architecture/practice-and-validation-spec.md), and [Local Hands-on Lab Engine Specification](architecture/local-lab-spec.md) propose adding a dedicated browser Practice Engine (`src/engines/practice/` for YAML/JSON/CLI/code/debugging drills), evolving `HandsOnLabView` in place for multi-step local tracks (starting with the 14-lab [Kubernetes Local Lab Track](architecture/kubernetes-local-lab-track.md)), and introducing a curated `LearningPath` overlay. See [ADR-010](decisions/ADR-010-practice-and-local-lab-architecture.md) (`Proposed`).
+**Practice Engine (`src/engines/practice/`, implemented in Slice B):**
+- Domain-neutral pure TypeScript validation engine supporting 9 exercise types (`choice`, `ordering`, `matching`, `fill-blank`, `yaml-config`, `json-config`, `cli-command`, `debugging`, `scenario-decision`).
+- Deterministic client-side validation (`mode: 'client-deterministic'`) with zero network calls, zero `eval`/`Function`, and zero shell execution.
+- Lazily loaded (`LessonPracticeSection` via `React.lazy` + `src/content/practice-loaders.ts`) only when a lesson declares `kind: 'practice'` `activityRefs`, keeping the `yaml` parser and practice content out of the eager app bundle and out of lessons without practice drills.
+- Shared `CodeBlock` (`src/components/code-block.tsx`) with zero-dependency syntax highlighting (`yaml`, `json`, `shell`, `text`), copy-to-clipboard, and lightweight accessible `<textarea>` editing (no Monaco/CodeMirror).
+
+> **Remaining proposed evolution (ADR-010, Slices C–F, not yet implemented):** [Local Hands-on Lab Engine Specification](architecture/local-lab-spec.md) and the 14-lab [Kubernetes Local Lab Track](architecture/kubernetes-local-lab-track.md) remain planned for Slices C, D, and F. See [ADR-010](decisions/ADR-010-practice-and-local-lab-architecture.md) (`Proposed`).
 
 ### 7. Persistence Layer
 

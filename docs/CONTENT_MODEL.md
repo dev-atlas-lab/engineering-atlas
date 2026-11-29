@@ -260,6 +260,13 @@ As of Slice A (`feat/learning-domain-foundation`, implementing the foundation pa
 - **Curated `LearningPath` overlay (`src/content/paths.ts`):** Groups ordered `LearningPathModule`s and `LearningPathStep`s referencing existing concepts, lessons, and implemented labs by ID, plus optional `plannedActivities` (`status: 'planned'`) that clearly distinguish upcoming work from executable content. Exposed at `/paths/:pathId` without adding concept/step bloat to the Level 1 sidebar.
 - **Reusable `ActivityRef` contract (`src/content/types.ts`):** `LessonBody.activityRefs` supports stable ID references (`practice`, `lab`, `visualization`, `knowledge-check`) without duplicating activity implementations or breaking lessons when an activity engine is not yet implemented. `LessonKind` also supports `'practical'` and `'troubleshooting'` alongside `'concept'`, `'provider'`, and `'comparison'`.
 
+### Practice Exercises & Lesson Integration (Slice B)
+
+- **Authoring a practice exercise:** Define a typed `PracticeExercise` (`choice`, `ordering`, `matching`, `fill-blank`, `yaml-config`, `json-config`, `cli-command`, `debugging`, or `scenario-decision`) inside your domain's practice module (for example `src/content/kubernetes-fundamentals/practice/pilot-exercises.ts`), independent of lesson bodies.
+- **Registering lazily:** Add a dynamic `import()` entry for the exercise ID in `src/content/practice-loaders.ts` (merged via `mergePracticeLoaders`, which rejects duplicate IDs across domains).
+- **Referencing from a lesson:** Attach `{ kind: 'practice', id: '<exercise-id>', title: '<display title>' }` inside `LessonBody.activityRefs`. `LessonPage` lazily mounts `LessonPracticeSection` only when a lesson declares practice refs, resolving each exercise through `practiceRegistry` and degrading cleanly if an ID is not yet registered.
+- **Security & honesty boundaries:** All validators are pure deterministic TypeScript functions (`src/engines/practice/`). No exercise executes shell commands, invokes `eval`/`Function`, contacts a backend, or claims validation against a live Kubernetes/cloud API server.
+
 
 ### Adding a concept's content
 
