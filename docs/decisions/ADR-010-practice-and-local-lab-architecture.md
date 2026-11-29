@@ -80,5 +80,6 @@ Adopt a three-part engine architecture documented in [Learning Experience Archit
 
 ## Implementation Progress
 
-- **Slice A (implemented, ADR remains `Proposed`):** Added `ActivityRef` (`practice`, `lab`, `visualization`, `knowledge-check`), extended `LessonKind` (`practical`, `troubleshooting`), added optional `LessonBody.activityRefs`, and implemented `validateActivityRefs` in `src/content/registry.ts` without introducing Practice or Local Lab runtime engines.
-- **Remaining (Planned):** Practice Engine (`src/engines/practice/`, Slice B), `HandsOnLabView` evolution (Slice C), and Kubernetes Local Lab Track authoring (Slices D & F).
+- **Slice A (merged in PR #23, ADR remains `Proposed`):** Added `ActivityRef` (`practice`, `lab`, `visualization`, `knowledge-check`), extended `LessonKind` (`practical`, `troubleshooting`), added optional `LessonBody.activityRefs`, and implemented `validateActivityRefs` in `src/content/registry.ts`.
+- **Slice B (implemented, ADR remains `Proposed`):** Resolved ADR-005 dependency gate (`yaml` lazy-loaded strictly inside Practice chunk; zero-dependency custom tokenizer + native `<textarea>` in shared `CodeBlock`), implemented the domain-neutral Practice Engine (`src/engines/practice/`) with deterministic validators for all 9 MVP exercise types, created `PracticeExerciseView` and lazy `LessonPracticeSection` (`src/components/practice/`), added `Retry` to `KnowledgeCheck`, and wired 9 Kubernetes pilot exercises via `src/content/practice-loaders.ts` and `yaml-manifests.ts` `activityRefs`.
+- **Remaining (Planned):** `HandsOnLabView` evolution (Slice C) and Kubernetes Local Lab Track authoring (Slices D & F).

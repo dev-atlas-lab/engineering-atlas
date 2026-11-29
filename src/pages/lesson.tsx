@@ -1,7 +1,7 @@
-import { useEffect } from 'react';
+import { lazy, Suspense, useEffect } from 'react';
 import { Link, useParams } from 'react-router';
 import { findConcept, findLessonMeta } from '../content/registry';
-import type { Lesson } from '../content/types';
+import type { Lesson, PracticeActivityRef } from '../content/types';
 import { useConceptContent } from '../hooks/use-concept-content';
 import { LessonNav } from '../app/layout/lesson-nav';
 import { LessonSectionView, ProviderDetailsView } from '../components/lesson-content';
@@ -11,6 +11,8 @@ import { KnowledgeCheck } from '../engines/assessment/knowledge-check';
 import { useProgressStore } from '../stores/progress-store';
 import { NotFound } from './not-found';
 
+const LessonPracticeSection = lazy(() => import('../components/practice/lesson-practice-section'));
+
 function LessonBodyView({ lesson }: { lesson: Lesson }) {
   const markLessonComplete = useProgressStore((s) => s.markLessonComplete);
 
@@ -19,6 +21,10 @@ function LessonBodyView({ lesson }: { lesson: Lesson }) {
   useEffect(() => {
     markLessonComplete(lesson.id);
   }, [lesson.id, markLessonComplete]);
+
+  const practiceRefs = (lesson.activityRefs ?? []).filter(
+    (ref): ref is PracticeActivityRef => ref.kind === 'practice',
+  );
 
   return (
     <>
@@ -50,6 +56,12 @@ function LessonBodyView({ lesson }: { lesson: Lesson }) {
       </div>
 
       {lesson.providerDetails && <ProviderDetailsView details={lesson.providerDetails} />}
+
+      {practiceRefs.length > 0 && (
+        <Suspense fallback={<ContentLoading label="Loading practice exercises…" />}>
+          <LessonPracticeSection key={`practice-${lesson.id}`} refs={practiceRefs} />
+        </Suspense>
+      )}
 
       {lesson.knowledgeCheck && lesson.knowledgeCheck.length > 0 && (
         <KnowledgeCheck key={`knowledge-check-${lesson.id}`} lessonId={lesson.id} questions={lesson.knowledgeCheck} />

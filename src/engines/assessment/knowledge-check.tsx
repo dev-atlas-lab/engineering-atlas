@@ -48,6 +48,11 @@ function KnowledgeCheckQuestionView({
     recordAnswer(lessonId, question.id, isCorrect);
   }
 
+  function retry() {
+    setSubmitted(false);
+    setSelected(new Set());
+  }
+
   return (
     <div className="rounded-lg border border-border p-4">
       <p className="text-[13px] font-medium text-text">{question.prompt}</p>
@@ -80,6 +85,7 @@ function KnowledgeCheckQuestionView({
 
       {!submitted ? (
         <button
+          type="button"
           onClick={submit}
           disabled={selected.size === 0}
           className="mt-3 rounded-md bg-accent px-3 py-1.5 text-[12px] font-medium text-accent-text hover:bg-accent-hover disabled:opacity-40"
@@ -87,9 +93,18 @@ function KnowledgeCheckQuestionView({
           Check answer
         </button>
       ) : (
-        <p className="mt-3 text-[12px] text-text-muted">
-          Difficulty: {question.difficulty} · assesses: {question.learningObjective}
-        </p>
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+          <p className="text-[12px] text-text-muted">
+            Difficulty: {question.difficulty} · assesses: {question.learningObjective}
+          </p>
+          <button
+            type="button"
+            onClick={retry}
+            className="rounded-md border border-border px-2.5 py-1 text-[12px] font-medium text-text-secondary transition-colors hover:border-accent hover:bg-bg-subtle hover:text-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+          >
+            Retry
+          </button>
+        </div>
       )}
     </div>
   );

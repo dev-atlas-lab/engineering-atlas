@@ -1,4 +1,5 @@
 import type { ContentBlock, LessonSection, ProviderImplementationDetails } from '../content/types';
+import { CodeBlock } from './code-block';
 
 const calloutToneClass: Record<'info' | 'warning' | 'success', string> = {
   info: 'border-info/40 bg-info/5',
@@ -27,14 +28,7 @@ function ContentBlockView({ block }: { block: ContentBlock }) {
       );
 
     case 'code':
-      return (
-        <figure>
-          <pre className="overflow-x-auto rounded-md bg-bg-subtle p-3 font-mono text-[12.5px] text-text">
-            <code>{block.code}</code>
-          </pre>
-          {block.caption && <figcaption className="mt-1 text-[12px] text-text-muted">{block.caption}</figcaption>}
-        </figure>
-      );
+      return <CodeBlock code={block.code} language={block.language} caption={block.caption} />;
 
     case 'callout':
       return (

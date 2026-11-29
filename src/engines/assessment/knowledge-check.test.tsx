@@ -71,4 +71,24 @@ describe('KnowledgeCheck', () => {
       expect(input).toBeDisabled();
     }
   });
+
+  it('allows learners to click Retry after submission, change their answer, and resubmit', async () => {
+    const user = userEvent.setup();
+    render(<KnowledgeCheck lessonId="lesson-retry-test" questions={[question]} />);
+
+    await user.click(screen.getByText('Wrong answer'));
+    await user.click(screen.getByText('Check answer'));
+    expect(useProgressStore.getState().knowledgeCheckResults['lesson-retry-test']?.q1).toBe(false);
+
+    await user.click(screen.getByRole('button', { name: 'Retry' }));
+    expect(screen.queryByText('Because it is right.')).not.toBeInTheDocument();
+    for (const input of screen.getAllByRole('radio') as HTMLInputElement[]) {
+      expect(input).not.toBeDisabled();
+    }
+
+    await user.click(screen.getByText('Right answer'));
+    await user.click(screen.getByText('Check answer'));
+    expect(screen.getByText('Because it is right.')).toBeInTheDocument();
+    expect(useProgressStore.getState().knowledgeCheckResults['lesson-retry-test']?.q1).toBe(true);
+  });
 });

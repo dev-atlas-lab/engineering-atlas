@@ -64,6 +64,26 @@ spec:
       ],
     },
   ],
+  activityRefs: [
+    {
+      kind: 'practice',
+      id: 'k8s-practice-fill-blank-manifest-fields',
+      title: 'Complete Top-Level Kubernetes Manifest Fields',
+      placement: 'end-of-lesson',
+    },
+    {
+      kind: 'practice',
+      id: 'k8s-practice-yaml-pod-manifest',
+      title: 'Complete a Kubernetes Pod Manifest',
+      placement: 'end-of-lesson',
+    },
+    {
+      kind: 'practice',
+      id: 'k8s-practice-debugging-service-selector',
+      title: 'Debug a Service with Zero Endpoints',
+      placement: 'end-of-lesson',
+    },
+  ],
 };
 
 const applyVsCreate: LessonBody = {
@@ -95,6 +115,14 @@ const applyVsCreate: LessonBody = {
           text: 'The main user-visible effect: "kubectl apply" no longer leaves a last-applied-configuration annotation on objects by default, and ownership of fields is tracked explicitly. Scripts that read that annotation needed updating when the default switched to Server-Side Apply.',
         },
       ],
+    },
+  ],
+  activityRefs: [
+    {
+      kind: 'practice',
+      id: 'k8s-practice-cli-kubectl-apply',
+      title: 'Apply a Manifest to a Target Namespace',
+      placement: 'end-of-lesson',
     },
   ],
 };
