@@ -48,6 +48,20 @@ Proposed architecture to add curated, official AWS, Azure, and Kubernetes SVG ic
 | 5 | Selective scene migration (Tier 1 provider scenes, Tier 2 Kubernetes scenes, Tier 3 comparison scenes) | Planned |
 | 6 | Visual and accessibility QA (light/dark themes, keyboard/ARIA, 390×844 and 1440×900 viewports) | Planned |
 
+### Cross-Cutting Initiative — Learning Experience Architecture: Lesson, Practice & Local Lab System (ADR-010 / ADR-011)
+
+Proposed multi-domain architecture evolving Engineering Atlas along the **Learn → Visualize → Practice → Build → Verify** loop with a browser Practice Engine, an evolved Local Hands-on Lab Engine, versioned progress tracking, and a curated `LearningPath` overlay (`docs/architecture/learning-experience-architecture.md`, `docs/decisions/ADR-010-practice-and-local-lab-architecture.md`, `docs/decisions/ADR-011-learning-progress-and-path-model.md`).
+
+| Slice | Scope | Status |
+|---|---|---|
+| Design | Architecture audit, Learning Experience / Practice / Local Lab specs, 14-lab Kubernetes track blueprint, ADR-010 & ADR-011 | Proposed |
+| A | Domain-neutral content registry (`src/content/registry.ts`), `LearningPath` & activity reference types, `LabPage` `LessonNav`, prerequisite links | Planned |
+| B | Practice Engine foundation (`src/engines/practice/`), shared copyable `CodeBlock`, deterministic YAML/JSON/CLI/code/debugging validators, `KnowledgeCheck` retry | Planned |
+| C | Local Lab Engine evolution (`HandsOnLabView` rendering descriptions/expected outputs/copy/download/troubleshooting/cleanup) + `progressStore` `totalTasks` bug fix | Planned |
+| D | Kubernetes Local Lab MVP (Modules 1–2: Labs 1–6 — Local setup, `kubectl`, Pods, YAML, Deployments, Services — paired with YAML/CLI practice) | Planned |
+| E | Unified progress schema v2 (`PersistedProgressV2` + v1→v2 migration), Home "Continue Learning" resume card, weak-area review, JSON Export/Import | Planned |
+| F | Expand Kubernetes Local Lab Track (Modules 3–5: Labs 7–14) & validate multi-domain reuse (Docker lab upgrade + Azure/AWS CLI/JSON pilot) | Planned |
+
 ## Milestone Overview
 
 | Milestone | Focus | Status |
