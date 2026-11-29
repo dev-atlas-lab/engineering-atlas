@@ -158,6 +158,8 @@ Manages lab experiences: instructions, tasks, validation, and progress.
 
 See [LAB_ENGINE.md](LAB_ENGINE.md) for full specification.
 
+> **Proposed evolution (ADR-010, not yet implemented):** [Learning Experience Architecture](architecture/learning-experience-architecture.md), [Practice Engine & Validation Specification](architecture/practice-and-validation-spec.md), and [Local Hands-on Lab Engine Specification](architecture/local-lab-spec.md) propose adding a dedicated browser Practice Engine (`src/engines/practice/` for YAML/JSON/CLI/code/debugging drills), evolving `HandsOnLabView` in place for multi-step local tracks (starting with the 14-lab [Kubernetes Local Lab Track](architecture/kubernetes-local-lab-track.md)), and introducing a curated `LearningPath` overlay. See [ADR-010](decisions/ADR-010-practice-and-local-lab-architecture.md) (`Proposed`).
+
 ### 7. Persistence Layer
 
 All data is stored locally in the browser.
@@ -175,6 +177,8 @@ All data is stored locally in the browser.
 - No server sync. Data exists only in this browser.
 - Graceful degradation if storage is unavailable (private browsing).
 - Export/import progress as JSON (future consideration).
+
+> **Proposed evolution (ADR-011, not yet implemented):** [ADR-011](decisions/ADR-011-learning-progress-and-path-model.md) (`Proposed`) proposes keeping the single `progressStore` footprint (ADR-006) while upgrading its IndexedDB payload to `PersistedProgressV2` (`schemaVersion: 2`) with `v1 → v2` migration, separated completion/correctness/mastery/verification tracking, `lastVisited` resume state, and client-side JSON export/import.
 
 ---
 
