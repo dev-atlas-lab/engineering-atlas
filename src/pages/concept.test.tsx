@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import ConceptPage from './concept';
 
@@ -58,5 +58,16 @@ describe('ConceptPage — available concept with lessons', () => {
     renderConcept('/cloud-fundamentals/compute/virtual-machines');
     expect(screen.getByText('VM Architecture')).toBeInTheDocument();
     expect(screen.getByText('Design a VM Architecture')).toBeInTheDocument();
+  });
+
+  it('renders prerequisite and related concept links for concepts that declare them', () => {
+    renderConcept('/cloud-fundamentals/compute/containers');
+    const nav = screen.getByRole('navigation', { name: 'Concept relationships' });
+    expect(nav).toBeInTheDocument();
+    expect(within(nav).getByText('Prerequisites')).toBeInTheDocument();
+    expect(within(nav).getByText('Virtual Machines').closest('a')).toHaveAttribute(
+      'href',
+      '/cloud-fundamentals/compute/virtual-machines',
+    );
   });
 });

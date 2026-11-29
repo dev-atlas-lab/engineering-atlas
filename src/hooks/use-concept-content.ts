@@ -4,7 +4,7 @@ import {
   conceptContentLoader,
   type ConceptContentLoader,
   type LoadedConcept,
-} from '../content/cloud-fundamentals/concept-loaders';
+} from '../content/loaders';
 
 export type ConceptContentState =
   | { status: 'idle' }

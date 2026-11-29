@@ -1,6 +1,6 @@
 import { Link } from 'react-router';
 import { AlertTriangle, RotateCw } from 'lucide-react';
-import type { ContentLoadError } from '../content/cloud-fundamentals/concept-loaders';
+import type { ContentLoadError } from '../content/loaders';
 
 /** Placeholder shown while a concept's content downloads. It reserves
  *  vertical space so the layout does not jump when content arrives. */

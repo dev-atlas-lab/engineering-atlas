@@ -16,6 +16,8 @@ const kindLabel: Record<LessonKind, string> = {
   concept: 'Lesson',
   provider: 'Lesson · Provider',
   comparison: 'Lesson · Comparison',
+  practical: 'Lesson · Practical',
+  troubleshooting: 'Lesson · Troubleshooting',
 };
 
 /** Level 2 — Learning Navigation. See docs/M1B_UX_ARCHITECTURE.md §2 and

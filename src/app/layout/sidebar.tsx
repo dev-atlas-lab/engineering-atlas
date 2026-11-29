@@ -1,7 +1,8 @@
 import { Link, useLocation } from 'react-router';
-import { X, PanelLeftClose, PanelLeft } from 'lucide-react';
+import { X, PanelLeftClose, PanelLeft, Route } from 'lucide-react';
 import { cn } from '../../lib/utils';
-import { domains } from '../../content/cloud-fundamentals';
+import { domains } from '../../content/registry';
+import { learningPaths } from '../../content/paths';
 
 export type SidebarMode = 'expanded' | 'rail';
 
@@ -15,13 +16,15 @@ interface SidebarProps {
 /**
  * Level 1 — Domain Navigation. Stops at Category, deliberately — see
  * docs/M1B_DESIGN_DECISIONS.md §1 for why this no longer expands to list
- * individual concepts the way the M1A sidebar did.
+ * individual concepts, lessons, or lab steps. Learning Paths are shown as
+ * top-level track links only.
  */
 export function Sidebar({ open, onClose, mode, onToggleMode }: SidebarProps) {
   const location = useLocation();
   const pathSegments = location.pathname.split('/').filter(Boolean);
   const activeDomainId = pathSegments[0];
   const activeCategoryId = pathSegments[1];
+  const activePathId = pathSegments[0] === 'paths' ? pathSegments[1] : undefined;
 
   const isRail = mode === 'rail';
 
@@ -113,6 +116,41 @@ export function Sidebar({ open, onClose, mode, onToggleMode }: SidebarProps) {
               </ul>
             </div>
           ))}
+
+          {learningPaths.length > 0 && (
+            <div className="mt-6 border-t border-border-subtle pt-4">
+              {!isRail && (
+                <div className="mb-1 px-2 text-[12px] font-semibold uppercase tracking-wider text-text-muted">
+                  Learning Paths
+                </div>
+              )}
+              <ul className="space-y-0.5 pt-1">
+                {learningPaths.map((path) => {
+                  const isActive = activePathId === path.id;
+                  return (
+                    <li key={path.id}>
+                      <Link
+                        to={`/paths/${path.id}`}
+                        onClick={onClose}
+                        title={isRail ? path.title : undefined}
+                        aria-current={isActive ? 'page' : undefined}
+                        className={cn(
+                          'flex items-center gap-2 rounded-md px-2 py-2 text-[13px] transition-colors',
+                          isActive
+                            ? 'bg-bg-subtle font-medium text-accent'
+                            : 'text-text-secondary hover:bg-bg-subtle hover:text-text',
+                          isRail && 'justify-center',
+                        )}
+                      >
+                        <Route aria-hidden className="size-4 shrink-0 text-text-muted" />
+                        {!isRail && <span className="truncate">{path.title}</span>}
+                      </Link>
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+          )}
         </nav>
       </aside>
     </>

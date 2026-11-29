@@ -81,3 +81,8 @@ Auditing the current codebase (`origin/main` at `ecfb3f9`) uncovered concrete li
 1. **Path-scoped vs. concept-owned lab URLs:** Confirm before Slice A whether standalone onboarding labs (e.g., *Lab 1: Local Kubernetes Environment Setup*) should attach to an existing concept (`what-is-kubernetes`) to keep zero new lab route patterns, or also support `/paths/:pathId/labs/:labId`. Current recommendation: attach to existing concepts and use `/paths/:pathId` strictly as a curated sequence overview.
 2. **Lesson completion default for legacy lessons:** Confirm before Slice E whether lessons without `practiceRefs` continue marking `completed` on view/scroll or switch to an explicit "Mark lesson complete" button.
 3. **Filtering / search in Domain Explorer:** As paths and domains grow, consider adding a lightweight client-side filter on `HomePage` / `DomainPage` (without introducing a heavy search library) in a post-Slice-F iteration.
+
+## Implementation Progress
+
+- **Slice A (implemented, ADR remains `Proposed`):** Extracted domain-neutral `src/content/registry.ts` and `src/content/loaders.ts` (with backward-compatible re-exports under `src/content/cloud-fundamentals/`), implemented the `LearningPath` model and Kubernetes Local Lab Track pilot in `src/content/paths.ts`, added `/paths/:pathId` overview page and breadcrumbs, restored `LessonNav` on `LabPage`, and rendered safe prerequisite/related concept links via `ConceptRelations`.
+- **Remaining (Planned):** `setLabTaskCompleted` `totalTasks` bug fix (Slice C) and `PersistedProgressV2` (`schemaVersion: 2`), `v1 → v2` migration, Home Resume card, and JSON Export/Import (Slice E).

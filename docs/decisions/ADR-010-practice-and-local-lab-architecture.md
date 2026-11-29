@@ -77,3 +77,8 @@ Adopt a three-part engine architecture documented in [Learning Experience Archit
 1. **YAML parser selection (ADR-005 gate before Slice B):** Decide whether to adopt a small lazy-loaded YAML parser (such as `yaml`) for `yaml-config` validation so multi-document manifests, comments, and block scalars parse reliably.
 2. **Syntax highlighting strategy (before Slice B):** Choose between a zero-dependency minimal tokenizer for `yaml`/`json`/`bash`/`dockerfile`/`sql` using CSS theme tokens vs. a strictly tree-shaken highlighter library.
 3. **Optional future local verification bridge:** If automated verification of local `kind`/Docker/CLI labs is ever requested, it must be specified in a future ADR as an explicit, opt-in learner-installed companion tool exporting structured results — never silently invoked by the web app.
+
+## Implementation Progress
+
+- **Slice A (implemented, ADR remains `Proposed`):** Added `ActivityRef` (`practice`, `lab`, `visualization`, `knowledge-check`), extended `LessonKind` (`practical`, `troubleshooting`), added optional `LessonBody.activityRefs`, and implemented `validateActivityRefs` in `src/content/registry.ts` without introducing Practice or Local Lab runtime engines.
+- **Remaining (Planned):** Practice Engine (`src/engines/practice/`, Slice B), `HandsOnLabView` evolution (Slice C), and Kubernetes Local Lab Track authoring (Slices D & F).

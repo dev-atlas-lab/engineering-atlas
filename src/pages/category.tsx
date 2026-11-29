@@ -1,5 +1,5 @@
 import { Link, useParams } from 'react-router';
-import { findDomain, findCategory } from '../content/cloud-fundamentals';
+import { findDomain, findCategory } from '../content/registry';
 import { ConceptStatusBadge } from '../components/concept-status-badge';
 import { NotFound } from './not-found';
 

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import LabPage from './lab';
@@ -31,6 +31,21 @@ describe('LabPage — simulation lab', () => {
   it('shows a Back-to-concept link', async () => {
     await renderLab('/cloud-fundamentals/compute/virtual-machines/labs/vm-resource-allocation-lab');
     expect(screen.getByText(/Back to Virtual Machines/)).toBeInTheDocument();
+  });
+
+  it('renders LessonNav alongside the lab and marks the active lab', async () => {
+    await renderLab('/cloud-fundamentals/compute/virtual-machines/labs/vm-resource-allocation-lab');
+    const nav = screen.getByRole('navigation', { name: 'Lesson navigation' });
+    expect(nav).toBeInTheDocument();
+    expect(within(nav).getByText('VM Architecture').closest('a')).toHaveAttribute(
+      'href',
+      '/cloud-fundamentals/compute/virtual-machines/vm-architecture',
+    );
+    const activeLabLink = nav.querySelector('a[aria-current="page"]');
+    expect(activeLabLink).toHaveAttribute(
+      'href',
+      '/cloud-fundamentals/compute/virtual-machines/labs/vm-resource-allocation-lab',
+    );
   });
 });
 
