@@ -2,6 +2,7 @@ import { lazy, Suspense } from 'react';
 import { SvgTopologyScene } from './svg/svg-topology-scene';
 import { SvgSequenceScene } from './svg/svg-sequence-scene';
 import type { SceneDefinition } from './types';
+import type { VisualAssetRegistry } from './assets/asset-registry';
 
 // React Flow is loaded only when a scene opts into graph interaction
 // (ADR-008). Lazy-importing it keeps @xyflow/react and its stylesheet out of
@@ -13,6 +14,7 @@ interface SceneRendererProps {
   stateIndex: number;
   selectedNodeId: string | null;
   onSelectNode: (nodeId: string | null) => void;
+  assetRegistry?: VisualAssetRegistry;
 }
 
 /** Picks the rendering strategy — see docs/SVG_VISUALIZATION_STANDARD.md and

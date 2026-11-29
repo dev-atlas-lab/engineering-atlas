@@ -5,6 +5,7 @@
   --color-bg-subtle: #f4f4f5;
   --color-bg-muted: #e4e4e7;
   --color-surface: #ffffff;
+  --color-icon-container: transparent;
   --color-border: #e4e4e7;
   --color-border-subtle: #f4f4f5;
   --color-text: #18181b;
@@ -49,6 +50,7 @@
   --color-bg-subtle: #18181b;
   --color-bg-muted: #27272a;
   --color-surface: #0a0a0a;
+  --color-icon-container: #27272a;
   --color-border: #27272a;
   --color-border-subtle: #18181b;
   --color-text: #fafafa;

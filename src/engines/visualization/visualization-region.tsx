@@ -2,10 +2,12 @@ import { useMemo, useState } from 'react';
 import { SceneRenderer } from './scene-renderer';
 import { TimelineController } from './timeline-controller';
 import { ComponentInspector, type NodeConnection } from './component-inspector';
+import type { VisualAssetRegistry } from './assets/asset-registry';
 import { resolveSceneAtState, type SceneDefinition } from './types';
 
 interface VisualizationRegionProps {
   scene: SceneDefinition;
+  assetRegistry?: VisualAssetRegistry;
 }
 
 /**
@@ -14,7 +16,7 @@ interface VisualizationRegionProps {
  * state) + inspector. Callers key this by scene so switching scenes resets
  * the step index and selection.
  */
-export function VisualizationRegion({ scene }: VisualizationRegionProps) {
+export function VisualizationRegion({ scene, assetRegistry }: VisualizationRegionProps) {
   const [stateIndex, setStateIndex] = useState(0);
   const [selectedNodeId, setSelectedNodeId] = useState<string | null>(null);
 
@@ -38,6 +40,7 @@ export function VisualizationRegion({ scene }: VisualizationRegionProps) {
         stateIndex={stateIndex}
         selectedNodeId={selectedNodeId}
         onSelectNode={setSelectedNodeId}
+        assetRegistry={assetRegistry}
       />
 
       {scene.states.length > 1 && (
@@ -54,7 +57,13 @@ export function VisualizationRegion({ scene }: VisualizationRegionProps) {
         </>
       )}
 
-      <ComponentInspector node={selectedNode} connections={connections} onClose={() => setSelectedNodeId(null)} />
+      <ComponentInspector
+        node={selectedNode}
+        connections={connections}
+        visualContext={scene.visualContext}
+        assetRegistry={assetRegistry}
+        onClose={() => setSelectedNodeId(null)}
+      />
     </div>
   );
 }

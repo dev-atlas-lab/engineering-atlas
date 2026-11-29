@@ -1,6 +1,9 @@
 import { ArrowRight, ArrowLeft, X } from 'lucide-react';
-import { primitiveIcons, statusDotClass } from './primitives';
-import type { SceneNode } from './types';
+import { HtmlVisualIcon } from './asset-icon';
+import { ASSET_REGISTRY, type VisualAssetRegistry } from './assets/asset-registry';
+import { statusDotClass } from './primitives';
+import type { SceneNode, VisualContext } from './types';
+import { resolveNodeVisual } from './visual-resolver';
 
 /** A relationship of the selected node to another, derived from the scene's
  *  edges — so selecting a node reveals its connections, not just its data. */
@@ -14,10 +17,18 @@ export interface NodeConnection {
 interface ComponentInspectorProps {
   node: SceneNode | null;
   connections?: NodeConnection[];
+  visualContext?: VisualContext;
+  assetRegistry?: VisualAssetRegistry;
   onClose: () => void;
 }
 
-export function ComponentInspector({ node, connections = [], onClose }: ComponentInspectorProps) {
+export function ComponentInspector({
+  node,
+  connections = [],
+  visualContext,
+  assetRegistry = ASSET_REGISTRY,
+  onClose,
+}: ComponentInspectorProps) {
   if (!node) {
     return (
       <div className="flex h-full items-center justify-center rounded-lg border border-dashed border-border p-6 text-center text-[13px] text-text-muted">
@@ -26,14 +37,14 @@ export function ComponentInspector({ node, connections = [], onClose }: Componen
     );
   }
 
-  const Icon = primitiveIcons[node.type];
+  const visual = resolveNodeVisual(node, visualContext, assetRegistry);
   const fields = Object.entries(node.data);
 
   return (
     <div className="rounded-lg border border-border bg-surface p-4">
       <div className="flex items-start justify-between gap-2">
         <div className="flex items-center gap-2">
-          <Icon className="size-4 text-text-muted" />
+          <HtmlVisualIcon visual={visual} fallbackClassName="size-4 text-text-muted" />
           <h3 className="text-[14px] font-medium text-text">{node.label}</h3>
         </div>
         <button

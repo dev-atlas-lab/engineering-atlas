@@ -11,19 +11,21 @@ import {
   type OnNodesChange,
 } from '@xyflow/react';
 import '@xyflow/react/dist/style.css';
-import { primitiveIcons, statusDotClass } from './primitives';
-import { resolveSceneAtState, type SceneDefinition, type ScenePrimitive } from './types';
+import { HtmlVisualIcon } from './asset-icon';
+import { ASSET_REGISTRY, type VisualAssetRegistry } from './assets/asset-registry';
+import { statusDotClass } from './primitives';
+import { resolveSceneAtState, type SceneDefinition } from './types';
+import { resolveNodeVisual, type ResolvedNodeVisual } from './visual-resolver';
 
 interface FlowNodeData extends Record<string, unknown> {
   label: string;
-  primitiveType: ScenePrimitive;
+  visual: ResolvedNodeVisual;
   status?: 'active' | 'inactive' | 'error';
 }
 
 type FlowNode = Node<FlowNodeData>;
 
 function PrimitiveNode({ data, selected }: NodeProps<FlowNode>) {
-  const Icon = primitiveIcons[data.primitiveType];
   return (
     <div
       className={`flex items-center gap-2 rounded-lg border bg-surface px-3 py-2 shadow-sm ${
@@ -31,7 +33,7 @@ function PrimitiveNode({ data, selected }: NodeProps<FlowNode>) {
       }`}
     >
       <Handle type="target" position={Position.Top} className="!bg-text-muted" />
-      <Icon className="size-4 text-text-secondary" />
+      <HtmlVisualIcon visual={data.visual} fallbackClassName="size-4 text-text-secondary" />
       <span className="text-[13px] font-medium text-text">{data.label}</span>
       {data.status && <span className={`size-1.5 rounded-full ${statusDotClass[data.status]}`} />}
       <Handle type="source" position={Position.Bottom} className="!bg-text-muted" />
@@ -46,9 +48,16 @@ interface ReactFlowSceneProps {
   stateIndex: number;
   selectedNodeId: string | null;
   onSelectNode: (nodeId: string | null) => void;
+  assetRegistry?: VisualAssetRegistry;
 }
 
-export function ReactFlowScene({ scene, stateIndex, selectedNodeId, onSelectNode }: ReactFlowSceneProps) {
+export function ReactFlowScene({
+  scene,
+  stateIndex,
+  selectedNodeId,
+  onSelectNode,
+  assetRegistry = ASSET_REGISTRY,
+}: ReactFlowSceneProps) {
   const { nodes: sceneNodes, edges: sceneEdges } = resolveSceneAtState(scene, stateIndex);
 
   const flowNodes: FlowNode[] = useMemo(
@@ -59,9 +68,13 @@ export function ReactFlowScene({ scene, stateIndex, selectedNodeId, onSelectNode
         position: n.position,
         selected: n.id === selectedNodeId,
         ariaLabel: `${n.label} — select to inspect`,
-        data: { label: n.label, primitiveType: n.type, status: n.status },
+        data: {
+          label: n.label,
+          visual: resolveNodeVisual(n, scene.visualContext, assetRegistry),
+          status: n.status,
+        },
       })),
-    [sceneNodes, selectedNodeId],
+    [sceneNodes, selectedNodeId, scene.visualContext, assetRegistry],
   );
 
   // Keyboard selection (Tab to a node, Enter/Space) arrives as a 'select'
