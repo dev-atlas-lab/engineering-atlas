@@ -312,4 +312,59 @@ describe('Kubernetes visualization validation across Slices 3A–3D', () => {
       }
     }
   });
+
+  it('every visualization across Slices 3A–3D has unique state ids and valid state node/edge override keys', () => {
+    for (const concept of loadedAll) {
+      for (const lesson of concept.lessons) {
+        const scene = lesson.visualization;
+        if (!scene) continue;
+
+        const stateIds = scene.states.map((s) => s.id);
+        expect(
+          new Set(stateIds).size,
+          `${concept.conceptId}:${scene.id} duplicate state ids`,
+        ).toBe(stateIds.length);
+
+        const nodeIds = new Set(scene.nodes.map((n) => n.id));
+        const edgeIds = new Set(scene.edges.map((e) => e.id));
+
+        for (const state of scene.states) {
+          for (const nodeId of Object.keys(state.nodeOverrides ?? {})) {
+            expect(
+              nodeIds.has(nodeId),
+              `${concept.conceptId}:${scene.id}:${state.id} unknown nodeOverride ${nodeId}`,
+            ).toBe(true);
+          }
+          for (const edgeId of Object.keys(state.edgeOverrides ?? {})) {
+            expect(
+              edgeIds.has(edgeId),
+              `${concept.conceptId}:${scene.id}:${state.id} unknown edgeOverride ${edgeId}`,
+            ).toBe(true);
+          }
+        }
+      }
+    }
+  });
+
+  it('every sequence visualization across Slices 3A–3D satisfies sequence arity', () => {
+    const sequenceSceneIds = new Set<string>();
+
+    for (const concept of loadedAll) {
+      for (const lesson of concept.lessons) {
+        const scene = lesson.visualization;
+        if (!scene) continue;
+
+        if (scene.type === 'sequence') {
+          sequenceSceneIds.add(scene.id);
+          expect(scene.states.length, `${concept.conceptId}:${scene.id} sequence arity`).toBe(
+            scene.edges.length + 1,
+          );
+        }
+      }
+    }
+
+    expect(sequenceSceneIds.size).toBeGreaterThanOrEqual(2);
+    expect(sequenceSceneIds.has('k8s-api-request-lifecycle')).toBe(true);
+    expect(sequenceSceneIds.has('k8s-dynamic-prov-lifecycle')).toBe(true);
+  });
 });
