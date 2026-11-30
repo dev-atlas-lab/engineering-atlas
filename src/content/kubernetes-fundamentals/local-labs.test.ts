@@ -1,0 +1,395 @@
+import { createElement } from 'react';
+import { describe, it, expect, beforeAll, beforeEach } from 'vitest';
+import { render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { domains, findLabLocation, validateRegistry } from '../registry';
+import { createConceptContentLoader, type LoadedConcept } from '../loaders';
+import { kubernetesFundamentalsLoaders } from './domain-loaders';
+import { HandsOnLabView } from '../../engines/lab/hands-on-lab-view';
+import { useProgressStore } from '../../stores/progress-store';
+import type { HandsOnLab, LabDefinition } from '../types';
+
+const SLICE_D_LAB_SPECS = [
+  {
+    labId: 'k8s-lab-01-local-env-setup',
+    conceptId: 'what-is-kubernetes',
+    categoryId: 'foundations',
+    labPath: '/kubernetes-fundamentals/foundations/what-is-kubernetes/labs/k8s-lab-01-local-env-setup',
+  },
+  {
+    labId: 'k8s-lab-02-kubectl-fundamentals',
+    conceptId: 'kubernetes-api-server',
+    categoryId: 'architecture',
+    labPath: '/kubernetes-fundamentals/architecture/kubernetes-api-server/labs/k8s-lab-02-kubectl-fundamentals',
+  },
+  {
+    labId: 'k8s-lab-03-namespaces-and-pods',
+    conceptId: 'pod',
+    categoryId: 'workloads',
+    namespace: 'atlas-lab-03',
+    labPath: '/kubernetes-fundamentals/workloads/pod/labs/k8s-lab-03-namespaces-and-pods',
+  },
+  {
+    labId: 'k8s-lab-04-yaml-manifests',
+    conceptId: 'yaml-manifests',
+    categoryId: 'configuration',
+    namespace: 'atlas-lab-04',
+    labPath: '/kubernetes-fundamentals/configuration/yaml-manifests/labs/k8s-lab-04-yaml-manifests',
+  },
+  {
+    labId: 'k8s-lab-05-deployments-and-replicasets',
+    conceptId: 'deployment',
+    categoryId: 'workloads',
+    namespace: 'atlas-lab-05',
+    labPath: '/kubernetes-fundamentals/workloads/deployment/labs/k8s-lab-05-deployments-and-replicasets',
+  },
+  {
+    labId: 'k8s-lab-06-services-and-networking',
+    conceptId: 'service',
+    categoryId: 'networking',
+    namespace: 'atlas-lab-06',
+    labPath: '/kubernetes-fundamentals/networking/service/labs/k8s-lab-06-services-and-networking',
+  },
+] as const;
+
+function collectStrings(value: unknown): string[] {
+  if (typeof value === 'string') return [value];
+  if (Array.isArray(value)) return value.flatMap((v) => collectStrings(v));
+  if (value && typeof value === 'object') {
+    return Object.values(value).flatMap((v) => collectStrings(v));
+  }
+  return [];
+}
+
+describe('Kubernetes Local Labs 1–6 (Slice D — Modules 1 & 2)', () => {
+  const loadedByConceptId = new Map<string, LoadedConcept>();
+  const labDefById = new Map<string, LabDefinition>();
+  const handsOnById = new Map<string, HandsOnLab>();
+
+  beforeAll(async () => {
+    const loader = createConceptContentLoader(kubernetesFundamentalsLoaders);
+    for (const spec of SLICE_D_LAB_SPECS) {
+      const loaded = await loader.load(spec.conceptId);
+      loadedByConceptId.set(spec.conceptId, loaded);
+      const labDef = loaded.labs.find((l) => l.id === spec.labId);
+      expect(labDef, `Missing loaded lab ${spec.labId} on ${spec.conceptId}`).toBeDefined();
+      labDefById.set(spec.labId, labDef!);
+      handsOnById.set(spec.labId, labDef!.content as HandsOnLab);
+    }
+  });
+
+  beforeEach(() => {
+    useProgressStore.setState({
+      loaded: true,
+      completedLessons: {},
+      knowledgeCheckResults: {},
+      labs: {},
+    });
+  });
+
+  it('AC-1: resolves all 6 local lab IDs via findLabLocation with type hands-on and zero registry validation issues', () => {
+    expect(validateRegistry(domains)).toEqual([]);
+
+    for (const spec of SLICE_D_LAB_SPECS) {
+      const loc = findLabLocation(spec.labId);
+      expect(loc, `findLabLocation(${spec.labId})`).toBeDefined();
+      expect(loc?.domain.id).toBe('kubernetes-fundamentals');
+      expect(loc?.category.id).toBe(spec.categoryId);
+      expect(loc?.concept.id).toBe(spec.conceptId);
+      expect(loc?.lab.type).toBe('hands-on');
+      expect(loc?.labPath).toBe(spec.labPath);
+    }
+  });
+
+  it('AC-2: loads the 6 concepts via kubernetesFundamentalsLoaders and assembles labs in metadata order', () => {
+    expect(loadedByConceptId.size).toBe(6);
+
+    const deploymentConcept = loadedByConceptId.get('deployment')!;
+    expect(deploymentConcept.labs.map((l) => l.id)).toEqual([
+      'deployment-scaling-simulator',
+      'k8s-lab-05-deployments-and-replicasets',
+    ]);
+    expect(deploymentConcept.simulations['deployment-scaling-simulator']).toBeDefined();
+  });
+
+  it('AC-3: every lab satisfies structural completeness (tasks, commands, outputs, hints, checklists, verification, troubleshooting, cleanup, environment)', () => {
+    for (const spec of SLICE_D_LAB_SPECS) {
+      const lab = labDefById.get(spec.labId)!;
+      const content = handsOnById.get(spec.labId)!;
+
+      expect(lab.learningObjectives.length, `${spec.labId} learningObjectives`).toBeGreaterThan(0);
+      expect(lab.prerequisites.length, `${spec.labId} prerequisites`).toBeGreaterThan(0);
+      expect(content.environment.length, `${spec.labId} environment`).toBeGreaterThan(0);
+
+      for (const env of content.environment) {
+        expect(env.verifyCommand.trim().length, `${spec.labId}:${env.tool} verifyCommand`).toBeGreaterThan(0);
+        expect(env.installUrl.startsWith('https://'), `${spec.labId}:${env.tool} installUrl`).toBe(true);
+      }
+
+      expect(content.tasks.length, `${spec.labId} tasks.length`).toBeGreaterThanOrEqual(3);
+
+      let totalVerificationCommands = 0;
+      for (const task of content.tasks) {
+        expect(task.instructions.trim().length, `${spec.labId}:${task.id} instructions`).toBeGreaterThan(0);
+        expect((task.commands ?? []).length, `${spec.labId}:${task.id} commands`).toBeGreaterThanOrEqual(1);
+
+        let hasExpectedOutput = Boolean(task.expectedOutput && task.expectedOutput.trim().length > 0);
+        for (const cmd of task.commands ?? []) {
+          expect(cmd.description.trim().length, `${spec.labId}:${task.id} cmd.description`).toBeGreaterThan(0);
+          expect(cmd.command.trim().length, `${spec.labId}:${task.id} cmd.command`).toBeGreaterThan(0);
+          if (cmd.expectedOutput && cmd.expectedOutput.trim().length > 0) {
+            hasExpectedOutput = true;
+          }
+        }
+        expect(hasExpectedOutput, `${spec.labId}:${task.id} expectedOutput`).toBe(true);
+        expect(task.hints.length, `${spec.labId}:${task.id} hints`).toBeGreaterThanOrEqual(1);
+        expect(
+          task.validationChecklist.length,
+          `${spec.labId}:${task.id} validationChecklist`,
+        ).toBeGreaterThanOrEqual(1);
+
+        totalVerificationCommands += (task.verificationCommands ?? []).length;
+      }
+
+      expect(totalVerificationCommands, `${spec.labId} verificationCommands`).toBeGreaterThanOrEqual(1);
+      expect(
+        (content.troubleshooting ?? []).length,
+        `${spec.labId} troubleshooting`,
+      ).toBeGreaterThanOrEqual(2);
+      expect((content.cleanupSteps ?? []).length, `${spec.labId} cleanupSteps`).toBeGreaterThan(0);
+    }
+  });
+
+  it('AC-4: Labs 3–6 cleanup deletes their dedicated namespace with destructive: true, and Lab 1 deletes the atlas-lab kind cluster with destructive: true', () => {
+    const lab1 = handsOnById.get('k8s-lab-01-local-env-setup')!;
+    const lab1DestructiveDelete = (lab1.cleanupSteps ?? []).find(
+      (step) => step.command.includes('kind delete cluster --name atlas-lab') && step.destructive === true,
+    );
+    expect(lab1DestructiveDelete, 'Lab 1 destructive kind delete cluster').toBeDefined();
+
+    for (const spec of SLICE_D_LAB_SPECS) {
+      if (!('namespace' in spec)) continue;
+      const content = handsOnById.get(spec.labId)!;
+      const nsDelete = (content.cleanupSteps ?? []).find(
+        (step) =>
+          step.command.includes(`kubectl delete namespace ${spec.namespace}`) && step.destructive === true,
+      );
+      expect(nsDelete, `${spec.labId} destructive delete namespace ${spec.namespace}`).toBeDefined();
+    }
+  });
+
+  it('AC-5: every image reference in starterFiles and codeBlocks has an explicit version tag (no :latest) and Labs 3–6 starter manifests use their dedicated atlas-lab-0N namespace', () => {
+    for (const spec of SLICE_D_LAB_SPECS) {
+      const content = handsOnById.get(spec.labId)!;
+      const allStarterFiles = [
+        ...(content.starterFiles ?? []),
+        ...content.tasks.flatMap((t) => t.starterFiles ?? []),
+      ];
+      const allCodeSnippets = [
+        ...allStarterFiles.map((f) => ({ label: f.filename, text: f.content })),
+        ...content.tasks.flatMap((t) =>
+          (t.codeBlocks ?? []).map((cb, idx) => ({ label: `${t.id}:codeBlock[${idx}]`, text: cb.code })),
+        ),
+      ];
+
+      for (const snippet of allCodeSnippets) {
+        const imageLines = snippet.text
+          .split('\n')
+          .map((line) => line.trim())
+          .filter((line) => /^-\s*image:\s*|^\s*image:\s*/.test(line));
+
+        for (const line of imageLines) {
+          const match = line.match(/image:\s*['"]?([^\s'"]+)['"]?/);
+          expect(match, `${spec.labId}:${snippet.label} image line "${line}"`).not.toBeNull();
+          const imageRef = match![1]!;
+          expect(imageRef.includes(':'), `${spec.labId}:${snippet.label} image "${imageRef}" must have a tag`).toBe(
+            true,
+          );
+          expect(
+            imageRef.endsWith(':latest'),
+            `${spec.labId}:${snippet.label} image "${imageRef}" must not use :latest`,
+          ).toBe(false);
+        }
+      }
+
+      if ('namespace' in spec) {
+        expect(allStarterFiles.length, `${spec.labId} should have starterFiles`).toBeGreaterThan(0);
+        for (const file of allStarterFiles) {
+          expect(
+            file.content.includes(`namespace: ${spec.namespace}`) ||
+              file.content.includes(`name: ${spec.namespace}`),
+            `${spec.labId}:${file.filename} must target namespace ${spec.namespace}`,
+          ).toBe(true);
+        }
+      }
+    }
+  });
+
+  it('AC-6: Labs 2–6 verify kubectl config current-context and Lab 1 kind-cluster.yaml defines 1 control-plane, 2 workers, and extraPortMappings for 80, 443, and 30080', () => {
+    const lab1 = handsOnById.get('k8s-lab-01-local-env-setup')!;
+    const kindConfig = (lab1.starterFiles ?? []).find((f) => f.filename === 'kind-cluster.yaml');
+    expect(kindConfig, 'Lab 1 kind-cluster.yaml').toBeDefined();
+    const yaml = kindConfig!.content;
+
+    const controlPlaneMatches = yaml.match(/role:\s*control-plane/g) ?? [];
+    const workerMatches = yaml.match(/role:\s*worker/g) ?? [];
+    expect(controlPlaneMatches).toHaveLength(1);
+    expect(workerMatches).toHaveLength(2);
+    expect(yaml).toMatch(/containerPort:\s*80\b/);
+    expect(yaml).toMatch(/containerPort:\s*443\b/);
+    expect(yaml).toMatch(/containerPort:\s*30080\b/);
+
+    for (const spec of SLICE_D_LAB_SPECS.slice(1)) {
+      const content = handsOnById.get(spec.labId)!;
+      const allCommands = [
+        ...content.environment.map((e) => e.verifyCommand),
+        ...content.tasks.flatMap((t) => [
+          ...(t.commands ?? []).map((c) => c.command),
+          ...(t.verificationCommands ?? []).map((c) => c.command),
+        ]),
+      ];
+      expect(
+        allCommands.some((cmd) => cmd.includes('kubectl config current-context')),
+        `${spec.labId} must include kubectl config current-context`,
+      ).toBe(true);
+    }
+  });
+
+  it('AC-7: every command using bash-specific syntax (grep, $(, <<, export , rm ) sets platform: bash and provides a PowerShell variant', () => {
+    const bashSpecificPattern = /\bgrep\b|\$\(|<<|\bexport\s+|(?:^|[;&|]\s*)rm\s+/;
+
+    for (const spec of SLICE_D_LAB_SPECS) {
+      const content = handsOnById.get(spec.labId)!;
+      const allCommandBlocks = content.tasks.flatMap((t) => [
+        ...(t.commands ?? []),
+        ...(t.verificationCommands ?? []),
+      ]);
+
+      for (const cmd of allCommandBlocks) {
+        if (bashSpecificPattern.test(cmd.command)) {
+          expect(cmd.platform, `${spec.labId} "${cmd.description}" platform`).toBe('bash');
+          expect(
+            cmd.platformVariants?.powershell?.trim().length ?? 0,
+            `${spec.labId} "${cmd.description}" platformVariants.powershell`,
+          ).toBeGreaterThan(0);
+        }
+      }
+    }
+  });
+
+  it('AC-8 (NFR-6): enforces unique React list keys within each lab', () => {
+    for (const spec of SLICE_D_LAB_SPECS) {
+      const lab = labDefById.get(spec.labId)!;
+      const content = handsOnById.get(spec.labId)!;
+
+      const prereqLabels = lab.prerequisites.map((p) => p.label);
+      expect(new Set(prereqLabels).size, `${spec.labId} prereq.label`).toBe(prereqLabels.length);
+
+      const envTools = content.environment.map((e) => e.tool);
+      expect(new Set(envTools).size, `${spec.labId} env.tool`).toBe(envTools.length);
+
+      const starterFilenames = (content.starterFiles ?? []).map((f) => f.filename);
+      expect(new Set(starterFilenames).size, `${spec.labId} file.filename`).toBe(starterFilenames.length);
+
+      const taskIds = content.tasks.map((t) => t.id);
+      expect(new Set(taskIds).size, `${spec.labId} task.id`).toBe(taskIds.length);
+
+      const troubleshootingIds = (content.troubleshooting ?? []).map((tr) => tr.id);
+      expect(new Set(troubleshootingIds).size, `${spec.labId} troubleshooting.id`).toBe(
+        troubleshootingIds.length,
+      );
+
+      for (const task of content.tasks) {
+        expect(
+          new Set(task.validationChecklist).size,
+          `${spec.labId}:${task.id} validationChecklist`,
+        ).toBe(task.validationChecklist.length);
+
+        const cmdKeys = (task.commands ?? []).map((c) => `${c.description}::${c.command}`);
+        expect(new Set(cmdKeys).size, `${spec.labId}:${task.id} cmd keys`).toBe(cmdKeys.length);
+
+        const verifyKeys = (task.verificationCommands ?? []).map((c) => `${c.description}::${c.command}`);
+        expect(new Set(verifyKeys).size, `${spec.labId}:${task.id} verify cmd keys`).toBe(verifyKeys.length);
+      }
+    }
+  });
+
+  it('AC-9 (NFR-1 honesty): no authored string in the 6 lab bodies claims automatic verification or grading', () => {
+    const forbiddenPattern = /\bverified\b|automatically (checked|verified)|\bpassed\b/i;
+    const allowedNegationPattern = /not automatically (checked|verified)/i;
+
+    for (const spec of SLICE_D_LAB_SPECS) {
+      const lab = labDefById.get(spec.labId)!;
+      const allStrings = collectStrings(lab);
+
+      for (const str of allStrings) {
+        const sanitized = str.replace(allowedNegationPattern, '');
+        expect(
+          forbiddenPattern.test(sanitized),
+          `${spec.labId} contains forbidden verification claim in: "${str}"`,
+        ).toBe(false);
+      }
+    }
+  });
+
+  it('AC-11: renders Lab 3 (k8s-lab-03-namespaces-and-pods) with HandsOnLabView and transitions not-started -> in-progress -> self-completed', async () => {
+    const user = userEvent.setup();
+    const lab3 = labDefById.get('k8s-lab-03-namespaces-and-pods')!;
+    const content3 = handsOnById.get('k8s-lab-03-namespaces-and-pods')!;
+
+    const { container } = render(createElement(HandsOnLabView, { lab: lab3, content: content3 }));
+
+    expect(screen.getByText(/Self-reported — not automatically verified/)).toBeInTheDocument();
+
+    const starterSection = screen.getByRole('region', { name: 'Starter files' });
+    expect(within(starterSection).getByText('nginx-pod.yaml')).toBeInTheDocument();
+    expect(within(starterSection).getByText('sidecar-pod.yaml')).toBeInTheDocument();
+
+    const statusBadge = () => container.querySelector('[data-lab-status]');
+    expect(statusBadge()).toHaveAttribute('data-lab-status', 'not-started');
+
+    const completeCheckboxes = screen.getAllByLabelText('Mark task complete (self-reported)');
+    expect(completeCheckboxes.length).toBe(content3.tasks.length);
+
+    // Completing 1 task transitions to in-progress
+    await user.click(completeCheckboxes[0]!);
+    expect(statusBadge()).toHaveAttribute('data-lab-status', 'in-progress');
+    expect(useProgressStore.getState().labs[lab3.id]?.status).toBe('in-progress');
+
+    // Completing all remaining tasks transitions to self-completed
+    for (let i = 1; i < completeCheckboxes.length; i++) {
+      await user.click(completeCheckboxes[i]!);
+    }
+    expect(statusBadge()).toHaveAttribute('data-lab-status', 'self-completed');
+    expect(useProgressStore.getState().labs[lab3.id]?.status).toBe('self-completed');
+  });
+
+  it('AC-13: satisfies S-1..S-5 content invariants across Labs 1, 4, 5, and 6', () => {
+    // S-1: Lab 5 uses kubernetes.io/change-cause annotation instead of deprecated --record flag in commands
+    const lab5 = handsOnById.get('k8s-lab-05-deployments-and-replicasets')!;
+    const lab5Strings = collectStrings(labDefById.get('k8s-lab-05-deployments-and-replicasets')).join('\n');
+    expect(lab5Strings).toContain('kubernetes.io/change-cause');
+    const lab5Commands = lab5.tasks.flatMap((t) => [
+      ...(t.commands ?? []).map((c) => c.command),
+      ...(t.verificationCommands ?? []).map((c) => c.command),
+    ]);
+    for (const cmd of lab5Commands) {
+      expect(cmd).not.toContain('--record');
+    }
+
+    // S-2: Lab 4 fixed-app.yaml uses a Deployment
+    const lab4 = handsOnById.get('k8s-lab-04-yaml-manifests')!;
+    const fixedApp = (lab4.starterFiles ?? []).find((f) => f.filename === 'fixed-app.yaml');
+    expect(fixedApp, 'Lab 4 fixed-app.yaml').toBeDefined();
+    expect(fixedApp!.content).toMatch(/kind:\s*Deployment\b/);
+
+    // S-3 & S-4: Lab 6 includes NodePort 30080 and mentions probabilistic load balancing
+    const lab6Strings = collectStrings(labDefById.get('k8s-lab-06-services-and-networking')).join('\n');
+    expect(lab6Strings).toContain('30080');
+    expect(lab6Strings).toMatch(/probabilistic/i);
+
+    // S-5: Lab 1 mentions version skew
+    const lab1Strings = collectStrings(labDefById.get('k8s-lab-01-local-env-setup')).join('\n');
+    expect(lab1Strings).toMatch(/version skew|\+-1|±1/i);
+  });
+});

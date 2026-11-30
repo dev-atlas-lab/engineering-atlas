@@ -37,6 +37,9 @@ export const service: ConceptMeta = {
     { id: 'service-abstraction', title: 'What a Service Abstracts Over', kind: 'concept' },
     { id: 'endpoints-and-selectors', title: 'Endpoints and How a Service Finds Its Pods', kind: 'concept' },
   ],
+  labs: [
+    { id: 'k8s-lab-06-services-and-networking', title: 'Lab 6: Services and Cluster Networking', type: 'hands-on' },
+  ],
 };
 
 export const clusterIp: ConceptMeta = {

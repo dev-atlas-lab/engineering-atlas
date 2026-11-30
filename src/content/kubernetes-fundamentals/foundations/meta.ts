@@ -19,6 +19,9 @@ export const whatIsKubernetes: ConceptMeta = {
     { id: 'what-is-kubernetes-overview', title: 'Kubernetes in One Lesson', kind: 'concept' },
     { id: 'what-kubernetes-is-not', title: 'What Kubernetes Is Not', kind: 'concept' },
   ],
+  labs: [
+    { id: 'k8s-lab-01-local-env-setup', title: 'Lab 1: Local Kubernetes Environment Setup', type: 'hands-on' },
+  ],
 };
 
 export const whyContainerOrchestration: ConceptMeta = {

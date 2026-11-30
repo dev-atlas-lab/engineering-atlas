@@ -1,6 +1,6 @@
 import { Link, useParams } from 'react-router';
 import { ArrowRight, BookOpen, Clock, FlaskConical, Info, Route } from 'lucide-react';
-import { findDomain, findConceptLocation } from '../content/registry';
+import { findDomain, findConceptLocation, findLabLocation } from '../content/registry';
 import { findLearningPath, resolvePathStep } from '../content/paths';
 import { NotFound } from './not-found';
 
@@ -200,6 +200,23 @@ export default function LearningPathPage() {
                           <span className="text-[11px] text-text-muted">({resolved.lab.type})</span>
                         </Link>
                       )}
+
+                      {(step.activityRefs ?? []).map((ref) => {
+                        if (ref.kind !== 'lab' || ref.id === step.labId) return null;
+                        const extraLabLoc = findLabLocation(ref.id);
+                        if (!extraLabLoc) return null;
+                        return (
+                          <Link
+                            key={`${ref.kind}:${ref.id}`}
+                            to={extraLabLoc.labPath}
+                            className="inline-flex items-center gap-1 rounded-md border border-border px-2.5 py-1 text-[12px] font-medium text-text-secondary transition-colors hover:border-accent hover:bg-bg-subtle hover:text-accent"
+                          >
+                            <FlaskConical aria-hidden className="size-3" />
+                            <span>{extraLabLoc.lab.title}</span>
+                            <span className="text-[11px] text-text-muted">({extraLabLoc.lab.type})</span>
+                          </Link>
+                        );
+                      })}
                     </div>
 
                     {resolved.plannedActivities.length > 0 && (

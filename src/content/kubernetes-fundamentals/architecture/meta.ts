@@ -77,6 +77,9 @@ export const apiServer: ConceptMeta = {
     { id: 'api-server-role', title: 'The API Server\'s Role', kind: 'concept' },
     { id: 'request-lifecycle', title: 'Lifecycle of an API Request', kind: 'concept' },
   ],
+  labs: [
+    { id: 'k8s-lab-02-kubectl-fundamentals', title: 'Lab 2: kubectl Fundamentals', type: 'hands-on' },
+  ],
 };
 
 export const etcd: ConceptMeta = {

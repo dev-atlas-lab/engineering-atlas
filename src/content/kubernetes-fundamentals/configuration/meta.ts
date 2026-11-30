@@ -35,6 +35,9 @@ export const yamlManifests: ConceptMeta = {
     { id: 'reading-a-manifest', title: 'Reading a Manifest', kind: 'concept' },
     { id: 'apply-vs-create', title: 'What kubectl apply Actually Does', kind: 'concept' },
   ],
+  labs: [
+    { id: 'k8s-lab-04-yaml-manifests', title: 'Lab 4: YAML Manifests', type: 'hands-on' },
+  ],
 };
 
 export const labelsAndSelectors: ConceptMeta = {
