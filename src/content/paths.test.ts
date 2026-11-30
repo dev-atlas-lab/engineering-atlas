@@ -21,7 +21,7 @@ describe('LearningPath registry and pilot track', () => {
     expect(validateLearningPaths(learningPaths, defaultRegistry)).toEqual([]);
   });
 
-  it('organizes the pilot track into 5 ordered modules with live local labs on Steps 1–10 and planned activities on Steps 11–14', () => {
+  it('organizes the pilot track into 5 ordered modules with live local labs on Steps 1–12 and planned activities on Steps 13–14', () => {
     expect(kubernetesLocalLabTrack.modules).toHaveLength(5);
     const allSteps = kubernetesLocalLabTrack.modules.flatMap((m) => m.steps);
     expect(allSteps).toHaveLength(14);
@@ -83,9 +83,19 @@ describe('LearningPath registry and pilot track', () => {
         labId: 'k8s-lab-10-scheduling-and-nodes',
         labPath: '/kubernetes-fundamentals/scheduling/taints-and-tolerations/labs/k8s-lab-10-scheduling-and-nodes',
       },
+      {
+        stepId: 'step-11-rbac-and-serviceaccounts',
+        labId: 'k8s-lab-11-rbac-and-serviceaccounts',
+        labPath: '/kubernetes-fundamentals/identity-and-access/rbac-architecture/labs/k8s-lab-11-rbac-and-serviceaccounts',
+      },
+      {
+        stepId: 'step-12-ingress-and-routing',
+        labId: 'k8s-lab-12-ingress-and-routing',
+        labPath: '/kubernetes-fundamentals/ingress-and-traffic/ingress-rules-and-path-routing/labs/k8s-lab-12-ingress-and-routing',
+      },
     ];
 
-    for (let i = 0; i < 10; i++) {
+    for (let i = 0; i < 12; i++) {
       const step = allSteps[i]!;
       const expected = expectedLiveLabs[i]!;
       const resolved = resolvePathStep(step, defaultRegistry);
@@ -118,9 +128,31 @@ describe('LearningPath registry and pilot track', () => {
       },
     ]);
 
-    // Steps 11–14 (Modules 4–5) retain 1 planned activity each (4 total)
+    // Step 11 preserves RBAC Permission Simulator via step.activityRefs alongside Lab 11
+    const step11 = allSteps[10]!;
+    expect(step11.activityRefs).toEqual([
+      {
+        kind: 'lab',
+        id: 'rbac-permission-simulator',
+        title: 'RBAC Permission Simulator',
+        conceptId: 'rbac-architecture',
+      },
+    ]);
+
+    // Step 12 preserves Ingress Traffic Routing Simulator via step.activityRefs alongside Lab 12
+    const step12 = allSteps[11]!;
+    expect(step12.activityRefs).toEqual([
+      {
+        kind: 'lab',
+        id: 'ingress-routing-simulator',
+        title: 'Ingress Traffic Routing Simulator',
+        conceptId: 'ingress-rules-and-path-routing',
+      },
+    ]);
+
+    // Steps 13–14 (Module 5) retain 1 planned activity each (2 total)
     let totalPlanned = 0;
-    for (let i = 10; i < 14; i++) {
+    for (let i = 12; i < 14; i++) {
       const step = allSteps[i]!;
       const resolved = resolvePathStep(step, defaultRegistry);
       expect(resolved.plannedActivities, step.id).toHaveLength(1);
@@ -129,7 +161,7 @@ describe('LearningPath registry and pilot track', () => {
       }
       totalPlanned += resolved.plannedActivities.length;
     }
-    expect(totalPlanned).toBe(4);
+    expect(totalPlanned).toBe(2);
   });
 
   it('wires explicit step prerequisites across all 14 steps matching architectural specification', () => {

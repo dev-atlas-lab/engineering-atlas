@@ -93,6 +93,9 @@ describe('Kubernetes Fundamentals metadata index', () => {
     expect(labIds).toContain('k8s-lab-08-storage-pv-pvc-sc');
     expect(labIds).toContain('k8s-lab-09-probes-and-resources');
     expect(labIds).toContain('k8s-lab-10-scheduling-and-nodes');
+    // The two Slice F2 local hands-on labs (Module 4) exist.
+    expect(labIds).toContain('k8s-lab-11-rbac-and-serviceaccounts');
+    expect(labIds).toContain('k8s-lab-12-ingress-and-routing');
   });
 
   it('every kubernetes concept id is distinct from every cloud-fundamentals concept id', () => {

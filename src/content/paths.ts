@@ -419,15 +419,15 @@ export const kubernetesLocalLabTrack: LearningPath = {
           id: 'step-11-rbac-and-serviceaccounts',
           title: 'RBAC and ServiceAccounts',
           conceptId: 'rbac-architecture',
+          labId: 'k8s-lab-11-rbac-and-serviceaccounts',
           summary: 'Scope workload permissions with ServiceAccounts, Roles, and RoleBindings.',
           prerequisites: ['step-02-kubectl-fundamentals'],
-          plannedActivities: [
+          activityRefs: [
             {
-              id: 'k8s-lab-11-rbac-and-serviceaccounts',
-              kind: 'local-lab',
-              title: 'Lab 11: RBAC and ServiceAccounts',
-              summary: 'Bind a least-privilege Role and verify allowed/denied verbs with kubectl auth can-i.',
-              status: 'planned',
+              kind: 'lab',
+              id: 'rbac-permission-simulator',
+              title: 'RBAC Permission Simulator',
+              conceptId: 'rbac-architecture',
             },
           ],
         },
@@ -435,15 +435,15 @@ export const kubernetesLocalLabTrack: LearningPath = {
           id: 'step-12-ingress-and-routing',
           title: 'Ingress and Traffic Routing',
           conceptId: 'ingress-rules-and-path-routing',
+          labId: 'k8s-lab-12-ingress-and-routing',
           summary: 'Route external HTTP traffic by host and path through an Ingress controller.',
           prerequisites: ['step-06-services-and-networking'],
-          plannedActivities: [
+          activityRefs: [
             {
-              id: 'k8s-lab-12-ingress-and-routing',
-              kind: 'local-lab',
-              title: 'Lab 12: Ingress and Traffic Routing',
-              summary: 'Deploy an Ingress controller, route /web and /api backends, and diagnose 404 vs. 503 errors.',
-              status: 'planned',
+              kind: 'lab',
+              id: 'ingress-routing-simulator',
+              title: 'Ingress Traffic Routing Simulator',
+              conceptId: 'ingress-rules-and-path-routing',
             },
           ],
         },
