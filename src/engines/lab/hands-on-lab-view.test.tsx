@@ -232,3 +232,123 @@ describe('HandsOnLabView — Slice C features (commands, expected outputs, troub
     expect(screen.queryByText(/automatically verified\.$/i)).not.toBeInTheDocument();
   });
 });
+
+describe('HandsOnLabView — Slice E: Blocked state, reset flow, verification checklist, lastVisited', () => {
+  it('records lastVisited on mount', () => {
+    const lab = makeLab('visited-lab', minimalContent);
+    render(<HandsOnLabView lab={lab} content={minimalContent} />);
+
+    const lastVisited = useProgressStore.getState().lastVisited;
+    expect(lastVisited).toBeDefined();
+    expect(lastVisited?.kind).toBe('lab');
+    expect(lastVisited?.title).toBe('Test lab');
+    expect(lastVisited?.path).toBe(window.location.pathname);
+  });
+
+  it('toggles blocked state on and off via header button', async () => {
+    const user = userEvent.setup();
+    const lab = makeLab('blocked-toggle-lab', minimalContent);
+    render(<HandsOnLabView lab={lab} content={minimalContent} />);
+
+    const toggleButton = screen.getByRole('button', { name: /Mark as Blocked/i });
+    expect(toggleButton).toHaveAttribute('aria-pressed', 'false');
+
+    // Click to mark as blocked
+    await user.click(toggleButton);
+    expect(useProgressStore.getState().labs['blocked-toggle-lab']?.status).toBe('blocked');
+    expect(screen.getByText('Blocked / Needs review')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Unmark Blocked/i })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+
+    // Click to unmark
+    await user.click(screen.getByRole('button', { name: /Unmark Blocked/i }));
+    expect(useProgressStore.getState().labs['blocked-toggle-lab']?.status).toBe('not-started');
+    expect(screen.getByText('Not started')).toBeInTheDocument();
+  });
+
+  it('opens accessible confirmation dialog on reset, cancels safely, and resets on confirmation', async () => {
+    const user = userEvent.setup();
+    const lab = makeLab('reset-flow-lab', minimalContent);
+
+    // Initial state: 1 task completed
+    useProgressStore.setState({
+      loaded: true,
+      labs: {
+        'reset-flow-lab': {
+          labId: 'reset-flow-lab',
+          status: 'self-completed',
+          totalTasks: 1,
+          taskIds: ['t1'],
+          taskProgress: {
+            t1: {
+              taskId: 't1',
+              completed: true,
+              checklist: { 'Saw it': true },
+              verificationChecked: {},
+            },
+          },
+        },
+      },
+    });
+
+    render(<HandsOnLabView lab={lab} content={minimalContent} />);
+    expect(screen.getByText('1 of 1 tasks self-completed')).toBeInTheDocument();
+
+    const resetButton = screen.getByRole('button', { name: /Reset Lab Progress/i });
+    await user.click(resetButton);
+
+    // Accessible alertdialog prompt appears
+    const dialog = screen.getByRole('alertdialog');
+    expect(dialog).toBeInTheDocument();
+    expect(
+      within(dialog).getByText(
+        'Are you sure you want to reset all tasks and checklist items for this lab?',
+      ),
+    ).toBeInTheDocument();
+
+    // Cancel does not reset
+    await user.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+    expect(useProgressStore.getState().labs['reset-flow-lab']?.status).toBe('self-completed');
+
+    // Open again and confirm reset
+    await user.click(resetButton);
+    const confirmDialog = screen.getByRole('alertdialog');
+    await user.click(within(confirmDialog).getByRole('button', { name: /Confirm Reset/i }));
+
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+    const labRecord = useProgressStore.getState().labs['reset-flow-lab'];
+    expect(labRecord?.status).toBe('not-started');
+    expect(Object.keys(labRecord?.taskProgress ?? {})).toHaveLength(0);
+    expect(screen.getByText('0 of 1 tasks self-completed')).toBeInTheDocument();
+  });
+
+  it('updates verification checklist item calling setLabVerificationChecklistItem', async () => {
+    const user = userEvent.setup();
+    const contentWithVerification: HandsOnLab = {
+      ...minimalContent,
+      tasks: [
+        {
+          ...minimalContent.tasks[0]!,
+          // Extended property for verification checklist items
+          verificationChecklist: ['Pod is running locally', 'Log output verified'],
+        } as unknown as (typeof minimalContent.tasks)[0],
+      ],
+    };
+
+    const lab = makeLab('verification-lab', contentWithVerification);
+    render(<HandsOnLabView lab={lab} content={contentWithVerification} />);
+
+    expect(screen.getByText('Verification checklist')).toBeInTheDocument();
+    const verifyCheckbox = screen.getByRole('checkbox', { name: 'Pod is running locally' });
+    expect(verifyCheckbox).not.toBeChecked();
+
+    await user.click(verifyCheckbox);
+    expect(verifyCheckbox).toBeChecked();
+
+    const taskProgress = useProgressStore.getState().labs['verification-lab']?.taskProgress['t1'];
+    expect(taskProgress?.verificationChecked?.['Pod is running locally']).toBe(true);
+  });
+});

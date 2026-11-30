@@ -11,6 +11,7 @@ import {
   Trash2,
   Wrench,
 } from 'lucide-react';
+import { cn } from '../../lib/utils';
 import {
   isLabCompleteStatus,
   resolveLabStatus,
@@ -44,6 +45,7 @@ const platformLabel: Record<CommandPlatform, string> = {
 const statusLabel: Record<LabProgressStatus, string> = {
   'not-started': 'Not started',
   'in-progress': 'In progress',
+  blocked: 'Blocked / Needs review',
   'self-completed': 'Self-completed (self-reported)',
   completed: 'Self-completed (self-reported)',
 };
@@ -316,8 +318,24 @@ export function HandsOnLabView({ lab, content }: HandsOnLabViewProps) {
   const loaded = useProgressStore((s) => s.loaded);
   const labProgress = useProgressStore((s) => s.labs[lab.id]);
   const setChecklistItem = useProgressStore((s) => s.setLabChecklistItem);
+  const setVerificationChecklistItem = useProgressStore((s) => s.setLabVerificationChecklistItem);
   const setTaskCompleted = useProgressStore((s) => s.setLabTaskCompleted);
+  const setLabBlocked = useProgressStore((s) => s.setLabBlocked);
+  const resetLabProgress = useProgressStore((s) => s.resetLabProgress);
   const reconcileLabProgress = useProgressStore((s) => s.reconcileLabProgress);
+  const setLastVisited = useProgressStore((s) => s.setLastVisited);
+
+  const [showResetConfirm, setShowResetConfirm] = useState(false);
+
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      setLastVisited({
+        path: window.location.pathname,
+        kind: 'lab',
+        title: lab.title,
+      });
+    }
+  }, [lab.id, lab.title, setLastVisited]);
 
   const taskIds = content.tasks.map((t) => t.id);
   const taskIdsKey = taskIds.join('\0');
@@ -342,6 +360,7 @@ export function HandsOnLabView({ lab, content }: HandsOnLabViewProps) {
   ).length;
   const derivedStatus = resolveLabStatus(labProgress, completionOptions);
   const isLabDone = isLabCompleteStatus(derivedStatus);
+  const isBlocked = derivedStatus === 'blocked';
 
   const hasCleanup =
     Boolean(content.cleanupInstructions) ||
@@ -350,25 +369,59 @@ export function HandsOnLabView({ lab, content }: HandsOnLabViewProps) {
   return (
     <div className="space-y-5">
       {/* Honesty boundary & self-reported progress summary */}
-      <div className="space-y-2.5 rounded-lg border border-border bg-bg-subtle/60 p-4">
-        <div className="flex flex-wrap items-center justify-between gap-2">
+      <div className="space-y-3 rounded-lg border border-border bg-bg-subtle/60 p-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2 text-[13px] font-medium text-text">
             <CheckCircle2
               aria-hidden
               className={
-                isLabDone ? 'size-4 text-success' : 'size-4 text-text-muted'
+                isLabDone
+                  ? 'size-4 text-success'
+                  : isBlocked
+                    ? 'size-4 text-warning'
+                    : 'size-4 text-text-muted'
               }
             />
             <span>
               {completedCount} of {content.tasks.length} tasks self-completed
             </span>
           </div>
-          <span
-            data-lab-status={derivedStatus}
-            className="rounded-full border border-border bg-surface px-2.5 py-0.5 text-[11px] font-medium text-text-secondary"
-          >
-            {statusLabel[derivedStatus]}
-          </span>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setLabBlocked(lab.id, !isBlocked, completionOptions)}
+              aria-pressed={isBlocked}
+              className={cn(
+                'rounded-md border px-2.5 py-1 text-[12px] font-medium transition-colors',
+                isBlocked
+                  ? 'border-warning/50 bg-warning/10 text-warning hover:bg-warning/20'
+                  : 'border-border bg-surface text-text-secondary hover:bg-bg-subtle hover:text-text',
+              )}
+            >
+              {isBlocked ? 'Unmark Blocked / Need Review' : 'Mark as Blocked / Need Review'}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setShowResetConfirm(true)}
+              className="rounded-md border border-border bg-surface px-2.5 py-1 text-[12px] font-medium text-text-secondary transition-colors hover:border-danger/40 hover:bg-danger/10 hover:text-danger"
+            >
+              Reset Lab Progress
+            </button>
+
+            <span
+              data-lab-status={derivedStatus}
+              className={cn(
+                'rounded-full border px-2.5 py-0.5 text-[11px] font-medium',
+                isBlocked
+                  ? 'border-warning/50 bg-warning/10 text-warning'
+                  : 'border-border bg-surface text-text-secondary',
+              )}
+            >
+              {statusLabel[derivedStatus]}
+            </span>
+          </div>
         </div>
 
         <p className="flex items-start gap-2 text-[12px] leading-relaxed text-text-muted">
@@ -379,6 +432,45 @@ export function HandsOnLabView({ lab, content }: HandsOnLabViewProps) {
           </span>
         </p>
       </div>
+
+      {/* Accessible Reset Lab Confirmation Dialog */}
+      {showResetConfirm && (
+        <div
+          role="alertdialog"
+          aria-modal="true"
+          aria-labelledby="reset-dialog-title"
+          aria-describedby="reset-dialog-desc"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
+        >
+          <div className="w-full max-w-md space-y-4 rounded-lg border border-border bg-surface p-5 shadow-lg">
+            <h3 id="reset-dialog-title" className="text-base font-semibold text-text">
+              Reset Lab Progress
+            </h3>
+            <p id="reset-dialog-desc" className="text-[13px] leading-relaxed text-text-secondary">
+              Are you sure you want to reset all tasks and checklist items for this lab?
+            </p>
+            <div className="flex justify-end gap-2.5 pt-2">
+              <button
+                type="button"
+                onClick={() => setShowResetConfirm(false)}
+                className="rounded-md border border-border bg-surface px-3 py-1.5 text-[13px] font-medium text-text-secondary hover:bg-bg-subtle hover:text-text"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  resetLabProgress(lab.id);
+                  setShowResetConfirm(false);
+                }}
+                className="rounded-md border border-danger bg-danger px-3 py-1.5 text-[13px] font-medium text-white hover:bg-danger/90"
+              >
+                Confirm Reset
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Environment requirements */}
       {content.environment.length > 0 && (
@@ -515,6 +607,42 @@ export function HandsOnLabView({ lab, content }: HandsOnLabViewProps) {
                                 checked={checked}
                                 onChange={(e) =>
                                   setChecklistItem(
+                                    lab.id,
+                                    task.id,
+                                    item,
+                                    e.target.checked,
+                                    completionOptions,
+                                  )
+                                }
+                                className="mt-0.5"
+                              />
+                              <span className={checked ? 'text-text' : 'text-text-secondary'}>
+                                {item}
+                              </span>
+                            </label>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  </div>
+                )}
+
+                {((task as { verificationChecklist?: string[] }).verificationChecklist ?? []).length > 0 && (
+                  <div className="space-y-1.5">
+                    <div className="text-[12px] font-medium text-text-muted">
+                      Verification checklist
+                    </div>
+                    <ul className="space-y-1.5">
+                      {((task as { verificationChecklist?: string[] }).verificationChecklist ?? []).map((item) => {
+                        const checked = taskProgress?.verificationChecked?.[item] ?? false;
+                        return (
+                          <li key={item}>
+                            <label className="flex cursor-pointer items-start gap-2 text-[13px]">
+                              <input
+                                type="checkbox"
+                                checked={checked}
+                                onChange={(e) =>
+                                  setVerificationChecklistItem(
                                     lab.id,
                                     task.id,
                                     item,

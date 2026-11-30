@@ -101,7 +101,7 @@ describe('LessonNav — lab progress consistency', () => {
           labId,
           status: 'completed',
           taskProgress: {
-            'task-1': { taskId: 'task-1', completed: true, checklist: {} },
+            'task-1': { taskId: 'task-1', completed: true, checklist: {}, verificationChecked: {} },
           },
         },
       },
@@ -132,9 +132,9 @@ describe('LessonNav — lab progress consistency', () => {
           totalTasks: 3,
           taskIds,
           taskProgress: {
-            'task-1': { taskId: 'task-1', completed: true, checklist: {} },
-            'task-2': { taskId: 'task-2', completed: true, checklist: {} },
-            'task-3': { taskId: 'task-3', completed: true, checklist: {} },
+            'task-1': { taskId: 'task-1', completed: true, checklist: {}, verificationChecked: {} },
+            'task-2': { taskId: 'task-2', completed: true, checklist: {}, verificationChecked: {} },
+            'task-3': { taskId: 'task-3', completed: true, checklist: {}, verificationChecked: {} },
           },
         },
       },
@@ -153,5 +153,73 @@ describe('LessonNav — lab progress consistency', () => {
     const labLink = screen.getByText('Run and Inspect a Container Locally').closest('a')!;
     expect(labLink).toHaveAttribute('data-lab-status', 'self-completed');
     expect(labLink.querySelector('.bg-success')).not.toBeNull();
+    expect(labLink.textContent).toContain('✓');
+  });
+
+  it('displays a blocked lab with an amber blocked badge and exclamation mark', () => {
+    useProgressStore.setState({
+      loaded: true,
+      labs: {
+        [labId]: {
+          labId,
+          status: 'blocked',
+          taskProgress: {},
+        },
+      },
+    });
+
+    render(
+      <MemoryRouter>
+        <LessonNav
+          domainId="cloud-fundamentals"
+          categoryId="compute"
+          concept={containersConcept}
+          labTaskIds={{ [labId]: taskIds }}
+        />
+      </MemoryRouter>,
+    );
+    const labLink = screen.getByText('Run and Inspect a Container Locally').closest('a')!;
+    expect(labLink).toHaveAttribute('data-lab-status', 'blocked');
+    expect(labLink.querySelector('.bg-warning\\/20')).not.toBeNull();
+    expect(labLink.textContent).toContain('!');
+    expect(labLink.querySelector('.bg-success')).toBeNull();
+  });
+});
+
+describe('LessonNav — Lesson completion and viewed indicator distinction', () => {
+  it('distinguishes completed vs viewed vs unvisited lessons', () => {
+    const firstLessonId = concept.lessons![0]!.id;
+    const secondLessonId = concept.lessons![1]!.id;
+
+    useProgressStore.setState({
+      loaded: true,
+      completedLessons: {
+        [firstLessonId]: { status: 'completed', updatedAt: '2026-01-01T00:00:00.000Z' },
+        [secondLessonId]: { status: 'viewed', updatedAt: '2026-01-01T00:00:00.000Z' },
+      },
+      labs: {},
+    });
+
+    renderNav();
+
+    // 1st lesson: completed -> checkmark ✓ with bg-success
+    const firstLink = screen.getByText(concept.lessons![0]!.title).closest('a')!;
+    expect(firstLink).toHaveAttribute('data-lesson-status', 'completed');
+    expect(firstLink.querySelector('.bg-success')).not.toBeNull();
+    expect(firstLink.textContent).toContain('✓');
+
+    // 2nd lesson: viewed -> viewed indicator with eye icon, NOT checkmark ✓, NOT bg-success
+    const secondLink = screen.getByText(concept.lessons![1]!.title).closest('a')!;
+    expect(secondLink).toHaveAttribute('data-lesson-status', 'viewed');
+    expect(secondLink.querySelector('.bg-success')).toBeNull();
+    expect(secondLink.textContent).not.toContain('✓');
+    // Lucide Eye icon rendered inside indicator
+    expect(secondLink.querySelector('svg')).not.toBeNull();
+
+    // 3rd lesson: unvisited -> step number 3
+    const thirdLink = screen.getByText(concept.lessons![2]!.title).closest('a')!;
+    expect(thirdLink).toHaveAttribute('data-lesson-status', 'not-started');
+    expect(thirdLink.querySelector('.bg-success')).toBeNull();
+    expect(thirdLink.textContent).toContain('3');
   });
 });

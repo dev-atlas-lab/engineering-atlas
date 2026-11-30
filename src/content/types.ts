@@ -120,6 +120,11 @@ export interface LessonMeta {
   providerId?: ProviderId; // required when kind === 'provider'
 }
 
+export interface LessonCompletionCriteria {
+  requirePracticePassed?: boolean;
+  requireKnowledgeCheckCorrect?: boolean;
+}
+
 /** Lazy body — loaded with the lesson's concept, keyed by lesson id. */
 export interface LessonBody {
   learningObjectives: string[];
@@ -130,6 +135,7 @@ export interface LessonBody {
   knowledgeCheck?: KnowledgeCheckQuestion[];
   activityRefs?: readonly ActivityRef[];
   furtherReading?: ReferenceLink[];
+  completionCriteria?: LessonCompletionCriteria;
 }
 
 export type Lesson = LessonMeta & LessonBody;
@@ -138,6 +144,7 @@ export type Lesson = LessonMeta & LessonBody;
 
 export type LabType = 'simulation' | 'hands-on' | 'challenge';
 export type LabDifficulty = 'beginner' | 'intermediate' | 'advanced';
+export type LabProgressStatus = 'not-started' | 'in-progress' | 'blocked' | 'self-completed' | 'completed';
 
 export interface Prerequisite {
   type: 'concept' | 'tool' | 'account' | 'knowledge';

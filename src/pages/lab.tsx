@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import { Link, useParams } from 'react-router';
 import { Clock, FlaskConical } from 'lucide-react';
 import { findConcept, findLabMeta } from '../content/registry';
@@ -9,10 +10,38 @@ import { ContentLoadErrorPanel, ContentLoading } from '../components/content-sta
 import { LabPrerequisites } from '../engines/lab/lab-prerequisites';
 import { HandsOnLabView } from '../engines/lab/hands-on-lab-view';
 import { ChallengeLabView } from '../engines/lab/challenge-lab-view';
+import { useProgressStore } from '../stores/progress-store';
 import { NotFound } from './not-found';
 
-function LabBodyView({ lab, concept }: { lab: LabDefinition; concept: LoadedConcept }) {
+function LabBodyView({
+  lab,
+  concept,
+  domainId,
+  categoryId,
+  conceptId,
+}: {
+  lab: LabDefinition;
+  concept: LoadedConcept;
+  domainId?: string;
+  categoryId?: string;
+  conceptId?: string;
+}) {
   const simulation = concept.simulations[lab.id];
+  const setLastVisited = useProgressStore((s) => s.setLastVisited);
+
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      setLastVisited({
+        path: window.location.pathname,
+        kind: 'lab',
+        title: lab.title,
+        ...(domainId ? { domainId } : {}),
+        ...(categoryId ? { categoryId } : {}),
+        ...(conceptId ? { conceptId } : {}),
+      });
+    }
+  }, [lab.id, lab.title, domainId, categoryId, conceptId, setLastVisited]);
+
   return (
     <>
       <p className="text-[15px] leading-relaxed text-text-secondary">{lab.description}</p>
@@ -88,7 +117,16 @@ export default function LabPage() {
         {(content.status === 'loading' || content.status === 'idle') && <ContentLoading label="Loading lab…" />}
         {/* Keyed by lab so moving between labs resets simulation params and
             challenge answers instead of carrying the previous lab's state over. */}
-        {content.status === 'ready' && lab && <LabBodyView key={lab.id} lab={lab} concept={content.concept} />}
+        {content.status === 'ready' && lab && (
+          <LabBodyView
+            key={lab.id}
+            lab={lab}
+            concept={content.concept}
+            domainId={domainId}
+            categoryId={categoryId}
+            conceptId={conceptId}
+          />
+        )}
 
         <div className="mt-6 border-t border-border-subtle pt-4 text-[13px]">
           <Link to={base} className="font-medium text-accent hover:text-accent-hover">
