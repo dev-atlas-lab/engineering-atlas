@@ -38,8 +38,8 @@ describe('LearningPathPage', () => {
 
     // Hero progress section
     const progressSection = screen.getByTestId('hero-progress-section');
-    expect(progressSection).toHaveTextContent('0 of 13 steps completed (0%)');
-    expect(progressSection).toHaveTextContent('13 remaining');
+    expect(progressSection).toHaveTextContent('0 of 14 steps completed (0%)');
+    expect(progressSection).toHaveTextContent('14 remaining');
 
     const progressBar = screen.getByRole('progressbar');
     expect(progressBar).toHaveAttribute('aria-valuenow', '0');
@@ -94,18 +94,18 @@ describe('LearningPathPage', () => {
     renderPathPage();
 
     const progressSection = screen.getByTestId('hero-progress-section');
-    expect(progressSection).toHaveTextContent('1 of 13 steps completed (8%)');
-    expect(progressSection).toHaveTextContent('12 remaining');
+    expect(progressSection).toHaveTextContent('1 of 14 steps completed (7%)');
+    expect(progressSection).toHaveTextContent('13 remaining');
 
     const progressBar = screen.getByRole('progressbar');
-    expect(progressBar).toHaveAttribute('aria-valuenow', '8');
+    expect(progressBar).toHaveAttribute('aria-valuenow', '7');
 
     // Step 2 is now available and recommended next
     const nextCard = screen.getByTestId('next-recommended-step-card');
     expect(nextCard).toHaveTextContent(/kubectl Fundamentals/i);
   });
 
-  it('renders path completed banner when all 13 executable steps are completed', () => {
+  it('renders path completed banner when all 14 executable steps are completed', () => {
     const liveLabs = [
       'k8s-lab-01-local-env-setup',
       'k8s-lab-02-kubectl-fundamentals',
@@ -119,7 +119,8 @@ describe('LearningPathPage', () => {
       'k8s-lab-10-scheduling-and-nodes',
       'k8s-lab-11-rbac-and-serviceaccounts',
       'k8s-lab-12-ingress-and-routing',
-      'deployment-rollout-simulator',
+      'k8s-lab-13-troubleshooting-observability',
+      'k8s-lab-14-helm-workflows',
     ];
 
     useProgressStore.setState({
@@ -134,7 +135,7 @@ describe('LearningPathPage', () => {
     renderPathPage();
 
     const progressSection = screen.getByTestId('hero-progress-section');
-    expect(progressSection).toHaveTextContent('13 of 13 steps completed (100%)');
+    expect(progressSection).toHaveTextContent('14 of 14 steps completed (100%)');
 
     const progressBar = screen.getByRole('progressbar');
     expect(progressBar).toHaveAttribute('aria-valuenow', '100');
@@ -143,7 +144,7 @@ describe('LearningPathPage', () => {
     expect(screen.queryByTestId('next-recommended-step-card')).not.toBeInTheDocument();
   });
 
-  it('renders Step 14 with executable simulation link and planned future local lab badge', () => {
+  it('renders Step 14 with executable hands-on lab link when unlocked', () => {
     // Unlock Step 14 by completing Step 5 prerequisite
     useProgressStore.setState({
       labs: {
@@ -163,13 +164,11 @@ describe('LearningPathPage', () => {
     // Step 14 is available because Step 5 is completed
     expect(step14Card).toHaveTextContent(/Available/i);
 
-    // Executable simulation link is present
-    expect(screen.getByRole('link', { name: /Deployment Rollout Simulator/i })).toBeInTheDocument();
+    // Executable hands-on lab link is present
+    expect(screen.getByRole('link', { name: /Lab 14: Helm and Practical Deployment Workflows/i })).toBeInTheDocument();
 
-    // Planned activity is clearly visible with badge
-    const plannedBadge = screen.getAllByTestId('badge-planned-activity');
-    expect(plannedBadge.length).toBeGreaterThan(0);
-    expect(step14Card).toHaveTextContent(/Lab 14: Helm and Practical Deployment Workflows/i);
+    // Zero planned activities remain
+    expect(screen.queryByTestId('badge-planned-activity')).not.toBeInTheDocument();
   });
 
   it('renders 404 for nonexistent path ID', () => {
