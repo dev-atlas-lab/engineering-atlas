@@ -37,6 +37,8 @@ export interface PathStepState {
   readonly isInProgress: boolean;
   readonly isLocked: boolean;
   readonly isAvailable: boolean;
+  readonly hasPlannedActivities: boolean;
+  readonly plannedActivities: readonly import('./types').PathPlannedActivity[];
   readonly labStatus?: LabProgressStatus;
   readonly lessonStatus?: 'viewed' | 'completed';
   readonly prerequisites: readonly PrerequisiteStatus[];
@@ -51,6 +53,7 @@ export interface ModuleProgress {
   readonly completedSteps: number;
   readonly inProgressSteps: number;
   readonly plannedSteps: number;
+  readonly totalPlannedActivities: number;
   readonly percentComplete: number;
   readonly isCompleted: boolean;
   readonly stepStates: readonly PathStepState[];
@@ -76,6 +79,7 @@ export interface PathProgressSummary {
   readonly lockedSteps: number;
   readonly availableSteps: number;
   readonly plannedSteps: number;
+  readonly totalPlannedActivities: number;
   readonly percentComplete: number;
   readonly isCompleted: boolean;
   readonly modules: readonly ModuleProgress[];
@@ -101,6 +105,22 @@ function isConceptCompleted(concept: ConceptMeta, progress: PersistedProgressV2)
   return lessonsDone && labsDone;
 }
 
+export function computeIsStepExecutable(
+  step: LearningPathStep,
+  resolved: ResolvedPathStep,
+): boolean {
+  if (step.labId) {
+    return Boolean(resolved.lab && resolved.available);
+  }
+  if (step.lessonId) {
+    return Boolean(resolved.lesson && resolved.available);
+  }
+  if (resolved.available && (!step.plannedActivities || step.plannedActivities.length === 0)) {
+    return true;
+  }
+  return false;
+}
+
 function computeIsStepCompleted(
   step: LearningPathStep,
   resolved: ResolvedPathStep,
@@ -114,7 +134,7 @@ function computeIsStepCompleted(
   if (step.lessonId) {
     return lessonStatus === 'completed';
   }
-  if (resolved.conceptLocation) {
+  if (resolved.conceptLocation && (!step.plannedActivities || step.plannedActivities.length === 0)) {
     return isConceptCompleted(resolved.conceptLocation.concept, progress);
   }
   return false;
@@ -329,8 +349,7 @@ export function computePathProgress(
       const resolved = resolvePathStep(step, registry);
       stepResolvedMap.set(step.id, resolved);
 
-      const hasPlannedActivities = (step.plannedActivities?.length ?? 0) > 0;
-      const executable = resolved.available && !hasPlannedActivities;
+      const executable = computeIsStepExecutable(step, resolved);
 
       const labRecord = step.labId ? progress.labs[step.labId] : undefined;
       const labStatus = labRecord ? resolveLabStatus(labRecord) : undefined;
@@ -410,6 +429,8 @@ export function computePathProgress(
         isInProgress: status === 'in-progress',
         isLocked: status === 'locked',
         isAvailable: status === 'available',
+        hasPlannedActivities: (step.plannedActivities?.length ?? 0) > 0,
+        plannedActivities: step.plannedActivities ?? [],
         labStatus: meta.labStatus,
         lessonStatus: meta.lessonStatus,
         prerequisites,
@@ -427,6 +448,10 @@ export function computePathProgress(
     ).length;
     const inProgressSteps = modStepStates.filter((st) => st.status === 'in-progress').length;
     const plannedSteps = modStepStates.filter((st) => !st.executable).length;
+    const totalPlannedActivities = modStepStates.reduce(
+      (sum, st) => sum + st.plannedActivities.length,
+      0,
+    );
     const percentComplete =
       executableSteps > 0 ? Math.round((completedSteps / executableSteps) * 100) : 0;
     const isCompleted = executableSteps > 0 && completedSteps >= executableSteps;
@@ -439,6 +464,7 @@ export function computePathProgress(
       completedSteps,
       inProgressSteps,
       plannedSteps,
+      totalPlannedActivities,
       percentComplete,
       isCompleted,
       stepStates: modStepStates,
@@ -455,6 +481,10 @@ export function computePathProgress(
   const lockedSteps = allStepStates.filter((st) => st.status === 'locked').length;
   const availableSteps = allStepStates.filter((st) => st.status === 'available').length;
   const plannedSteps = allStepStates.filter((st) => !st.executable).length;
+  const totalPlannedActivities = allStepStates.reduce(
+    (sum, st) => sum + st.plannedActivities.length,
+    0,
+  );
   const percentComplete =
     executableSteps > 0 ? Math.round((completedSteps / executableSteps) * 100) : 0;
   const isCompleted = executableSteps > 0 && completedSteps >= executableSteps;
@@ -472,6 +502,7 @@ export function computePathProgress(
     lockedSteps,
     availableSteps,
     plannedSteps,
+    totalPlannedActivities,
     percentComplete,
     isCompleted,
     modules: moduleProgressList,

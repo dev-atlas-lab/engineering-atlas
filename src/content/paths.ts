@@ -98,9 +98,14 @@ export function resolvePathStep(
   };
 }
 
-/** Determines if a prerequisite string is advisory (e.g. natural language note or flagged prefix). */
+/**
+ * Determines if a prerequisite string is an explicit advisory note.
+ * Advisory prerequisites must be explicitly prefixed with `advisory:` (or `advisory-` / `advisory_`).
+ * Plain strings containing whitespace without the prefix are NOT treated as advisory,
+ * ensuring malformed prerequisite IDs are never silently converted into non-blocking dependencies.
+ */
 export function isAdvisoryPrerequisite(prerequisite: string): boolean {
-  return /\s/.test(prerequisite) || /^advisory[:\-_]/i.test(prerequisite);
+  return /^advisory[:\-_]/i.test(prerequisite.trim());
 }
 
 export function validateLearningPaths(
@@ -280,7 +285,7 @@ export const kubernetesLocalLabTrack: LearningPath = {
   domainId: 'kubernetes-fundamentals',
   difficulty: 'beginner',
   estimatedDuration: '10–14 hours',
-  prerequisites: ['containers', 'Basic terminal and Linux CLI familiarity'],
+  prerequisites: ['containers', 'advisory:Basic terminal and Linux CLI familiarity'],
   learningObjectives: [
     'Provision and safely inspect a local multi-node Kubernetes cluster with kind or Minikube',
     'Author, diff, apply, and debug declarative YAML manifests across workloads, networking, configuration, and storage',

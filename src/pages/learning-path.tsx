@@ -303,6 +303,33 @@ function StepCard({
           </>
         )}
       </div>
+
+      {stepState.plannedActivities.length > 0 && (
+        <div className="mt-3 space-y-1.5 border-t border-border-subtle pt-2.5">
+          <div className="text-[11px] font-medium uppercase tracking-wider text-text-muted">
+            Planned Activities
+          </div>
+          {stepState.plannedActivities.map((planned) => (
+            <div
+              key={planned.id}
+              data-testid="badge-planned-activity"
+              className="flex items-start gap-2 rounded-md bg-bg-subtle px-2.5 py-1.5 text-[12px] text-text-muted"
+            >
+              <span className="shrink-0 rounded-full border border-border-subtle bg-surface px-1.5 py-0.5 text-[10px] font-medium text-text-muted">
+                Planned
+              </span>
+              <div className="min-w-0">
+                <span className="font-medium text-text-secondary">{planned.title}</span>
+                {planned.summary && (
+                  <p className="mt-0.5 text-[11px] leading-relaxed text-text-muted">
+                    {planned.summary}
+                  </p>
+                )}
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
     </li>
   );
 }
@@ -388,8 +415,8 @@ export default function LearningPathPage() {
           <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-[12px] text-text-muted">
             <span>{learningPath.modules.length} modules</span>
             <span>{summary.executableSteps} executable labs</span>
-            {summary.plannedSteps > 0 && (
-              <span>{summary.plannedSteps} planned activities</span>
+            {summary.totalPlannedActivities > 0 && (
+              <span>{summary.totalPlannedActivities} planned activities</span>
             )}
           </div>
         </div>
@@ -403,7 +430,7 @@ export default function LearningPathPage() {
         <div className="flex items-start gap-3 rounded-lg border border-border bg-bg-subtle p-4 text-[13px] leading-relaxed text-text-secondary">
           <Info aria-hidden className="mt-0.5 size-4 shrink-0 text-text-muted" />
           <p>
-            Steps 1–6 include <strong className="font-medium text-text">executable local cluster labs</strong> and interactive simulations. Steps marked <strong className="font-medium text-text">Planned</strong> represent upcoming track modules scheduled for later slices and are excluded from the completion meter.
+            Steps 1–6 and Step 14 include <strong className="font-medium text-text">executable local cluster labs or simulations</strong>. Steps marked <strong className="font-medium text-text">Planned</strong> represent upcoming track modules scheduled for later slices and are excluded from the completion meter.
           </p>
         </div>
       )}
@@ -430,6 +457,7 @@ export default function LearningPathPage() {
           </h2>
           <ul className="mt-2 flex flex-wrap gap-2">
             {learningPath.prerequisites.map((prereq) => {
+              const displayTitle = prereq.replace(/^advisory[:\-_]\s*/i, '').trim();
               const loc = findConceptLocation(prereq);
               if (loc) {
                 return (
@@ -449,7 +477,7 @@ export default function LearningPathPage() {
                   key={prereq}
                   className="inline-flex items-center rounded-md border border-border-subtle bg-bg-subtle px-2.5 py-1 text-[13px] text-text-secondary"
                 >
-                  {prereq}
+                  {displayTitle}
                 </li>
               );
             })}

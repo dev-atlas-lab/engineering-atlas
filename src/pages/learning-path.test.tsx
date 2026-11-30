@@ -38,8 +38,8 @@ describe('LearningPathPage', () => {
 
     // Hero progress section
     const progressSection = screen.getByTestId('hero-progress-section');
-    expect(progressSection).toHaveTextContent('0 of 6 steps completed (0%)');
-    expect(progressSection).toHaveTextContent('6 remaining');
+    expect(progressSection).toHaveTextContent('0 of 7 steps completed (0%)');
+    expect(progressSection).toHaveTextContent('7 remaining');
 
     const progressBar = screen.getByRole('progressbar');
     expect(progressBar).toHaveAttribute('aria-valuenow', '0');
@@ -94,18 +94,18 @@ describe('LearningPathPage', () => {
     renderPathPage();
 
     const progressSection = screen.getByTestId('hero-progress-section');
-    expect(progressSection).toHaveTextContent('1 of 6 steps completed (17%)');
-    expect(progressSection).toHaveTextContent('5 remaining');
+    expect(progressSection).toHaveTextContent('1 of 7 steps completed (14%)');
+    expect(progressSection).toHaveTextContent('6 remaining');
 
     const progressBar = screen.getByRole('progressbar');
-    expect(progressBar).toHaveAttribute('aria-valuenow', '17');
+    expect(progressBar).toHaveAttribute('aria-valuenow', '14');
 
     // Step 2 is now available and recommended next
     const nextCard = screen.getByTestId('next-recommended-step-card');
     expect(nextCard).toHaveTextContent(/kubectl Fundamentals/i);
   });
 
-  it('renders path completed banner when all executable steps are completed', () => {
+  it('renders path completed banner when all 7 executable steps are completed', () => {
     const liveLabs = [
       'k8s-lab-01-local-env-setup',
       'k8s-lab-02-kubectl-fundamentals',
@@ -113,6 +113,7 @@ describe('LearningPathPage', () => {
       'k8s-lab-04-yaml-manifests',
       'k8s-lab-05-deployments-and-replicasets',
       'k8s-lab-06-services-and-networking',
+      'deployment-rollout-simulator',
     ];
 
     useProgressStore.setState({
@@ -127,13 +128,42 @@ describe('LearningPathPage', () => {
     renderPathPage();
 
     const progressSection = screen.getByTestId('hero-progress-section');
-    expect(progressSection).toHaveTextContent('6 of 6 steps completed (100%)');
+    expect(progressSection).toHaveTextContent('7 of 7 steps completed (100%)');
 
     const progressBar = screen.getByRole('progressbar');
     expect(progressBar).toHaveAttribute('aria-valuenow', '100');
 
     expect(screen.getByTestId('path-completed-banner')).toBeInTheDocument();
     expect(screen.queryByTestId('next-recommended-step-card')).not.toBeInTheDocument();
+  });
+
+  it('renders Step 14 with executable simulation link and planned future local lab badge', () => {
+    // Unlock Step 14 by completing Step 5 prerequisite
+    useProgressStore.setState({
+      labs: {
+        'k8s-lab-01-local-env-setup': { labId: 'k8s-lab-01-local-env-setup', status: 'self-completed', taskProgress: {} },
+        'k8s-lab-02-kubectl-fundamentals': { labId: 'k8s-lab-02-kubectl-fundamentals', status: 'self-completed', taskProgress: {} },
+        'k8s-lab-03-namespaces-and-pods': { labId: 'k8s-lab-03-namespaces-and-pods', status: 'self-completed', taskProgress: {} },
+        'k8s-lab-04-yaml-manifests': { labId: 'k8s-lab-04-yaml-manifests', status: 'self-completed', taskProgress: {} },
+        'k8s-lab-05-deployments-and-replicasets': { labId: 'k8s-lab-05-deployments-and-replicasets', status: 'self-completed', taskProgress: {} },
+      },
+    });
+
+    renderPathPage();
+
+    const step14Card = screen.getByTestId('step-card-step-14-helm-workflows');
+    expect(step14Card).toBeInTheDocument();
+
+    // Step 14 is available because Step 5 is completed
+    expect(step14Card).toHaveTextContent(/Available/i);
+
+    // Executable simulation link is present
+    expect(screen.getByRole('link', { name: /Deployment Rollout Simulator/i })).toBeInTheDocument();
+
+    // Planned activity is clearly visible with badge
+    const plannedBadge = screen.getAllByTestId('badge-planned-activity');
+    expect(plannedBadge.length).toBeGreaterThan(0);
+    expect(step14Card).toHaveTextContent(/Lab 14: Helm and Practical Deployment Workflows/i);
   });
 
   it('renders 404 for nonexistent path ID', () => {

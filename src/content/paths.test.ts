@@ -215,4 +215,34 @@ describe('LearningPath registry and pilot track', () => {
     expect(registry.findLearningPath('kubernetes-local-lab-track')).toBe(kubernetesLocalLabTrack);
     expect(registry.findLearningPath('other')).toBeUndefined();
   });
+
+  it('validates advisory prerequisites and rejects malformed prerequisite IDs with whitespace', () => {
+    const pathWithMalformedPrereq: LearningPath = {
+      id: 'malformed-prereq-path',
+      title: 'Malformed Prereq Path',
+      description: 'd',
+      domainId: 'kubernetes-fundamentals',
+      prerequisites: ['advisory:Valid advisory note'],
+      modules: [
+        {
+          id: 'mod-1',
+          title: 'Mod 1',
+          description: 'd',
+          steps: [
+            {
+              id: 's1',
+              title: 'Step 1',
+              conceptId: 'pod',
+              prerequisites: ['step-01-local-env-setup '], // Malformed trailing whitespace
+            },
+          ],
+        },
+      ],
+    };
+
+    const issues = validateLearningPaths([pathWithMalformedPrereq], defaultRegistry);
+    expect(issues).toHaveLength(1);
+    expect(issues[0]?.code).toBe('unknown-prerequisite-id');
+    expect(issues[0]?.id).toBe('step-01-local-env-setup ');
+  });
 });

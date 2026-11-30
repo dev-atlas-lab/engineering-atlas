@@ -114,8 +114,8 @@ describe('HomePage', () => {
 
     const pathCard = screen.getByTestId('path-card-kubernetes-local-lab-track');
     expect(pathCard).toBeInTheDocument();
-    expect(screen.getByTestId('path-badge-progress')).toHaveTextContent('1/6 steps (17%)');
-    expect(within(pathCard).getByRole('progressbar')).toHaveAttribute('aria-valuenow', '17');
+    expect(screen.getByTestId('path-badge-progress')).toHaveTextContent('1/7 steps (14%)');
+    expect(within(pathCard).getByRole('progressbar')).toHaveAttribute('aria-valuenow', '14');
   });
 
   it('renders completed badge when all executable steps in a learning path are complete', () => {
@@ -126,6 +126,7 @@ describe('HomePage', () => {
       'k8s-lab-04-yaml-manifests',
       'k8s-lab-05-deployments-and-replicasets',
       'k8s-lab-06-services-and-networking',
+      'deployment-rollout-simulator',
     ];
 
     useProgressStore.setState({
