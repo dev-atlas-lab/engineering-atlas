@@ -430,7 +430,7 @@ export default function LearningPathPage() {
         <div className="flex items-start gap-3 rounded-lg border border-border bg-bg-subtle p-4 text-[13px] leading-relaxed text-text-secondary">
           <Info aria-hidden className="mt-0.5 size-4 shrink-0 text-text-muted" />
           <p>
-            Steps 1–6 and Step 14 include <strong className="font-medium text-text">executable local cluster labs or simulations</strong>. Steps marked <strong className="font-medium text-text">Planned</strong> represent upcoming track modules scheduled for later slices and are excluded from the completion meter.
+            Steps 1–12 and Step 14 include <strong className="font-medium text-text">executable local cluster labs or simulations</strong>. Steps marked <strong className="font-medium text-text">Planned</strong> represent upcoming track modules scheduled for later slices and are excluded from the completion meter.
           </p>
         </div>
       )}

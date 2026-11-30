@@ -38,8 +38,8 @@ describe('LearningPathPage', () => {
 
     // Hero progress section
     const progressSection = screen.getByTestId('hero-progress-section');
-    expect(progressSection).toHaveTextContent('0 of 7 steps completed (0%)');
-    expect(progressSection).toHaveTextContent('7 remaining');
+    expect(progressSection).toHaveTextContent('0 of 13 steps completed (0%)');
+    expect(progressSection).toHaveTextContent('13 remaining');
 
     const progressBar = screen.getByRole('progressbar');
     expect(progressBar).toHaveAttribute('aria-valuenow', '0');
@@ -94,18 +94,18 @@ describe('LearningPathPage', () => {
     renderPathPage();
 
     const progressSection = screen.getByTestId('hero-progress-section');
-    expect(progressSection).toHaveTextContent('1 of 7 steps completed (14%)');
-    expect(progressSection).toHaveTextContent('6 remaining');
+    expect(progressSection).toHaveTextContent('1 of 13 steps completed (8%)');
+    expect(progressSection).toHaveTextContent('12 remaining');
 
     const progressBar = screen.getByRole('progressbar');
-    expect(progressBar).toHaveAttribute('aria-valuenow', '14');
+    expect(progressBar).toHaveAttribute('aria-valuenow', '8');
 
     // Step 2 is now available and recommended next
     const nextCard = screen.getByTestId('next-recommended-step-card');
     expect(nextCard).toHaveTextContent(/kubectl Fundamentals/i);
   });
 
-  it('renders path completed banner when all 7 executable steps are completed', () => {
+  it('renders path completed banner when all 13 executable steps are completed', () => {
     const liveLabs = [
       'k8s-lab-01-local-env-setup',
       'k8s-lab-02-kubectl-fundamentals',
@@ -113,6 +113,12 @@ describe('LearningPathPage', () => {
       'k8s-lab-04-yaml-manifests',
       'k8s-lab-05-deployments-and-replicasets',
       'k8s-lab-06-services-and-networking',
+      'k8s-lab-07-configmaps-and-secrets',
+      'k8s-lab-08-storage-pv-pvc-sc',
+      'k8s-lab-09-probes-and-resources',
+      'k8s-lab-10-scheduling-and-nodes',
+      'k8s-lab-11-rbac-and-serviceaccounts',
+      'k8s-lab-12-ingress-and-routing',
       'deployment-rollout-simulator',
     ];
 
@@ -128,7 +134,7 @@ describe('LearningPathPage', () => {
     renderPathPage();
 
     const progressSection = screen.getByTestId('hero-progress-section');
-    expect(progressSection).toHaveTextContent('7 of 7 steps completed (100%)');
+    expect(progressSection).toHaveTextContent('13 of 13 steps completed (100%)');
 
     const progressBar = screen.getByRole('progressbar');
     expect(progressBar).toHaveAttribute('aria-valuenow', '100');

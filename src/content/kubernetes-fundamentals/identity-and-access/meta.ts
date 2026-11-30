@@ -54,6 +54,7 @@ export const rbacArchitecture: ConceptMeta = {
   ],
   labs: [
     { id: 'rbac-permission-simulator', title: 'RBAC Permission Simulator', type: 'simulation' },
+    { id: 'k8s-lab-11-rbac-and-serviceaccounts', title: 'Lab 11: RBAC and ServiceAccounts', type: 'hands-on' },
   ],
 };
 

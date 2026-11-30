@@ -54,6 +54,7 @@ export const ingressRules: ConceptMeta = {
   ],
   labs: [
     { id: 'ingress-routing-simulator', title: 'Ingress Traffic Routing Simulator', type: 'simulation' },
+    { id: 'k8s-lab-12-ingress-and-routing', title: 'Lab 12: Ingress and Traffic Routing', type: 'hands-on' },
   ],
 };
 

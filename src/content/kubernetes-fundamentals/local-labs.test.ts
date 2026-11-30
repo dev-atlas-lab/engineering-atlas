@@ -83,7 +83,24 @@ const SLICE_F1_LAB_SPECS = [
   },
 ] as const;
 
-const ALL_LOCAL_LAB_SPECS = [...SLICE_D_LAB_SPECS, ...SLICE_F1_LAB_SPECS];
+const SLICE_F2_LAB_SPECS = [
+  {
+    labId: 'k8s-lab-11-rbac-and-serviceaccounts',
+    conceptId: 'rbac-architecture',
+    categoryId: 'identity-and-access',
+    namespace: 'atlas-lab-11',
+    labPath: '/kubernetes-fundamentals/identity-and-access/rbac-architecture/labs/k8s-lab-11-rbac-and-serviceaccounts',
+  },
+  {
+    labId: 'k8s-lab-12-ingress-and-routing',
+    conceptId: 'ingress-rules-and-path-routing',
+    categoryId: 'ingress-and-traffic',
+    namespace: 'atlas-lab-12',
+    labPath: '/kubernetes-fundamentals/ingress-and-traffic/ingress-rules-and-path-routing/labs/k8s-lab-12-ingress-and-routing',
+  },
+] as const;
+
+const ALL_LOCAL_LAB_SPECS = [...SLICE_D_LAB_SPECS, ...SLICE_F1_LAB_SPECS, ...SLICE_F2_LAB_SPECS];
 
 function collectStrings(value: unknown): string[] {
   if (typeof value === 'string') return [value];
@@ -94,7 +111,7 @@ function collectStrings(value: unknown): string[] {
   return [];
 }
 
-describe('Kubernetes Local Labs 1–10 (Slices D & F1 — Modules 1–3)', () => {
+describe('Kubernetes Local Labs 1–12 (Slices D, F1 & F2 — Modules 1–4)', () => {
   const loadedByConceptId = new Map<string, LoadedConcept>();
   const labDefById = new Map<string, LabDefinition>();
   const handsOnById = new Map<string, HandsOnLab>();
@@ -120,7 +137,7 @@ describe('Kubernetes Local Labs 1–10 (Slices D & F1 — Modules 1–3)', () =>
     });
   });
 
-  it('AC-1: resolves all 10 local lab IDs via findLabLocation with type hands-on and zero registry validation issues', () => {
+  it('AC-1: resolves all 12 local lab IDs via findLabLocation with type hands-on and zero registry validation issues', () => {
     expect(validateRegistry(domains)).toEqual([]);
 
     for (const spec of ALL_LOCAL_LAB_SPECS) {
@@ -134,8 +151,8 @@ describe('Kubernetes Local Labs 1–10 (Slices D & F1 — Modules 1–3)', () =>
     }
   });
 
-  it('AC-2: loads the 10 concepts via kubernetesFundamentalsLoaders and assembles labs in metadata order', () => {
-    expect(loadedByConceptId.size).toBe(10);
+  it('AC-2: loads the 12 concepts via kubernetesFundamentalsLoaders and assembles labs in metadata order', () => {
+    expect(loadedByConceptId.size).toBe(12);
 
     const deploymentConcept = loadedByConceptId.get('deployment')!;
     expect(deploymentConcept.labs.map((l) => l.id)).toEqual([
@@ -150,6 +167,20 @@ describe('Kubernetes Local Labs 1–10 (Slices D & F1 — Modules 1–3)', () =>
       'k8s-lab-08-storage-pv-pvc-sc',
     ]);
     expect(pvcConcept.simulations['pv-pvc-binder-simulator']).toBeDefined();
+
+    const rbacConcept = loadedByConceptId.get('rbac-architecture')!;
+    expect(rbacConcept.labs.map((l) => l.id)).toEqual([
+      'rbac-permission-simulator',
+      'k8s-lab-11-rbac-and-serviceaccounts',
+    ]);
+    expect(rbacConcept.simulations['rbac-permission-simulator']).toBeDefined();
+
+    const ingressConcept = loadedByConceptId.get('ingress-rules-and-path-routing')!;
+    expect(ingressConcept.labs.map((l) => l.id)).toEqual([
+      'ingress-routing-simulator',
+      'k8s-lab-12-ingress-and-routing',
+    ]);
+    expect(ingressConcept.simulations['ingress-routing-simulator']).toBeDefined();
   });
 
   it('AC-3: every lab satisfies structural completeness (tasks, commands, outputs, hints, checklists, verification, troubleshooting, cleanup, environment)', () => {
@@ -200,7 +231,7 @@ describe('Kubernetes Local Labs 1–10 (Slices D & F1 — Modules 1–3)', () =>
     }
   });
 
-  it('AC-4: Labs 3–10 cleanup deletes their dedicated namespace with destructive: true, Lab 1 deletes the kind cluster, and Lab 10 cleans up node taints, labels, and cordon state', () => {
+  it('AC-4: Labs 3–12 cleanup deletes their dedicated namespace with destructive: true, Lab 1 deletes the kind cluster, and Lab 10 cleans up node taints, labels, and cordon state', () => {
     const lab1 = handsOnById.get('k8s-lab-01-local-env-setup')!;
     const lab1DestructiveDelete = (lab1.cleanupSteps ?? []).find(
       (step) => step.command.includes('kind delete cluster --name atlas-lab') && step.destructive === true,
@@ -227,7 +258,7 @@ describe('Kubernetes Local Labs 1–10 (Slices D & F1 — Modules 1–3)', () =>
     expect(uncordonStep, 'Lab 10 uncordon node cleanup').toBeDefined();
   });
 
-  it('AC-5: every image reference in starterFiles and codeBlocks has an explicit version tag (no :latest) and Labs 3–10 starter manifests use their dedicated atlas-lab-0N/10 namespace', () => {
+  it('AC-5: every image reference in starterFiles and codeBlocks has an explicit version tag (no :latest) and Labs 3–12 starter manifests use their dedicated atlas-lab-0N/10/11/12 namespace', () => {
     for (const spec of ALL_LOCAL_LAB_SPECS) {
       const content = handsOnById.get(spec.labId)!;
       const allStarterFiles = [
@@ -274,7 +305,7 @@ describe('Kubernetes Local Labs 1–10 (Slices D & F1 — Modules 1–3)', () =>
     }
   });
 
-  it('AC-6: Labs 2–10 verify kubectl config current-context and Lab 1 kind-cluster.yaml defines 1 control-plane, 2 workers, and extraPortMappings for 80, 443, and 30080', () => {
+  it('AC-6: Labs 2–12 verify kubectl config current-context and Lab 1 kind-cluster.yaml defines 1 control-plane, 2 workers, and extraPortMappings for 80, 443, and 30080', () => {
     const lab1 = handsOnById.get('k8s-lab-01-local-env-setup')!;
     const kindConfig = (lab1.starterFiles ?? []).find((f) => f.filename === 'kind-cluster.yaml');
     expect(kindConfig, 'Lab 1 kind-cluster.yaml').toBeDefined();
@@ -363,7 +394,7 @@ describe('Kubernetes Local Labs 1–10 (Slices D & F1 — Modules 1–3)', () =>
     }
   });
 
-  it('AC-9 (NFR-1 honesty): no authored string in the 10 lab bodies claims automatic verification or grading', () => {
+  it('AC-9 (NFR-1 honesty): no authored string in the 12 lab bodies claims automatic verification or grading', () => {
     const forbiddenPattern = /\bverified\b|automatically (checked|verified)|\bpassed\b/i;
     const allowedNegationPattern = /not automatically (checked|verified)/i;
 
@@ -413,7 +444,7 @@ describe('Kubernetes Local Labs 1–10 (Slices D & F1 — Modules 1–3)', () =>
     expect(useProgressStore.getState().labs[lab3.id]?.status).toBe('self-completed');
   });
 
-  it('AC-13: satisfies S-1..S-5 and S-7..S-10 content invariants across Labs 1, 4, 5, 6, 7, 8, 9, and 10', () => {
+  it('AC-13: satisfies S-1..S-5 and S-7..S-12 content invariants across Labs 1, 4, 5, 6, 7, 8, 9, 10, 11, and 12', () => {
     // S-1: Lab 5 uses kubernetes.io/change-cause annotation instead of deprecated --record flag in commands
     const lab5 = handsOnById.get('k8s-lab-05-deployments-and-replicasets')!;
     const lab5Strings = collectStrings(labDefById.get('k8s-lab-05-deployments-and-replicasets')).join('\n');
@@ -465,5 +496,22 @@ describe('Kubernetes Local Labs 1–10 (Slices D & F1 — Modules 1–3)', () =>
     expect(lab10Strings).toContain('NoSchedule');
     expect(lab10Strings).toContain('cordon');
     expect(lab10Strings).toContain('uncordon');
+
+    // S-11: Lab 11 tests least-privilege RBAC, kubectl auth can-i, in-cluster token inspection, and 403 Forbidden
+    const lab11Strings = collectStrings(labDefById.get('k8s-lab-11-rbac-and-serviceaccounts')).join('\n');
+    expect(lab11Strings).toContain('auth can-i');
+    expect(lab11Strings).toContain('pod-reader');
+    expect(lab11Strings).toContain('403');
+    expect(lab11Strings).toContain('atlas-lab-11');
+
+    // S-12: Lab 12 tests Ingress controller, host and path routing, and diagnoses 404 vs 503
+    const lab12Strings = collectStrings(labDefById.get('k8s-lab-12-ingress-and-routing')).join('\n');
+    expect(lab12Strings).toContain('ingress-nginx');
+    expect(lab12Strings).toContain('atlas.local');
+    expect(lab12Strings).toContain('/web');
+    expect(lab12Strings).toContain('/api');
+    expect(lab12Strings).toContain('404');
+    expect(lab12Strings).toContain('503');
+    expect(lab12Strings).toContain('atlas-lab-12');
   });
 });

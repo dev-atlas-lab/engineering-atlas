@@ -61,8 +61,9 @@ Proposed multi-domain architecture evolving Engineering Atlas along the **Learn 
 | D | Kubernetes Local Lab MVP (Modules 1–2: Labs 1–6 — Local setup, `kubectl`, Pods, YAML, Deployments, Services — paired with YAML/CLI practice) | Merged (`9aa5375`, PR #28) |
 | E | Unified progress schema v2 (`PersistedProgressV2` + pure v1→v2 migration), Home "Continue Learning" resume card, weak-area review, client-side JSON Export/Import | Merged (`250572e`, PR #29) |
 | Learning Path | Structured Learning Path Experience connecting content hierarchy with PersistedProgressV2: deterministic 4-tier unit states (`completed`/`in-progress`/`locked`/`available`), honest `viewed` vs. `completed` separation, cycle-safe step prerequisites, next recommended step selector with pedagogical rationale, hero progress stats, and Home/ContinueLearningCard momentum integration | Merged (`0601205`, PR #30) |
-| F1 | Expand Kubernetes Local Lab Track Module 3 (Labs 7–10: ConfigMaps/Secrets, PV/PVC/StorageClasses, Probes & Resources, Scheduling & Node Behavior) | Complete (Slice F1) |
-| F2 | Expand Kubernetes Local Lab Track Modules 4–5 (Labs 11–14: RBAC, Ingress, Observability, Helm) & validate multi-domain reuse (Docker lab upgrade + Azure/AWS CLI/JSON pilot) | Planned |
+| F1 | Expand Kubernetes Local Lab Track Module 3 (Labs 7–10: ConfigMaps/Secrets, PV/PVC/StorageClasses, Probes & Resources, Scheduling & Node Behavior) | Merged (`054ac78`, PR #31) |
+| F2 | Expand Kubernetes Local Lab Track Module 4 (Labs 11–12: RBAC & ServiceAccounts, Ingress & Traffic Routing) | Complete (Slice F2) |
+| F3 | Expand Kubernetes Local Lab Track Module 5 (Labs 13–14: Troubleshooting & Observability, Helm Workflows) & validate multi-domain reuse (Docker lab upgrade + Azure/AWS CLI/JSON pilot) | Planned |
 
 ## Milestone Overview
 
