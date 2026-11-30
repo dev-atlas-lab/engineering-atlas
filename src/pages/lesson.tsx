@@ -13,14 +13,80 @@ import { NotFound } from './not-found';
 
 const LessonPracticeSection = lazy(() => import('../components/practice/lesson-practice-section'));
 
-function LessonBodyView({ lesson }: { lesson: Lesson }) {
+function LessonBodyView({
+  lesson,
+  domainId,
+  categoryId,
+  conceptId,
+}: {
+  lesson: Lesson;
+  domainId?: string;
+  categoryId?: string;
+  conceptId?: string;
+}) {
+  const markLessonViewed = useProgressStore((s) => s.markLessonViewed);
   const markLessonComplete = useProgressStore((s) => s.markLessonComplete);
+  const setLastVisited = useProgressStore((s) => s.setLastVisited);
+  const knowledgeCheckResults = useProgressStore((s) => s.knowledgeCheckResults);
+  const practiceResults = useProgressStore((s) => s.practiceResults);
 
-  // A lesson counts as viewed once its content is actually on screen — not
-  // when the route is entered, and not if its content failed to load.
   useEffect(() => {
-    markLessonComplete(lesson.id);
-  }, [lesson.id, markLessonComplete]);
+    if (typeof window !== 'undefined') {
+      setLastVisited({
+        path: window.location.pathname,
+        kind: 'lesson',
+        title: lesson.title,
+        ...(domainId ? { domainId } : {}),
+        ...(categoryId ? { categoryId } : {}),
+        ...(conceptId ? { conceptId } : {}),
+      });
+    }
+  }, [lesson.id, lesson.title, domainId, categoryId, conceptId, setLastVisited]);
+
+  // Section 10 compatibility gate:
+  // If lesson has no completionCriteria, mark viewed and completed.
+  // If lesson has completionCriteria (e.g. requirePracticePassed or requireKnowledgeCheckCorrect),
+  // mark viewed and only mark completed if criteria are met.
+  useEffect(() => {
+    markLessonViewed(lesson.id);
+
+    const criteria = lesson.completionCriteria;
+    const hasCriteria = Boolean(
+      criteria && (criteria.requirePracticePassed || criteria.requireKnowledgeCheckCorrect),
+    );
+
+    if (!hasCriteria) {
+      markLessonComplete(lesson.id);
+      return;
+    }
+
+    const practiceRefs = (lesson.activityRefs ?? []).filter(
+      (ref): ref is PracticeActivityRef => ref.kind === 'practice',
+    );
+    const practiceMet =
+      !criteria?.requirePracticePassed ||
+      (practiceRefs.length > 0 &&
+        practiceRefs.every((ref) => practiceResults[ref.id]?.status === 'passed'));
+
+    const kcQuestions = lesson.knowledgeCheck ?? [];
+    const kcMet =
+      !criteria?.requireKnowledgeCheckCorrect ||
+      (kcQuestions.length > 0 &&
+        kcQuestions.every((q) => knowledgeCheckResults[lesson.id]?.[q.id]?.correct === true));
+
+    if (practiceMet && kcMet) {
+      markLessonComplete(lesson.id);
+    }
+  }, [
+    lesson.id,
+    lesson.completionCriteria,
+    lesson.activityRefs,
+    lesson.knowledgeCheck,
+    practiceResults,
+    knowledgeCheckResults,
+    markLessonViewed,
+    markLessonComplete,
+  ]);
 
   const practiceRefs = (lesson.activityRefs ?? []).filter(
     (ref): ref is PracticeActivityRef => ref.kind === 'practice',
@@ -144,7 +210,14 @@ export default function LessonPage() {
           <ContentLoadErrorPanel error={content.error} backTo={base} backLabel={`Back to ${concept.title}`} />
         )}
         {(content.status === 'loading' || content.status === 'idle') && <ContentLoading label="Loading lesson content…" />}
-        {lesson && <LessonBodyView lesson={lesson} />}
+        {lesson && (
+          <LessonBodyView
+            lesson={lesson}
+            domainId={domainId}
+            categoryId={categoryId}
+            conceptId={conceptId}
+          />
+        )}
 
         <nav aria-label="Lesson pagination" className="flex items-center justify-between gap-4 border-t border-border-subtle pt-4 text-[13px]">
           {previous ? (

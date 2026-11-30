@@ -2,7 +2,7 @@
 
 ## Status
 
-Proposed
+Implemented
 
 ## Context
 
@@ -84,5 +84,7 @@ Auditing the current codebase (`origin/main` at `ecfb3f9`) uncovered concrete li
 
 ## Implementation Progress
 
-- **Slice A (implemented, ADR remains `Proposed`):** Extracted domain-neutral `src/content/registry.ts` and `src/content/loaders.ts` (with backward-compatible re-exports under `src/content/cloud-fundamentals/`), implemented the `LearningPath` model and Kubernetes Local Lab Track pilot in `src/content/paths.ts`, added `/paths/:pathId` overview page and breadcrumbs, restored `LessonNav` on `LabPage`, and rendered safe prerequisite/related concept links via `ConceptRelations`.
-- **Remaining (Planned):** `setLabTaskCompleted` `totalTasks` bug fix (Slice C) and `PersistedProgressV2` (`schemaVersion: 2`), `v1 → v2` migration, Home Resume card, and JSON Export/Import (Slice E).
+- **Slice A (implemented, PR #23):** Extracted domain-neutral `src/content/registry.ts` and `src/content/loaders.ts` (with backward-compatible re-exports under `src/content/cloud-fundamentals/`), implemented the `LearningPath` model and Kubernetes Local Lab Track pilot in `src/content/paths.ts`, added `/paths/:pathId` overview page and breadcrumbs, restored `LessonNav` on `LabPage`, and rendered safe prerequisite/related concept links via `ConceptRelations`.
+- **Slice C (implemented, PR #25):** `setLabTaskCompleted` `totalTasks` bug fix, honest `self-completed` semantics, structured troubleshooting, destructive cleanup warnings, and command platform filters.
+- **Slice D (implemented, PR #28):** Kubernetes Local Lab Track MVP (Labs 1–6).
+- **Slice E (implemented):** `PersistedProgressV2` (`schemaVersion: 2`), pure deterministic `v1 → v2` migration, pre-load write safety (`writesBeforeLoad`), local lab blocked state & reset progress confirmation, Home "Continue Learning" resume card, weak-area review, and client-side JSON Export/Import portability. All decision points of ADR-011 are now fully delivered and verified.

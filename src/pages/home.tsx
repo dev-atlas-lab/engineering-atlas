@@ -3,6 +3,9 @@ import { BookOpen, Route } from 'lucide-react';
 import { domains } from '../content/registry';
 import { learningPaths } from '../content/paths';
 import { countConceptsByStatus, formatStatusSummary } from '../content/status';
+import { ContinueLearningCard } from '../components/progress/continue-learning-card';
+import { WeakAreaReview } from '../components/progress/weak-area-review';
+import { ProgressPortability } from '../components/progress/progress-portability';
 
 export default function HomePage() {
   return (
@@ -15,6 +18,12 @@ export default function HomePage() {
         Interactive visualizations, step-by-step walkthroughs, and hands-on labs
         for core engineering concepts across cloud providers.
       </p>
+
+      <section aria-label="Learning progress and review" className="mt-8 space-y-4">
+        <ContinueLearningCard />
+        <WeakAreaReview />
+        <ProgressPortability />
+      </section>
 
       <div className="mt-10">
         <h2 className="text-xs font-medium uppercase tracking-wider text-text-muted">

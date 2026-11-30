@@ -1,8 +1,10 @@
 import { Link } from 'react-router';
-import { FlaskConical } from 'lucide-react';
+import { Eye, FlaskConical } from 'lucide-react';
 import { cn } from '../../lib/utils';
 import {
   isLabCompleteStatus,
+  isLessonCompleted,
+  isLessonViewed,
   resolveLabStatus,
   useProgressStore,
 } from '../../stores/progress-store';
@@ -51,12 +53,14 @@ export function LessonNav({
       <ol className="flex gap-1.5 overflow-x-auto pb-1 lg:flex-col lg:gap-0.5 lg:overflow-visible lg:pb-0">
         {lessons.map((lesson, index) => {
           const isActive = lesson.id === activeLessonId;
-          const isComplete = Boolean(completedLessons[lesson.id]);
+          const isComplete = isLessonCompleted(completedLessons, lesson.id);
+          const isViewed = !isComplete && isLessonViewed(completedLessons, lesson.id);
           return (
             <li key={lesson.id} className="shrink-0 lg:shrink">
               <Link
                 to={`${base}/${lesson.id}`}
                 aria-current={isActive ? 'page' : undefined}
+                data-lesson-status={isComplete ? 'completed' : isViewed ? 'viewed' : 'not-started'}
                 className={cn(
                   'flex items-center gap-2 whitespace-nowrap rounded-md px-2 py-1.5 text-[13px] transition-colors lg:whitespace-normal',
                   isActive
@@ -68,10 +72,20 @@ export function LessonNav({
                   aria-hidden
                   className={cn(
                     'flex size-4 shrink-0 items-center justify-center rounded-full border text-[10px]',
-                    isComplete ? 'border-success bg-success text-accent-text' : 'border-border-subtle text-text-muted',
+                    isComplete
+                      ? 'border-success bg-success text-accent-text'
+                      : isViewed
+                        ? 'border-accent/50 bg-accent/10 text-accent'
+                        : 'border-border-subtle text-text-muted',
                   )}
                 >
-                  {isComplete ? '✓' : index + 1}
+                  {isComplete ? (
+                    '✓'
+                  ) : isViewed ? (
+                    <Eye aria-hidden className="size-2.5 text-accent" />
+                  ) : (
+                    index + 1
+                  )}
                 </span>
                 <span className="truncate">{lesson.title}</span>
                 <span className="ml-auto hidden shrink-0 text-[10px] text-text-muted lg:inline">
@@ -90,6 +104,7 @@ export function LessonNav({
             authoritativeTaskIds !== undefined ? { taskIds: authoritativeTaskIds } : undefined,
           );
           const isComplete = isLabCompleteStatus(resolvedStatus);
+          const isBlocked = resolvedStatus === 'blocked';
           return (
             <li key={lab.id} className="shrink-0 lg:shrink">
               <Link
@@ -106,11 +121,21 @@ export function LessonNav({
                 <span
                   aria-hidden
                   className={cn(
-                    'flex size-4 shrink-0 items-center justify-center rounded-full border',
-                    isComplete ? 'border-success bg-success' : 'border-border-subtle',
+                    'flex size-4 shrink-0 items-center justify-center rounded-full border text-[10px]',
+                    isBlocked
+                      ? 'border-warning bg-warning/20 text-warning font-bold'
+                      : isComplete
+                        ? 'border-success bg-success text-accent-text'
+                        : 'border-border-subtle text-text-muted',
                   )}
                 >
-                  <FlaskConical className="size-2.5 text-text-muted" />
+                  {isBlocked ? (
+                    '!'
+                  ) : isComplete ? (
+                    '✓'
+                  ) : (
+                    <FlaskConical className="size-2.5 text-text-muted" />
+                  )}
                 </span>
                 <span className="truncate">{lab.title}</span>
                 <span className="ml-auto hidden shrink-0 text-[10px] text-text-muted lg:inline">Lab</span>

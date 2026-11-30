@@ -18,12 +18,26 @@ vi.mock('idb-keyval', () => ({
   set: idbSetMock,
 }));
 
-const { useProgressStore, computeLabStatus } = await import('./progress-store');
+const {
+  useProgressStore,
+  computeLabStatus,
+  resolveLabStatus,
+  migrateProgressV1ToV2,
+  emptyPersistedV2,
+  isLessonCompleted,
+  isLessonViewed,
+  exportProgressJson,
+  importProgressJson,
+  EPOCH_ISO,
+} = await import('./progress-store');
 
 const STORAGE_KEY = 'engineering-atlas-progress';
 
 function resetStore() {
-  useProgressStore.setState({ loaded: false, completedLessons: {}, knowledgeCheckResults: {}, labs: {} });
+  useProgressStore.setState({
+    loaded: false,
+    ...emptyPersistedV2(),
+  });
 }
 
 beforeEach(() => {
@@ -34,7 +48,7 @@ beforeEach(() => {
   resetStore();
 });
 
-describe('progressStore persistence', () => {
+describe('progressStore persistence & migration', () => {
   it('persists a completed lesson so a later load (a page reload) restores it', async () => {
     await useProgressStore.getState().load();
     useProgressStore.getState().markLessonComplete('vm-architecture');
@@ -42,11 +56,17 @@ describe('progressStore persistence', () => {
 
     resetStore(); // simulate a fresh page load: empty in-memory state
     await useProgressStore.getState().load();
-    expect(useProgressStore.getState().completedLessons).toEqual({ 'vm-architecture': true });
-    expect(useProgressStore.getState().loaded).toBe(true);
+    const state = useProgressStore.getState();
+    expect(state.completedLessons['vm-architecture']).toEqual({
+      status: 'completed',
+      updatedAt: expect.any(String),
+    });
+    expect(state.isLessonCompleted('vm-architecture')).toBe(true);
+    expect(state.loaded).toBe(true);
   });
 
-  it('keeps writes made before the IndexedDB load resolves (deep-link race)', async () => {
+  it('keeps writes made before the IndexedDB load resolves (deep-link race) and merges safely', async () => {
+    // V1 payload in IndexedDB
     db.set(STORAGE_KEY, {
       completedLessons: { 'older-lesson': true },
       knowledgeCheckResults: { 'older-lesson': { q1: false } },
@@ -55,48 +75,435 @@ describe('progressStore persistence', () => {
     holdReads = true;
     const loading = useProgressStore.getState().load();
 
-    // The lesson page marks itself complete before the stored snapshot arrives.
-    useProgressStore.getState().markLessonComplete('how-dns-resolution-works');
-    useProgressStore.getState().recordKnowledgeCheckAnswer('older-lesson', 'q1', true);
+    // The lesson page marks itself complete and updates a knowledge check before the stored snapshot arrives.
+    useProgressStore.getState().markLessonViewed('how-dns-resolution-works');
+    useProgressStore.getState().recordKnowledgeCheckAnswer('older-lesson', 'q1', true, ['opt-1']);
 
-    // Those early writes must not have overwritten the stored snapshot.
+    // Early in-memory writes must not have overwritten the stored snapshot yet.
     expect(db.get(STORAGE_KEY)).toMatchObject({ completedLessons: { 'older-lesson': true } });
 
     releaseRead!();
     await loading;
     const state = useProgressStore.getState();
-    expect(state.completedLessons).toEqual({ 'older-lesson': true, 'how-dns-resolution-works': true });
-    // The newer in-memory answer wins over the older stored one.
-    expect(state.knowledgeCheckResults['older-lesson']).toEqual({ q1: true });
 
-    // And the merged result — not just this session's writes — is what gets saved.
-    await vi.waitFor(() =>
-      expect(db.get(STORAGE_KEY)).toMatchObject({
-        completedLessons: { 'older-lesson': true, 'how-dns-resolution-works': true },
-        knowledgeCheckResults: { 'older-lesson': { q1: true } },
-      }),
-    );
-  });
-
-  it('tracks lab checklist items and marks a lab complete once every task is complete', () => {
-    const store = useProgressStore.getState();
-    store.setLabChecklistItem('lab-1', 'task-a', 'item', true);
-    store.setLabTaskCompleted('lab-1', 'task-a', true);
-    expect(useProgressStore.getState().labs['lab-1']).toMatchObject({
+    // Migrated older lesson (completed) + new viewed lesson
+    expect(state.completedLessons['older-lesson']).toEqual({
       status: 'completed',
-      taskProgress: { 'task-a': { completed: true, checklist: { item: true } } },
+      updatedAt: EPOCH_ISO,
     });
-    useProgressStore.getState().setLabTaskCompleted('lab-1', 'task-b', false);
-    expect(useProgressStore.getState().labs['lab-1']?.status).toBe('in-progress');
+    expect(state.completedLessons['how-dns-resolution-works']).toEqual({
+      status: 'viewed',
+      updatedAt: expect.any(String),
+    });
+
+    // The newer in-memory answer wins over the older stored one.
+    expect(state.knowledgeCheckResults['older-lesson']?.['q1']).toMatchObject({
+      correct: true,
+      attempts: 1,
+      selectedOptionIds: ['opt-1'],
+    });
+
+    // The merged V2 result is saved back to IndexedDB.
+    await vi.waitFor(() => {
+      const persisted = db.get(STORAGE_KEY) as Record<string, unknown>;
+      expect(persisted).toMatchObject({
+        schemaVersion: 2,
+        completedLessons: {
+          'older-lesson': { status: 'completed' },
+          'how-dns-resolution-works': { status: 'viewed' },
+        },
+      });
+    });
   });
 
   it('starts empty and marks itself loaded when nothing is stored', async () => {
     await useProgressStore.getState().load();
-    expect(useProgressStore.getState()).toMatchObject({ loaded: true, completedLessons: {}, labs: {} });
+    expect(useProgressStore.getState()).toMatchObject({
+      loaded: true,
+      completedLessons: {},
+      completedObjectives: {},
+      knowledgeCheckResults: {},
+      practiceResults: {},
+      labs: {},
+    });
   });
 });
 
-describe('progressStore — multi-task lab completion regressions', () => {
+describe('migrateProgressV1ToV2 pure function', () => {
+  it('migrates legacy v1 format without data loss or downgrades using EPOCH_ISO', () => {
+    const v1Data = {
+      completedLessons: {
+        'lesson-1': true,
+      },
+      knowledgeCheckResults: {
+        'lesson-1': {
+          'q-1': true,
+          'q-2': false,
+        },
+      },
+      labs: {
+        'lab-1': {
+          labId: 'lab-1',
+          status: 'completed',
+          taskProgress: {
+            'task-a': {
+              taskId: 'task-a',
+              completed: true,
+              checklist: { item1: true },
+            },
+          },
+        },
+      },
+    };
+
+    const v2 = migrateProgressV1ToV2(v1Data);
+    expect(v2.schemaVersion).toBe(2);
+    expect(v2.completedLessons['lesson-1']).toEqual({
+      status: 'completed',
+      updatedAt: EPOCH_ISO,
+    });
+    expect(v2.knowledgeCheckResults['lesson-1']?.['q-1']).toEqual({
+      correct: true,
+      attempts: 1,
+      lastAttemptAt: EPOCH_ISO,
+    });
+    expect(v2.knowledgeCheckResults['lesson-1']?.['q-2']).toEqual({
+      correct: false,
+      attempts: 1,
+      lastAttemptAt: EPOCH_ISO,
+    });
+    expect(v2.labs['lab-1']).toMatchObject({
+      labId: 'lab-1',
+      status: 'completed',
+      taskProgress: {
+        'task-a': {
+          taskId: 'task-a',
+          completed: true,
+          checklist: { item1: true },
+          verificationChecked: {},
+        },
+      },
+    });
+  });
+
+  it('is idempotent when given an existing valid V2 state', () => {
+    const v2Data = {
+      schemaVersion: 2,
+      completedLessons: {
+        'lesson-a': { status: 'viewed' as const, updatedAt: '2026-11-29T10:00:00.000Z' },
+        'lesson-b': { status: 'completed' as const, updatedAt: '2026-11-29T11:00:00.000Z' },
+      },
+      completedObjectives: {
+        'obj-k8s-pod': true as const,
+      },
+      knowledgeCheckResults: {
+        'lesson-b': {
+          'q-1': {
+            correct: true,
+            attempts: 3,
+            lastAttemptAt: '2026-11-29T11:05:00.000Z',
+            selectedOptionIds: ['opt-1', 'opt-2'],
+            objectiveId: 'obj-k8s-pod',
+          },
+        },
+      },
+      practiceResults: {
+        'drill-1': {
+          exerciseId: 'drill-1',
+          status: 'passed' as const,
+          attempts: 2,
+          hintsUsed: 1,
+          lastSubmittedAt: '2026-11-29T11:10:00.000Z',
+          objectiveId: 'obj-k8s-pod',
+        },
+      },
+      labs: {
+        'lab-k8s': {
+          labId: 'lab-k8s',
+          status: 'self-completed' as const,
+          totalTasks: 2,
+          taskIds: ['t1', 't2'],
+          taskProgress: {
+            t1: {
+              taskId: 't1',
+              completed: true,
+              checklist: { c1: true },
+              verificationChecked: { v1: true },
+            },
+          },
+        },
+      },
+      lastVisited: {
+        path: '/k8s/pod',
+        kind: 'lesson' as const,
+        title: 'Pod Concept',
+        timestamp: '2026-11-29T11:15:00.000Z',
+      },
+    };
+
+    const result = migrateProgressV1ToV2(v2Data);
+    expect(result).toEqual(v2Data);
+  });
+
+  it('handles null, undefined, primitive, and corrupt objects gracefully', () => {
+    const emptyExpected = emptyPersistedV2();
+    expect(migrateProgressV1ToV2(null)).toEqual(emptyExpected);
+    expect(migrateProgressV1ToV2(undefined)).toEqual(emptyExpected);
+    expect(migrateProgressV1ToV2('random-string')).toEqual(emptyExpected);
+    expect(migrateProgressV1ToV2(12345)).toEqual(emptyExpected);
+    expect(migrateProgressV1ToV2([])).toEqual(emptyExpected);
+    expect(migrateProgressV1ToV2({ corruptData: [1, 2, 3] })).toEqual(emptyExpected);
+  });
+});
+
+describe('lesson completion vs viewed semantics', () => {
+  it('distinguishes viewed vs completed and never downgrades completed lessons', () => {
+    const store = useProgressStore.getState();
+
+    // Mark as viewed
+    store.markLessonViewed('lesson-intro');
+    expect(store.isLessonViewed('lesson-intro')).toBe(true);
+    expect(store.isLessonCompleted('lesson-intro')).toBe(false);
+    expect(isLessonViewed('lesson-intro')).toBe(true);
+    expect(isLessonCompleted('lesson-intro')).toBe(false);
+
+    // Mark as completed
+    store.markLessonComplete('lesson-intro');
+    expect(store.isLessonViewed('lesson-intro')).toBe(true);
+    expect(store.isLessonCompleted('lesson-intro')).toBe(true);
+    expect(isLessonViewed('lesson-intro')).toBe(true);
+    expect(isLessonCompleted('lesson-intro')).toBe(true);
+
+    // Later markLessonViewed does not downgrade completed status
+    store.markLessonViewed('lesson-intro');
+    expect(store.isLessonCompleted('lesson-intro')).toBe(true);
+    expect(useProgressStore.getState().completedLessons['lesson-intro']?.status).toBe('completed');
+  });
+
+  it('supports helper functions with standalone record arguments', () => {
+    const lessons = {
+      l1: { status: 'viewed' as const, updatedAt: '2026-01-01' },
+      l2: { status: 'completed' as const, updatedAt: '2026-01-01' },
+    };
+    expect(isLessonViewed(lessons, 'l1')).toBe(true);
+    expect(isLessonCompleted(lessons, 'l1')).toBe(false);
+    expect(isLessonViewed(lessons, 'l2')).toBe(true);
+    expect(isLessonCompleted(lessons, 'l2')).toBe(true);
+    expect(isLessonViewed(lessons, 'l3')).toBe(false);
+    expect(isLessonCompleted(lessons, 'l3')).toBe(false);
+  });
+});
+
+describe('knowledge check & practice tracking', () => {
+  it('records knowledge check attempts, selected options, and objective mastery', () => {
+    const store = useProgressStore.getState();
+
+    // Attempt 1: incorrect
+    store.recordKnowledgeCheckAnswer('lesson-k8s', 'q1', false, ['opt-wrong'], 'obj-k8s-arch');
+    let record = useProgressStore.getState().knowledgeCheckResults['lesson-k8s']?.['q1'];
+    expect(record).toMatchObject({
+      correct: false,
+      attempts: 1,
+      selectedOptionIds: ['opt-wrong'],
+      objectiveId: 'obj-k8s-arch',
+    });
+    expect(useProgressStore.getState().completedObjectives['obj-k8s-arch']).toBeUndefined();
+
+    // Attempt 2: correct
+    store.recordKnowledgeCheckAnswer('lesson-k8s', 'q1', true, ['opt-right'], 'obj-k8s-arch');
+    record = useProgressStore.getState().knowledgeCheckResults['lesson-k8s']?.['q1'];
+    expect(record).toMatchObject({
+      correct: true,
+      attempts: 2,
+      selectedOptionIds: ['opt-right'],
+      objectiveId: 'obj-k8s-arch',
+    });
+    // Objective is now mastered
+    expect(useProgressStore.getState().completedObjectives['obj-k8s-arch']).toBe(true);
+  });
+
+  it('records practice results, attempts, hints, and preserves passed status', () => {
+    const store = useProgressStore.getState();
+
+    // Attempt 1: attempted with 1 hint
+    store.recordPracticeResult('drill-yaml', 'attempted', 1, 'obj-yaml');
+    let practice = useProgressStore.getState().practiceResults['drill-yaml'];
+    expect(practice).toMatchObject({
+      exerciseId: 'drill-yaml',
+      status: 'attempted',
+      attempts: 1,
+      hintsUsed: 1,
+      objectiveId: 'obj-yaml',
+    });
+    expect(useProgressStore.getState().completedObjectives['obj-yaml']).toBeUndefined();
+
+    // Attempt 2: passed with 2 hints
+    store.recordPracticeResult('drill-yaml', 'passed', 2, 'obj-yaml');
+    practice = useProgressStore.getState().practiceResults['drill-yaml'];
+    expect(practice).toMatchObject({
+      exerciseId: 'drill-yaml',
+      status: 'passed',
+      attempts: 2,
+      hintsUsed: 2,
+    });
+    expect(useProgressStore.getState().completedObjectives['obj-yaml']).toBe(true);
+
+    // Attempt 3: subsequent submission does not downgrade 'passed' to 'attempted'
+    store.recordPracticeResult('drill-yaml', 'attempted', 1, 'obj-yaml');
+    practice = useProgressStore.getState().practiceResults['drill-yaml'];
+    expect(practice?.status).toBe('passed');
+    expect(practice?.attempts).toBe(3);
+    expect(practice?.hintsUsed).toBe(2);
+  });
+
+  it('records and removes objective mastery directly', () => {
+    const store = useProgressStore.getState();
+    store.recordObjectiveMastery('obj-direct', true);
+    expect(useProgressStore.getState().completedObjectives['obj-direct']).toBe(true);
+
+    store.recordObjectiveMastery('obj-direct', false);
+    expect(useProgressStore.getState().completedObjectives['obj-direct']).toBeUndefined();
+  });
+});
+
+describe('local lab blocked status, reset & verification items', () => {
+  const labOpts = {
+    totalTasks: 2,
+    taskIds: ['task-1', 'task-2'],
+    completionStatus: 'self-completed' as const,
+  };
+
+  it('toggles lab blocked status and unblocking restores computed status', () => {
+    const store = useProgressStore.getState();
+
+    // Mark task 1 complete -> in-progress
+    store.setLabTaskCompleted('lab-blocked-test', 'task-1', true, labOpts);
+    expect(useProgressStore.getState().labs['lab-blocked-test']?.status).toBe('in-progress');
+
+    // Mark blocked
+    store.setLabBlocked('lab-blocked-test', true, labOpts);
+    expect(useProgressStore.getState().labs['lab-blocked-test']?.status).toBe('blocked');
+    expect(resolveLabStatus(useProgressStore.getState().labs['lab-blocked-test'], labOpts)).toBe('blocked');
+
+    // Unmark blocked -> recomputes back to in-progress
+    store.setLabBlocked('lab-blocked-test', false, labOpts);
+    expect(useProgressStore.getState().labs['lab-blocked-test']?.status).toBe('in-progress');
+  });
+
+  it('tracks verification checklist items and includes them in task activity', () => {
+    const store = useProgressStore.getState();
+    store.setLabVerificationChecklistItem('lab-verify-test', 'task-1', 'check-pod', true, labOpts);
+
+    const lab = useProgressStore.getState().labs['lab-verify-test'];
+    expect(lab?.status).toBe('in-progress');
+    expect(lab?.taskProgress['task-1']?.verificationChecked?.['check-pod']).toBe(true);
+  });
+
+  it('resets lab progress cleanly while preserving metadata', () => {
+    const store = useProgressStore.getState();
+    store.setLabTaskCompleted('lab-reset-test', 'task-1', true, labOpts);
+    store.setLabChecklistItem('lab-reset-test', 'task-1', 'item-1', true, labOpts);
+    store.setLabVerificationChecklistItem('lab-reset-test', 'task-1', 'v-1', true, labOpts);
+
+    expect(useProgressStore.getState().labs['lab-reset-test']?.status).toBe('in-progress');
+
+    // Reset lab
+    store.resetLabProgress('lab-reset-test');
+    const resetLab = useProgressStore.getState().labs['lab-reset-test'];
+    expect(resetLab).toMatchObject({
+      labId: 'lab-reset-test',
+      status: 'not-started',
+      totalTasks: 2,
+      taskIds: ['task-1', 'task-2'],
+      taskProgress: {},
+    });
+  });
+
+  it('tracks lastVisited locations', () => {
+    const store = useProgressStore.getState();
+    store.setLastVisited({
+      path: '/k8s/pods/lab/pod-basics',
+      kind: 'lab',
+      title: 'Lab 1: Pod Basics',
+    });
+
+    expect(useProgressStore.getState().lastVisited).toMatchObject({
+      path: '/k8s/pods/lab/pod-basics',
+      kind: 'lab',
+      title: 'Lab 1: Pod Basics',
+      timestamp: expect.any(String),
+    });
+  });
+});
+
+describe('JSON export & import data engine', () => {
+  it('round-trips progress state through export and import cleanly', () => {
+    const store = useProgressStore.getState();
+    store.markLessonComplete('exported-lesson');
+    store.recordObjectiveMastery('obj-export', true);
+    store.recordKnowledgeCheckAnswer('exported-lesson', 'q1', true, ['o1'], 'obj-export');
+    store.recordPracticeResult('drill-export', 'passed', 0, 'obj-export');
+    store.setLastVisited({
+      path: '/export-test',
+      kind: 'concept',
+      title: 'Export Concept',
+      timestamp: '2026-11-29T12:00:00.000Z',
+    });
+
+    const exportedJson = exportProgressJson();
+    expect(typeof exportedJson).toBe('string');
+    const parsed = JSON.parse(exportedJson);
+    expect(parsed.schemaVersion).toBe(2);
+
+    // Reset store to empty
+    resetStore();
+    expect(useProgressStore.getState().completedLessons['exported-lesson']).toBeUndefined();
+
+    // Import back
+    const result = importProgressJson(exportedJson);
+    expect(result.success).toBe(true);
+
+    const restored = useProgressStore.getState();
+    expect(restored.completedLessons['exported-lesson']?.status).toBe('completed');
+    expect(restored.completedObjectives['obj-export']).toBe(true);
+    expect(restored.practiceResults['drill-export']?.status).toBe('passed');
+    expect(restored.lastVisited?.path).toBe('/export-test');
+  });
+
+  it('migrates legacy V1 progress during JSON import', () => {
+    const v1Json = JSON.stringify({
+      completedLessons: { 'v1-legacy-lesson': true },
+      knowledgeCheckResults: { 'v1-legacy-lesson': { q1: true } },
+      labs: {},
+    });
+
+    const result = importProgressJson(v1Json);
+    expect(result.success).toBe(true);
+    expect(useProgressStore.getState().completedLessons['v1-legacy-lesson']).toEqual({
+      status: 'completed',
+      updatedAt: EPOCH_ISO,
+    });
+  });
+
+  it('rejects invalid JSON and invalid schemas with meaningful errors', () => {
+    expect(importProgressJson('not a json')).toEqual({
+      success: false,
+      error: 'Invalid JSON format',
+    });
+
+    expect(importProgressJson('[]')).toEqual({
+      success: false,
+      error: 'Progress data must be a JSON object',
+    });
+
+    expect(importProgressJson('{"randomField": 123}')).toEqual({
+      success: false,
+      error: 'Unsupported or unrecognised progress schema',
+    });
+  });
+});
+
+describe('progressStore — multi-task lab completion regressions (Slice C & D)', () => {
   const threeTasks = ['task-1', 'task-2', 'task-3'];
   const localLabOpts = {
     totalTasks: 3,
@@ -139,7 +546,7 @@ describe('progressStore — multi-task lab completion regressions', () => {
     const reopened = useProgressStore.getState().labs['reopen-lab'];
     expect(reopened?.status).toBe('in-progress');
     expect(reopened?.totalTasks).toBe(3);
-    expect(reopened?.taskProgress['task-1']).toEqual({
+    expect(reopened?.taskProgress['task-1']).toMatchObject({
       taskId: 'task-1',
       completed: true,
       checklist: { 'checked-pod': true },
@@ -165,7 +572,7 @@ describe('progressStore — multi-task lab completion regressions', () => {
     );
     expect(
       computeLabStatus(
-        { orphan: { taskId: 'orphan', completed: true, checklist: {} } },
+        { orphan: { taskId: 'orphan', completed: true, checklist: {}, verificationChecked: {} } },
         { totalTasks: 0, taskIds: [], completionStatus: 'self-completed' },
       ),
     ).toBe('not-started');
@@ -269,7 +676,7 @@ describe('progressStore — multi-task lab completion regressions', () => {
     // Duplicate taskIds must not inflate completion either.
     expect(
       computeLabStatus(
-        { 'task-1': { taskId: 'task-1', completed: true, checklist: {} } },
+        { 'task-1': { taskId: 'task-1', completed: true, checklist: {}, verificationChecked: {} } },
         { taskIds: ['task-1', 'task-1', 'task-2'], completionStatus: 'self-completed' },
       ),
     ).toBe('in-progress');
@@ -277,7 +684,7 @@ describe('progressStore — multi-task lab completion regressions', () => {
     // Only obsolete tasks completed -> not-started (zero required tasks touched).
     expect(
       computeLabStatus(
-        { 'obsolete-only': { taskId: 'obsolete-only', completed: true, checklist: {} } },
+        { 'obsolete-only': { taskId: 'obsolete-only', completed: true, checklist: {}, verificationChecked: {} } },
         { taskIds: ['task-1', 'task-2'], completionStatus: 'self-completed' },
       ),
     ).toBe('not-started');

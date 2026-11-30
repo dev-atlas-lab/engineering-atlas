@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, beforeEach } from 'vitest';
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
@@ -6,9 +6,21 @@ import { PracticeExerciseView } from './practice-exercise-view';
 import LessonPracticeSection from './lesson-practice-section';
 import { createPracticeRegistry } from '../../engines/practice/registry';
 import { k8sPilotExercises } from '../../content/kubernetes-fundamentals/practice/pilot-exercises';
+import { useProgressStore } from '../../stores/progress-store';
 import { routes } from '../../app/routes';
 
 describe('PracticeExerciseView — lifecycle, hints, retry vs reset', () => {
+  beforeEach(() => {
+    useProgressStore.setState({
+      loaded: true,
+      completedLessons: {},
+      completedObjectives: {},
+      knowledgeCheckResults: {},
+      practiceResults: {},
+      labs: {},
+    });
+  });
+
   it('hides explanation before submit, reveals progressive hints, and separates Retry from Reset', async () => {
     const user = userEvent.setup();
     const yamlExercise = k8sPilotExercises['k8s-practice-yaml-pod-manifest']!;
@@ -72,6 +84,109 @@ describe('PracticeExerciseView — lifecycle, hints, retry vs reset', () => {
     await user.click(screen.getByRole('button', { name: 'Check Answer' }));
 
     expect(screen.getByRole('status')).toHaveAttribute('data-validation-status', 'correct');
+  });
+});
+
+describe('PracticeExerciseView — store progress hydration and recording', () => {
+  beforeEach(() => {
+    useProgressStore.setState({
+      loaded: true,
+      completedLessons: {},
+      completedObjectives: {},
+      knowledgeCheckResults: {},
+      practiceResults: {},
+      labs: {},
+    });
+  });
+
+  it('records correct evaluation in store, increments attempts, and awards objective mastery', async () => {
+    const user = userEvent.setup();
+    const cliExercise = k8sPilotExercises['k8s-practice-cli-kubectl-apply']!;
+    render(<PracticeExerciseView exercise={cliExercise} />);
+
+    const input = screen.getByLabelText(/Command/);
+    await user.type(input, 'kubectl apply -n staging -f deployment.yaml');
+    await user.click(screen.getByRole('button', { name: 'Check Answer' }));
+
+    const record = useProgressStore.getState().practiceResults[cliExercise.id];
+    expect(record).toBeDefined();
+    expect(record?.status).toBe('passed');
+    expect(record?.attempts).toBe(1);
+    expect(record?.objectiveId).toBe(cliExercise.learningObjective);
+    expect(useProgressStore.getState().completedObjectives[cliExercise.learningObjective]).toBe(true);
+
+    const badge = screen.getByTestId('practice-status-badge');
+    expect(badge).toHaveTextContent(/passed · 1 attempt/i);
+  });
+
+  it('records attempted status on imperfect submission without awarding objective', async () => {
+    const user = userEvent.setup();
+    const yamlExercise = k8sPilotExercises['k8s-practice-yaml-pod-manifest']!;
+    render(<PracticeExerciseView exercise={yamlExercise} />);
+
+    // Submitting starter YAML results in partially-correct -> status 'attempted'
+    await user.click(screen.getByRole('button', { name: 'Check Answer' }));
+
+    const record = useProgressStore.getState().practiceResults[yamlExercise.id];
+    expect(record).toBeDefined();
+    expect(record?.status).toBe('attempted');
+    expect(record?.attempts).toBe(1);
+    expect(useProgressStore.getState().completedObjectives[yamlExercise.learningObjective]).toBeUndefined();
+
+    const badge = screen.getByTestId('practice-status-badge');
+    expect(badge).toHaveTextContent(/attempted · 1 attempt/i);
+  });
+
+  it('tracks revealed hints and increments attempts across retry', async () => {
+    const user = userEvent.setup();
+    const yamlExercise = k8sPilotExercises['k8s-practice-yaml-pod-manifest']!;
+    render(<PracticeExerciseView exercise={yamlExercise} />);
+
+    // Reveal first hint
+    await user.click(screen.getByRole('button', { name: /Show hint \(1\/2\)/ }));
+    // Submit attempt 1
+    await user.click(screen.getByRole('button', { name: 'Check Answer' }));
+
+    expect(useProgressStore.getState().practiceResults[yamlExercise.id]?.attempts).toBe(1);
+    expect(useProgressStore.getState().practiceResults[yamlExercise.id]?.hintsUsed).toBe(1);
+
+    // Retry, reveal second hint, and submit attempt 2
+    await user.click(screen.getByRole('button', { name: 'Retry' }));
+    await user.click(screen.getByRole('button', { name: /Show hint \(2\/2\)/ }));
+    await user.click(screen.getByRole('button', { name: 'Check Answer' }));
+
+    expect(useProgressStore.getState().practiceResults[yamlExercise.id]?.attempts).toBe(2);
+    expect(useProgressStore.getState().practiceResults[yamlExercise.id]?.hintsUsed).toBe(2);
+  });
+
+  it('hydrates status, attempts count, and hints from persisted store on mount', () => {
+    const yamlExercise = k8sPilotExercises['k8s-practice-yaml-pod-manifest']!;
+    useProgressStore.setState({
+      practiceResults: {
+        [yamlExercise.id]: {
+          exerciseId: yamlExercise.id,
+          status: 'passed',
+          attempts: 3,
+          hintsUsed: 2,
+          objectiveId: yamlExercise.learningObjective,
+        },
+      },
+    });
+
+    render(<PracticeExerciseView exercise={yamlExercise} />);
+
+    // Badge reflects stored status and attempts
+    const badge = screen.getByTestId('practice-status-badge');
+    expect(badge).toHaveTextContent(/passed · 3 attempts/i);
+
+    // Article attributes are hydrated
+    const article = screen.getByRole('article');
+    expect(article).toHaveAttribute('data-practice-status', 'passed');
+    expect(article).toHaveAttribute('data-attempts', '3');
+
+    // Stored hints are already revealed on mount
+    expect(screen.getByText(/Keep 2-space indentation consistent/)).toBeInTheDocument();
+    expect(screen.getByText(/Memory quantities/)).toBeInTheDocument();
   });
 });
 

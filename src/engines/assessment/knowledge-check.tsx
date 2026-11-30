@@ -25,16 +25,26 @@ function KnowledgeCheckQuestionView({
   lessonId: string;
   question: KnowledgeCheckQuestion;
 }) {
-  const [selected, setSelected] = useState<Set<string>>(new Set());
-  const [submitted, setSubmitted] = useState(false);
-  const recordAnswer = useProgressStore((s) => s.recordKnowledgeCheckAnswer);
+  const savedResult = useProgressStore((s) => s.knowledgeCheckResults[lessonId]?.[question.id]);
+
+  const [localSelected, setLocalSelected] = useState<Set<string>>(() => new Set());
+  const [localSubmitted, setLocalSubmitted] = useState(false);
+  const [retried, setRetried] = useState(false);
+
+  const submitted = retried ? localSubmitted : Boolean(savedResult) || localSubmitted;
+  const selected = retried
+    ? localSelected
+    : localSelected.size > 0
+      ? localSelected
+      : new Set(savedResult?.selectedOptionIds ?? []);
 
   const isMulti = question.type === 'multi-select';
 
   function toggle(optionId: string) {
     if (submitted) return;
-    setSelected((prev) => {
-      const next = new Set(isMulti ? prev : []);
+    setLocalSelected((prev) => {
+      const base = retried || localSelected.size > 0 ? prev : new Set(savedResult?.selectedOptionIds ?? []);
+      const next = new Set(isMulti ? base : []);
       if (next.has(optionId)) next.delete(optionId);
       else next.add(optionId);
       return next;
@@ -42,15 +52,25 @@ function KnowledgeCheckQuestionView({
   }
 
   function submit() {
-    setSubmitted(true);
+    setLocalSubmitted(true);
+    setRetried(false);
+    const activeSelected = selected;
     const correctIds = new Set(question.options.filter((o) => o.correct).map((o) => o.id));
-    const isCorrect = selected.size === correctIds.size && [...selected].every((id) => correctIds.has(id));
-    recordAnswer(lessonId, question.id, isCorrect);
+    const isCorrect =
+      activeSelected.size === correctIds.size && [...activeSelected].every((id) => correctIds.has(id));
+    useProgressStore.getState().recordKnowledgeCheckAnswer(
+      lessonId,
+      question.id,
+      isCorrect,
+      Array.from(activeSelected),
+      question.learningObjective,
+    );
   }
 
   function retry() {
-    setSubmitted(false);
-    setSelected(new Set());
+    setRetried(true);
+    setLocalSubmitted(false);
+    setLocalSelected(new Set());
   }
 
   return (
@@ -84,19 +104,41 @@ function KnowledgeCheckQuestionView({
       </div>
 
       {!submitted ? (
-        <button
-          type="button"
-          onClick={submit}
-          disabled={selected.size === 0}
-          className="mt-3 rounded-md bg-accent px-3 py-1.5 text-[12px] font-medium text-accent-text hover:bg-accent-hover disabled:opacity-40"
-        >
-          Check answer
-        </button>
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+          <button
+            type="button"
+            onClick={submit}
+            disabled={selected.size === 0}
+            className="rounded-md bg-accent px-3 py-1.5 text-[12px] font-medium text-accent-text hover:bg-accent-hover disabled:opacity-40"
+          >
+            Check answer
+          </button>
+          {savedResult && savedResult.attempts > 0 && (
+            <span className="text-[12px] text-text-muted">
+              Previous: {savedResult.attempts} {savedResult.attempts === 1 ? 'attempt' : 'attempts'} ({savedResult.correct ? 'Correct' : 'Incorrect'})
+            </span>
+          )}
+        </div>
       ) : (
         <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
-          <p className="text-[12px] text-text-muted">
-            Difficulty: {question.difficulty} · assesses: {question.learningObjective}
-          </p>
+          <div className="space-y-0.5 text-[12px] text-text-muted">
+            <p>
+              Difficulty: {question.difficulty} · assesses: {question.learningObjective}
+            </p>
+            {savedResult && (
+              <p
+                data-testid={`kc-attempt-status-${question.id}`}
+                className="font-medium text-text-secondary"
+              >
+                <span>
+                  {savedResult.attempts} {savedResult.attempts === 1 ? 'attempt' : 'attempts'} ·{' '}
+                </span>
+                <span className={savedResult.correct ? 'text-success' : 'text-error'}>
+                  {savedResult.correct ? 'Correct' : 'Incorrect'}
+                </span>
+              </p>
+            )}
+          </div>
           <button
             type="button"
             onClick={retry}

@@ -20,6 +20,7 @@ import type {
   PracticeValidationStatus,
 } from '../../engines/practice/types';
 import { validatePracticeSubmission } from '../../engines/practice/validate';
+import { useProgressStore, type PracticeProgressStatus } from '../../stores/progress-store';
 import { CodeBlock } from '../code-block';
 
 const typeLabel: Record<PracticeExerciseType, string> = {
@@ -96,10 +97,19 @@ export interface PracticeExerciseViewProps {
 /** Reusable interactive Practice Exercise renderer supporting all 9 MVP types.
  *  Lifecycle: UNANSWERED -> IN_PROGRESS -> SUBMITTED -> (Retry -> IN_PROGRESS | Reset -> UNANSWERED). */
 export function PracticeExerciseView({ exercise, onEvaluated }: PracticeExerciseViewProps) {
+  const savedPractice = useProgressStore((s) => s.practiceResults[exercise.id]);
+
   const [submission, setSubmission] = useState<PracticeSubmission>(() => createInitialSubmission(exercise));
   const [lifecycle, setLifecycle] = useState<PracticeLifecycleState>('UNANSWERED');
   const [result, setResult] = useState<PracticeValidationResult | null>(null);
-  const [revealedHints, setRevealedHints] = useState(0);
+  const [userRevealedHints, setUserRevealedHints] = useState<number | null>(null);
+
+  const status: PracticeProgressStatus = savedPractice?.status ?? 'not-started';
+  const attempts: number = savedPractice?.attempts ?? 0;
+  const revealedHints =
+    userRevealedHints !== null
+      ? userRevealedHints
+      : Math.min(exercise.hints.length, savedPractice?.hintsUsed ?? 0);
 
   const isLocked = lifecycle === 'SUBMITTED';
 
@@ -114,6 +124,22 @@ export function PracticeExerciseView({ exercise, onEvaluated }: PracticeExercise
     setResult(evaluated);
     setLifecycle('SUBMITTED');
     onEvaluated?.(evaluated);
+
+    const submissionStatus: PracticeProgressStatus =
+      evaluated.status === 'correct' ? 'passed' : 'attempted';
+    const hintsCount =
+      typeof (revealedHints as unknown as { size?: number })?.size === 'number'
+        ? (revealedHints as unknown as { size: number }).size
+        : Number(revealedHints);
+
+    useProgressStore
+      .getState()
+      .recordPracticeResult(
+        exercise.id,
+        submissionStatus,
+        hintsCount,
+        exercise.learningObjective,
+      );
   }
 
   /** Retry clears the previous submission result and unlocks inputs so the
@@ -128,12 +154,12 @@ export function PracticeExerciseView({ exercise, onEvaluated }: PracticeExercise
   function handleReset() {
     setSubmission(createInitialSubmission(exercise));
     setResult(null);
-    setRevealedHints(0);
+    setUserRevealedHints(0);
     setLifecycle('UNANSWERED');
   }
 
   function handleShowNextHint() {
-    setRevealedHints((prev) => Math.min(exercise.hints.length, prev + 1));
+    setUserRevealedHints(Math.min(exercise.hints.length, revealedHints + 1));
   }
 
   const canReset = lifecycle !== 'UNANSWERED' || revealedHints > 0;
@@ -144,6 +170,8 @@ export function PracticeExerciseView({ exercise, onEvaluated }: PracticeExercise
     <article
       data-practice-id={exercise.id}
       data-lifecycle={lifecycle}
+      data-practice-status={status}
+      data-attempts={attempts}
       className="space-y-4 rounded-lg border border-border bg-surface p-5"
     >
       <header className="space-y-1.5">
@@ -153,6 +181,19 @@ export function PracticeExerciseView({ exercise, onEvaluated }: PracticeExercise
           </span>
           <span className="capitalize">{exercise.difficulty}</span>
           <span>· Static browser check</span>
+          {status !== 'not-started' && (
+            <span
+              data-testid="practice-status-badge"
+              className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-medium ${
+                status === 'passed'
+                  ? 'border-success/30 bg-success/10 text-success'
+                  : 'border-warning/30 bg-warning/10 text-warning'
+              }`}
+            >
+              <span className="capitalize">{status}</span>
+              {attempts > 0 && ` · ${attempts} ${attempts === 1 ? 'attempt' : 'attempts'}`}
+            </span>
+          )}
         </div>
         <h4 className="text-[15px] font-semibold text-text">{exercise.title}</h4>
         <p className="text-[13.5px] leading-relaxed text-text-secondary">{exercise.instructions}</p>
