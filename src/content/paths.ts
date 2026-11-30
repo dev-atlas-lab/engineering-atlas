@@ -273,15 +273,14 @@ export function validateLearningPaths(
 
 // --- Pilot LearningPath: Kubernetes Local Lab Track ---------------------
 // Maps the 5-module, 14-step progression from docs/architecture/kubernetes-local-lab-track.md
-// onto existing kubernetes-fundamentals concepts. Modules 1 and 2 (Labs 1–6) are
-// wired to executable local hands-on labs; Modules 3–5 (Labs 7–14) remain
-// honestly marked as `planned` until authored in Slice F.
+// onto existing kubernetes-fundamentals concepts. All 14 steps across Modules 1–5
+// are fully authored, live, and executable local hands-on labs with 0 planned activities.
 
 export const kubernetesLocalLabTrack: LearningPath = {
   id: 'kubernetes-local-lab-track',
   title: 'Kubernetes Local Lab Track',
   description:
-    'A progressive 5-module, 14-lab hands-on journey across Kubernetes fundamentals — combining executable local cluster labs for environment setup, kubectl, YAML, Pods, Deployments, and Services with interactive simulations and upcoming labs for storage, security, troubleshooting, and Helm.',
+    'A progressive 5-module, 14-lab hands-on journey across Kubernetes fundamentals — combining 14 fully executable local cluster labs for environment setup, kubectl, YAML, Pods, Deployments, Services, ConfigMaps/Secrets, Storage, Probes, Scheduling, RBAC, Ingress, Troubleshooting, and Helm with paired interactive simulations.',
   domainId: 'kubernetes-fundamentals',
   difficulty: 'beginner',
   estimatedDuration: '10–14 hours',
@@ -458,32 +457,23 @@ export const kubernetesLocalLabTrack: LearningPath = {
           id: 'step-13-troubleshooting-observability',
           title: 'Troubleshooting and Observability',
           conceptId: 'network-troubleshooting-fundamentals',
+          labId: 'k8s-lab-13-troubleshooting-observability',
           summary: 'Follow an evidence-first debugging loop across events, describe output, logs, and networking.',
           prerequisites: ['step-06-services-and-networking'],
-          plannedActivities: [
-            {
-              id: 'k8s-lab-13-troubleshooting-observability',
-              kind: 'local-lab',
-              title: 'Lab 13: Troubleshooting and Observability',
-              summary: 'Diagnose and repair a 4-fault stack (ImagePullBackOff, CrashLoopBackOff, config, and DNS).',
-              status: 'planned',
-            },
-          ],
         },
         {
           id: 'step-14-helm-workflows',
           title: 'Helm and Practical Deployment Workflows',
           conceptId: 'rolling-updates',
-          labId: 'deployment-rollout-simulator',
+          labId: 'k8s-lab-14-helm-workflows',
           summary: 'Template, install, upgrade with environment overrides, and roll back application releases.',
           prerequisites: ['step-05-deployments-and-replicasets'],
-          plannedActivities: [
+          activityRefs: [
             {
-              id: 'k8s-lab-14-helm-workflows',
-              kind: 'local-lab',
-              title: 'Lab 14: Helm and Practical Deployment Workflows',
-              summary: 'Render manifests via helm template, upgrade with override values, and roll back a release.',
-              status: 'planned',
+              kind: 'lab',
+              id: 'deployment-rollout-simulator',
+              title: 'Deployment Rollout Simulator',
+              conceptId: 'rolling-updates',
             },
           ],
         },

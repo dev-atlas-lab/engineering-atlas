@@ -18,6 +18,7 @@ export const rollingUpdates: ConceptMeta = {
   ],
   labs: [
     { id: 'deployment-rollout-simulator', title: 'Deployment Rollout Simulator', type: 'simulation' },
+    { id: 'k8s-lab-14-helm-workflows', title: 'Lab 14: Helm and Practical Deployment Workflows', type: 'hands-on' },
   ],
 };
 

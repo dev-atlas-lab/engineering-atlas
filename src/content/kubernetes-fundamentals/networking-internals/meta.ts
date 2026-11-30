@@ -163,4 +163,11 @@ export const networkTroubleshooting: ConceptMeta = {
   lessons: [
     { id: 'the-ladder', title: 'A Deterministic Diagnostic Ladder', kind: 'concept' },
   ],
+  labs: [
+    {
+      id: 'k8s-lab-13-troubleshooting-observability',
+      title: 'Lab 13: Troubleshooting and Observability',
+      type: 'hands-on',
+    },
+  ],
 };

@@ -21,7 +21,7 @@ describe('LearningPath registry and pilot track', () => {
     expect(validateLearningPaths(learningPaths, defaultRegistry)).toEqual([]);
   });
 
-  it('organizes the pilot track into 5 ordered modules with live local labs on Steps 1–12 and planned activities on Steps 13–14', () => {
+  it('organizes the pilot track into 5 ordered modules with live local labs on all 14 steps and zero planned activities', () => {
     expect(kubernetesLocalLabTrack.modules).toHaveLength(5);
     const allSteps = kubernetesLocalLabTrack.modules.flatMap((m) => m.steps);
     expect(allSteps).toHaveLength(14);
@@ -93,9 +93,21 @@ describe('LearningPath registry and pilot track', () => {
         labId: 'k8s-lab-12-ingress-and-routing',
         labPath: '/kubernetes-fundamentals/ingress-and-traffic/ingress-rules-and-path-routing/labs/k8s-lab-12-ingress-and-routing',
       },
+      {
+        stepId: 'step-13-troubleshooting-observability',
+        labId: 'k8s-lab-13-troubleshooting-observability',
+        labPath:
+          '/kubernetes-fundamentals/networking-internals/network-troubleshooting-fundamentals/labs/k8s-lab-13-troubleshooting-observability',
+      },
+      {
+        stepId: 'step-14-helm-workflows',
+        labId: 'k8s-lab-14-helm-workflows',
+        labPath:
+          '/kubernetes-fundamentals/deployment-strategies/rolling-updates/labs/k8s-lab-14-helm-workflows',
+      },
     ];
 
-    for (let i = 0; i < 12; i++) {
+    for (let i = 0; i < 14; i++) {
       const step = allSteps[i]!;
       const expected = expectedLiveLabs[i]!;
       const resolved = resolvePathStep(step, defaultRegistry);
@@ -150,18 +162,23 @@ describe('LearningPath registry and pilot track', () => {
       },
     ]);
 
-    // Steps 13–14 (Module 5) retain 1 planned activity each (2 total)
-    let totalPlanned = 0;
-    for (let i = 12; i < 14; i++) {
-      const step = allSteps[i]!;
-      const resolved = resolvePathStep(step, defaultRegistry);
-      expect(resolved.plannedActivities, step.id).toHaveLength(1);
-      for (const planned of resolved.plannedActivities) {
-        expect(planned.status).toBe('planned');
-      }
-      totalPlanned += resolved.plannedActivities.length;
-    }
-    expect(totalPlanned).toBe(2);
+    // Step 14 preserves Deployment Rollout Simulator via step.activityRefs alongside Lab 14
+    const step14 = allSteps[13]!;
+    expect(step14.activityRefs).toEqual([
+      {
+        kind: 'lab',
+        id: 'deployment-rollout-simulator',
+        title: 'Deployment Rollout Simulator',
+        conceptId: 'rolling-updates',
+      },
+    ]);
+
+    // All 14 steps have 0 planned activities across the entire track
+    const totalPlanned = allSteps.reduce(
+      (sum, s) => sum + resolvePathStep(s, defaultRegistry).plannedActivities.length,
+      0,
+    );
+    expect(totalPlanned).toBe(0);
   });
 
   it('wires explicit step prerequisites across all 14 steps matching architectural specification', () => {

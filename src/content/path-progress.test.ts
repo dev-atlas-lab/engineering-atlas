@@ -12,9 +12,9 @@ describe('computePathProgress', () => {
 
     expect(summary.pathId).toBe('kubernetes-local-lab-track');
     expect(summary.totalSteps).toBe(14);
-    expect(summary.executableSteps).toBe(13);
-    expect(summary.plannedSteps).toBe(1);
-    expect(summary.totalPlannedActivities).toBe(2);
+    expect(summary.executableSteps).toBe(14);
+    expect(summary.plannedSteps).toBe(0);
+    expect(summary.totalPlannedActivities).toBe(0);
     expect(summary.completedSteps).toBe(0);
     expect(summary.inProgressSteps).toBe(0);
     expect(summary.percentComplete).toBe(0);
@@ -89,7 +89,7 @@ describe('computePathProgress', () => {
   });
 
   it('correctly computes completion percentage using executable steps as denominator', () => {
-    // Complete Step 1 and Step 2 of the 14-step track (which has 11 executable steps: Steps 1-10 + Step 14)
+    // Complete Step 1 and Step 2 of the 14-step track
     const progress: PersistedProgressV2 = {
       ...emptyPersistedV2(),
       labs: {
@@ -108,12 +108,12 @@ describe('computePathProgress', () => {
 
     const summary = computePathProgress(kubernetesLocalLabTrack, progress, defaultRegistry);
 
-    expect(summary.executableSteps).toBe(13);
-    expect(summary.plannedSteps).toBe(1);
-    expect(summary.totalPlannedActivities).toBe(2);
+    expect(summary.executableSteps).toBe(14);
+    expect(summary.plannedSteps).toBe(0);
+    expect(summary.totalPlannedActivities).toBe(0);
     expect(summary.completedSteps).toBe(2);
-    // 2 / 13 = 15%
-    expect(summary.percentComplete).toBe(15);
+    // 2 / 14 = 14%
+    expect(summary.percentComplete).toBe(14);
     expect(summary.isCompleted).toBe(false);
 
     // Step 1 and 2 completed
@@ -129,7 +129,7 @@ describe('computePathProgress', () => {
     expect(summary.nextRecommendedStep?.rationale.reason).toBe('first-available');
   });
 
-  it('marks path as completed and emits nextRecommendedStep = undefined when all 13 executable steps complete', () => {
+  it('marks path as completed and emits nextRecommendedStep = undefined when all 14 executable steps complete', () => {
     const liveLabs = [
       'k8s-lab-01-local-env-setup',
       'k8s-lab-02-kubectl-fundamentals',
@@ -143,7 +143,8 @@ describe('computePathProgress', () => {
       'k8s-lab-10-scheduling-and-nodes',
       'k8s-lab-11-rbac-and-serviceaccounts',
       'k8s-lab-12-ingress-and-routing',
-      'deployment-rollout-simulator',
+      'k8s-lab-13-troubleshooting-observability',
+      'k8s-lab-14-helm-workflows',
     ];
 
     const progress: PersistedProgressV2 = {
@@ -162,8 +163,8 @@ describe('computePathProgress', () => {
 
     const summary = computePathProgress(kubernetesLocalLabTrack, progress, defaultRegistry);
 
-    expect(summary.completedSteps).toBe(13);
-    expect(summary.executableSteps).toBe(13);
+    expect(summary.completedSteps).toBe(14);
+    expect(summary.executableSteps).toBe(14);
     expect(summary.percentComplete).toBe(100);
     expect(summary.isCompleted).toBe(true);
     expect(summary.nextRecommendedStep).toBeUndefined();
@@ -333,31 +334,84 @@ describe('computePathProgress', () => {
   });
 
   describe('mixed executable and planned activities regression suite', () => {
-    it('1. keeps a step with an executable simulation and a planned local lab executable', () => {
-      const summary = computePathProgress(kubernetesLocalLabTrack, emptyPersistedV2(), defaultRegistry);
-      const step14 = summary.stepStatesById.get('step-14-helm-workflows');
+    const mockMixedPath: LearningPath = {
+      id: 'mock-mixed-path',
+      title: 'Mock Mixed Path',
+      description: 'Path for mixed executable and planned activities',
+      domainId: 'kubernetes-fundamentals',
+      modules: [
+        {
+          id: 'mod-1',
+          title: 'Module 1',
+          description: 'Module with mixed activities',
+          steps: [
+            {
+              id: 'step-exec-only',
+              title: 'Executable Step',
+              conceptId: 'what-is-kubernetes',
+              labId: 'k8s-lab-01-local-env-setup',
+            },
+            {
+              id: 'step-planned-only',
+              title: 'Planned Step',
+              conceptId: 'what-is-kubernetes',
+              prerequisites: ['step-exec-only'],
+              plannedActivities: [
+                {
+                  id: 'future-lab',
+                  kind: 'local-lab',
+                  title: 'Future Lab',
+                  summary: 'Coming soon',
+                  status: 'planned',
+                },
+              ],
+            },
+            {
+              id: 'step-mixed',
+              title: 'Mixed Step',
+              conceptId: 'rolling-updates',
+              labId: 'deployment-rollout-simulator',
+              prerequisites: ['step-exec-only'],
+              plannedActivities: [
+                {
+                  id: 'future-helm-lab',
+                  kind: 'local-lab',
+                  title: 'Future Helm Lab',
+                  summary: 'Coming soon',
+                  status: 'planned',
+                },
+              ],
+            },
+          ],
+        },
+      ],
+    };
 
-      expect(step14).toBeDefined();
-      expect(step14?.executable).toBe(true);
-      expect(step14?.step.labId).toBe('deployment-rollout-simulator');
-      expect(step14?.resolved.lab?.id).toBe('deployment-rollout-simulator');
+    it('1. keeps a step with an executable simulation and a planned local lab executable', () => {
+      const summary = computePathProgress(mockMixedPath, emptyPersistedV2(), defaultRegistry);
+      const stepMixed = summary.stepStatesById.get('step-mixed');
+
+      expect(stepMixed).toBeDefined();
+      expect(stepMixed?.executable).toBe(true);
+      expect(stepMixed?.step.labId).toBe('deployment-rollout-simulator');
+      expect(stepMixed?.resolved.lab?.id).toBe('deployment-rollout-simulator');
     });
 
     it('2. keeps planned activities separately marked as planned', () => {
-      const summary = computePathProgress(kubernetesLocalLabTrack, emptyPersistedV2(), defaultRegistry);
-      const step14 = summary.stepStatesById.get('step-14-helm-workflows');
+      const summary = computePathProgress(mockMixedPath, emptyPersistedV2(), defaultRegistry);
+      const stepMixed = summary.stepStatesById.get('step-mixed');
 
-      expect(step14?.hasPlannedActivities).toBe(true);
-      expect(step14?.plannedActivities).toHaveLength(1);
-      expect(step14?.plannedActivities[0]?.id).toBe('k8s-lab-14-helm-workflows');
-      expect(step14?.plannedActivities[0]?.status).toBe('planned');
+      expect(stepMixed?.hasPlannedActivities).toBe(true);
+      expect(stepMixed?.plannedActivities).toHaveLength(1);
+      expect(stepMixed?.plannedActivities[0]?.id).toBe('future-helm-lab');
+      expect(stepMixed?.plannedActivities[0]?.status).toBe('planned');
     });
 
     it('3. contributes correctly to the completion denominator', () => {
-      const summary = computePathProgress(kubernetesLocalLabTrack, emptyPersistedV2(), defaultRegistry);
+      const summary = computePathProgress(mockMixedPath, emptyPersistedV2(), defaultRegistry);
 
-      expect(summary.totalSteps).toBe(14);
-      expect(summary.executableSteps).toBe(13);
+      expect(summary.totalSteps).toBe(3);
+      expect(summary.executableSteps).toBe(2);
       expect(summary.plannedSteps).toBe(1);
       expect(summary.totalPlannedActivities).toBe(2);
     });
@@ -374,14 +428,14 @@ describe('computePathProgress', () => {
         },
       };
 
-      const summary = computePathProgress(kubernetesLocalLabTrack, progress, defaultRegistry);
-      const step14 = summary.stepStatesById.get('step-14-helm-workflows');
+      const summary = computePathProgress(mockMixedPath, progress, defaultRegistry);
+      const stepMixed = summary.stepStatesById.get('step-mixed');
 
-      expect(step14?.isCompleted).toBe(true);
-      expect(step14?.status).toBe('completed');
+      expect(stepMixed?.isCompleted).toBe(true);
+      expect(stepMixed?.status).toBe('completed');
       expect(summary.completedSteps).toBe(1);
-      // 1 / 13 = 8%
-      expect(summary.percentComplete).toBe(8);
+      // 1 / 2 = 50%
+      expect(summary.percentComplete).toBe(50);
     });
 
     it('5. cannot infer planned activity completion from simulation completion', () => {
@@ -396,67 +450,43 @@ describe('computePathProgress', () => {
         },
       };
 
-      const summary = computePathProgress(kubernetesLocalLabTrack, progress, defaultRegistry);
-      const step14 = summary.stepStatesById.get('step-14-helm-workflows');
+      const summary = computePathProgress(mockMixedPath, progress, defaultRegistry);
+      const stepMixed = summary.stepStatesById.get('step-mixed');
 
       // The step's planned activity is never marked completed
-      expect(step14?.plannedActivities[0]?.status).toBe('planned');
+      expect(stepMixed?.plannedActivities[0]?.status).toBe('planned');
 
-      // Steps containing only planned activities (e.g. Step 13) cannot be completed
-      const step13 = summary.stepStatesById.get('step-13-troubleshooting-observability');
-      expect(step13?.isCompleted).toBe(false);
-      expect(step13?.executable).toBe(false);
+      // Steps containing only planned activities cannot be completed
+      const stepPlanned = summary.stepStatesById.get('step-planned-only');
+      expect(stepPlanned?.isCompleted).toBe(false);
+      expect(stepPlanned?.executable).toBe(false);
     });
 
     it('6. keeps steps containing only planned activities excluded from executable progress', () => {
-      const summary = computePathProgress(kubernetesLocalLabTrack, emptyPersistedV2(), defaultRegistry);
-      const plannedOnlySteps = [
-        'step-13-troubleshooting-observability',
-      ];
-
-      for (const stepId of plannedOnlySteps) {
-        const stepState = summary.stepStatesById.get(stepId);
-        expect(stepState).toBeDefined();
-        expect(stepState?.executable).toBe(false);
-        expect(stepState?.hasPlannedActivities).toBe(true);
-      }
+      const summary = computePathProgress(mockMixedPath, emptyPersistedV2(), defaultRegistry);
+      const stepPlanned = summary.stepStatesById.get('step-planned-only');
+      expect(stepPlanned).toBeDefined();
+      expect(stepPlanned?.executable).toBe(false);
+      expect(stepPlanned?.hasPlannedActivities).toBe(true);
     });
 
     it('7. selects an available executable mixed-activity step in next recommended step selection', () => {
-      // Complete Steps 1 through 12, so Step 14 is the only remaining executable step.
-      const liveLabs = [
-        'k8s-lab-01-local-env-setup',
-        'k8s-lab-02-kubectl-fundamentals',
-        'k8s-lab-03-namespaces-and-pods',
-        'k8s-lab-04-yaml-manifests',
-        'k8s-lab-05-deployments-and-replicasets',
-        'k8s-lab-06-services-and-networking',
-        'k8s-lab-07-configmaps-and-secrets',
-        'k8s-lab-08-storage-pv-pvc-sc',
-        'k8s-lab-09-probes-and-resources',
-        'k8s-lab-10-scheduling-and-nodes',
-        'k8s-lab-11-rbac-and-serviceaccounts',
-        'k8s-lab-12-ingress-and-routing',
-      ];
-
+      // Complete step-exec-only so step-mixed is unlocked and recommended
       const progress: PersistedProgressV2 = {
         ...emptyPersistedV2(),
-        labs: Object.fromEntries(
-          liveLabs.map((labId) => [
-            labId,
-            {
-              labId,
-              status: 'self-completed',
-              taskProgress: {},
-            },
-          ]),
-        ),
+        labs: {
+          'k8s-lab-01-local-env-setup': {
+            labId: 'k8s-lab-01-local-env-setup',
+            status: 'self-completed',
+            taskProgress: {},
+          },
+        },
       };
 
-      const summary = computePathProgress(kubernetesLocalLabTrack, progress, defaultRegistry);
+      const summary = computePathProgress(mockMixedPath, progress, defaultRegistry);
 
       expect(summary.nextRecommendedStep).toBeDefined();
-      expect(summary.nextRecommendedStep?.stepState.step.id).toBe('step-14-helm-workflows');
+      expect(summary.nextRecommendedStep?.stepState.step.id).toBe('step-mixed');
       expect(summary.nextRecommendedStep?.stepState.executable).toBe(true);
       expect(summary.nextRecommendedStep?.rationale.reason).toBe('first-available');
     });

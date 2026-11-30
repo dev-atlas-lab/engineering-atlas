@@ -1,6 +1,6 @@
 # Kubernetes Local Lab Track — Engineering Atlas
 
-**Status:** Partially Implemented — Modules 1 & 2 (Labs 1–6) Implemented in Slice D; Module 3 (Labs 7–10) Implemented in Slice F1; Module 4 (Labs 11–12) Implemented in Slice F2; Module 5 (Labs 13–14) Planned for Slice F3
+**Status:** Fully Implemented — Modules 1–5 (Labs 1–14) Implemented across Slices D, F1, F2 & F3
 **Parent Architecture:** [Learning Experience Architecture](./learning-experience-architecture.md)
 **Local Lab Contract:** [Local Hands-on Lab Engine Specification](./local-lab-spec.md)
 **Practice Contract:** [Practice Engine & Validation Specification](./practice-and-validation-spec.md)
@@ -12,7 +12,7 @@
 
 ### How Should the 14 Local Labs Be Organized?
 
-`src/content/kubernetes-fundamentals/` contains **20 categories** covering architecture, workloads, networking, configuration, pod lifecycle, scheduling, resource management, scaling, deployment strategies, networking internals, ingress, security, storage, and reliability — originally with **19 browser-based simulation labs** and **0 local hands-on labs** prior to Slice D (which adds **6 local hands-on labs** across Modules 1 & 2), Slice F1 (which adds **4 local hands-on labs** across Module 3), and Slice F2 (which adds **2 local hands-on labs** across Module 4).
+`src/content/kubernetes-fundamentals/` contains **20 categories** covering architecture, workloads, networking, configuration, pod lifecycle, scheduling, resource management, scaling, deployment strategies, networking internals, ingress, security, storage, and reliability — originally with **19 browser-based simulation labs** and **0 local hands-on labs** prior to Slice D (which adds **6 local hands-on labs** across Modules 1 & 2), Slice F1 (which adds **4 local hands-on labs** across Module 3), Slice F2 (which adds **2 local hands-on labs** across Module 4), and Slice F3 (which adds **2 local hands-on labs** across Module 5, bringing the track to 100% completion across all 14 labs).
 
 Three organizational options were evaluated:
 
@@ -31,7 +31,7 @@ To avoid environment fragmentation across macOS, Windows (WSL2 / PowerShell), an
 
 - **Primary recommended cluster tool:** **`kind` (Kubernetes IN Docker)** — lightweight, fast multi-node cluster creation on top of Docker, supports multi-node scheduling/taints/topology labs (Lab 10), Ingress port mappings (`80`, `443`) and `NodePort` verification (`30080`) configured in Lab 1, and deterministic clean teardown (`kind delete cluster --name atlas-lab`).
 - **Supported alternative:** **Minikube** — documented as an optional alternative in Lab 1 for learners who already have it installed, noting minor differences (e.g., `minikube addons enable ingress` and single-node defaults).
-- **Namespace isolation discipline:** Labs 2–14 run inside dedicated namespaces (e.g., `atlas-lab-03`, `atlas-lab-05`, `atlas-lab-07` through `atlas-lab-12`) so learners can clean up each lab independently without recreating the entire `kind` cluster between labs.
+- **Namespace isolation discipline:** Labs 2–14 run inside dedicated namespaces (e.g., `atlas-lab-03`, `atlas-lab-05`, `atlas-lab-07` through `atlas-lab-14`) so learners can clean up each lab independently without recreating the entire `kind` cluster between labs.
 - **Image hygiene:** All labs use small, standard, publicly available container images (e.g., `nginx:1.27-alpine`, `busybox:1.36.1`, `registry.k8s.io/e2e-test-images/agnhost`, `hashicorp/http-echo`, `curlimages/curl:8.6.0`) pinned to explicit tags (never `:latest` unless demonstrating `imagePullPolicy` behavior).
 
 ---
@@ -44,13 +44,13 @@ To avoid environment fragmentation across macOS, Windows (WSL2 / PowerShell), an
 | **Module 2: Core Workloads, YAML & Services** | Labs 3–6 | Implemented (Slice D) | Namespaces, Pods, declarative YAML, Deployments/ReplicaSets, Services & DNS |
 | **Module 3: Configuration, Storage & Runtime Reliability** | Labs 7–10 | Implemented (Slice F1) | ConfigMaps/Secrets, PV/PVC/StorageClasses, Probes/Resources/QoS, Scheduling |
 | **Module 4: Security & North-South Traffic** | Labs 11–12 | Implemented (Slice F2) | RBAC & ServiceAccounts, Ingress controller & path/host routing |
-| **Module 5: Operations, Troubleshooting & Packaging** | Labs 13–14 | Planned (Slice F3) | Structured cluster/Pod debugging and Helm release workflows |
+| **Module 5: Operations, Troubleshooting & Packaging** | Labs 13–14 | Implemented (Slice F3) | Structured cluster/Pod debugging and Helm release workflows |
 
 ---
 
 ## 4. Detailed Specification of All 14 Local Labs
 
-> **Implementation status note:** Modules 1 and 2 (Labs 1–6) are **Implemented (Slice D)**, Module 3 (Labs 7–10) is **Implemented (Slice F1)**, and Module 4 (Labs 11–12) is **Implemented (Slice F2)** with full step-by-step `HandsOnLab` manuals, starter YAML manifests, platform variants, verification commands, troubleshooting guides, and cleanup steps. Module 5 (Labs 13–14) remains planned for **Slice F3**. Additional **Paired Browser Practice** drills listed below beyond the existing 9 Slice B pilot practice exercises are deferred to a future practice expansion slice.
+> **Implementation status note:** Modules 1 and 2 (Labs 1–6) are **Implemented (Slice D)**, Module 3 (Labs 7–10) is **Implemented (Slice F1)**, Module 4 (Labs 11–12) is **Implemented (Slice F2)**, and Module 5 (Labs 13–14) is **Implemented (Slice F3)** with full step-by-step `HandsOnLab` manuals, starter YAML manifests, platform variants, verification commands, troubleshooting guides, and cleanup steps. All 14 local labs are now fully implemented and live in the Kubernetes Local Lab Track. Additional **Paired Browser Practice** drills listed below beyond the existing 9 Slice B pilot practice exercises are deferred to a future practice expansion slice.
 
 ---
 
@@ -279,14 +279,14 @@ To avoid environment fragmentation across macOS, Windows (WSL2 / PowerShell), an
 
 ---
 
-### Module 5 — Operations, Troubleshooting & Packaging *(Planned — Slice F3)*
+### Module 5 — Operations, Troubleshooting & Packaging *(Implemented — Slice F3)*
 
-#### Lab 13: Troubleshooting and Observability
-- **Attached Concept:** `kubernetes-fundamentals / storage-operations / storage-observability-and-diagnostics` *(or a dedicated cross-cutting troubleshooting concept if added; attaches cleanly to existing `pod-lifecycle-phases` or `network-troubleshooting-fundamentals` without adding new concepts)* (`labId: k8s-lab-13-troubleshooting-observability`)
+#### Lab 13: Troubleshooting and Observability *(Implemented — Slice F3)*
+- **Attached Concept:** `kubernetes-fundamentals / networking-internals / network-troubleshooting-fundamentals` (`labId: k8s-lab-13-troubleshooting-observability`)
 - **Learning Objectives:**
-  - Apply a repeatable top-down diagnostic workflow (`get` → `describe` → `events` → `logs --previous` → `exec` / ephemeral `kubectl debug`).
-  - Diagnose and repair 4 classic Kubernetes failure modes injected by a single broken starter bundle: `ImagePullBackOff`, `CrashLoopBackOff`, `CreateContainerConfigError`, and a broken Service/DNS path.
-- **Prerequisites:** Labs 3–9; lessons `pod-lifecycle-phases`, `network-troubleshooting-fundamentals`, `pvc-pending-troubleshooting`.
+  - Apply a repeatable top-down diagnostic workflow (`get` → `describe` → `events` → `logs --previous` → ephemeral `curl` testing).
+  - Diagnose and repair 4 classic Kubernetes failure modes injected by a single broken starter bundle in `atlas-lab-13`: `ImagePullBackOff`, `CrashLoopBackOff`, `CreateContainerConfigError`, and an empty Service endpoints selector mismatch (`<none>`).
+- **Prerequisites:** Labs 3–9; lessons `pod-lifecycle-phases`, `network-troubleshooting-fundamentals`.
 - **Required Tools:** `kubectl`, running `atlas-lab` cluster.
 - **Main Practical Tasks:**
   1. Apply a starter "broken application stack" manifest into `atlas-lab-13` containing 4 independent faults.
@@ -297,7 +297,7 @@ To avoid environment fragmentation across macOS, Windows (WSL2 / PowerShell), an
 - **Verification Approach:** Confirm `kubectl get pods -n atlas-lab-13` shows zero failing Pods and `curl` from a temporary test Pod returns `200 OK`.
 - **Cleanup Requirements:** `kubectl delete namespace atlas-lab-13`.
 
-#### Lab 14: Helm and Practical Deployment Workflows
+#### Lab 14: Helm and Practical Deployment Workflows *(Implemented — Slice F3)*
 - **Attached Concept:** `kubernetes-fundamentals / deployment-strategies / rolling-updates` (`labId: k8s-lab-14-helm-workflows`)
 - **Learning Objectives:**
   - Inspect, template, install, upgrade, and roll back a Helm chart against a local cluster.

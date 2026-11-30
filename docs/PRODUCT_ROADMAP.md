@@ -62,8 +62,8 @@ Proposed multi-domain architecture evolving Engineering Atlas along the **Learn 
 | E | Unified progress schema v2 (`PersistedProgressV2` + pure v1→v2 migration), Home "Continue Learning" resume card, weak-area review, client-side JSON Export/Import | Merged (`250572e`, PR #29) |
 | Learning Path | Structured Learning Path Experience connecting content hierarchy with PersistedProgressV2: deterministic 4-tier unit states (`completed`/`in-progress`/`locked`/`available`), honest `viewed` vs. `completed` separation, cycle-safe step prerequisites, next recommended step selector with pedagogical rationale, hero progress stats, and Home/ContinueLearningCard momentum integration | Merged (`0601205`, PR #30) |
 | F1 | Expand Kubernetes Local Lab Track Module 3 (Labs 7–10: ConfigMaps/Secrets, PV/PVC/StorageClasses, Probes & Resources, Scheduling & Node Behavior) | Merged (`054ac78`, PR #31) |
-| F2 | Expand Kubernetes Local Lab Track Module 4 (Labs 11–12: RBAC & ServiceAccounts, Ingress & Traffic Routing) | Complete (Slice F2) |
-| F3 | Expand Kubernetes Local Lab Track Module 5 (Labs 13–14: Troubleshooting & Observability, Helm Workflows) & validate multi-domain reuse (Docker lab upgrade + Azure/AWS CLI/JSON pilot) | Planned |
+| F2 | Expand Kubernetes Local Lab Track Module 4 (Labs 11–12: RBAC & ServiceAccounts, Ingress & Traffic Routing) | Merged (`b8891f1`, PR #32) |
+| F3 | Expand Kubernetes Local Lab Track Module 5 (Labs 13–14: Troubleshooting & Observability, Helm Workflows) | Complete (Slice F3) |
 
 ## Milestone Overview
 

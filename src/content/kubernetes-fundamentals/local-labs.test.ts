@@ -100,7 +100,29 @@ const SLICE_F2_LAB_SPECS = [
   },
 ] as const;
 
-const ALL_LOCAL_LAB_SPECS = [...SLICE_D_LAB_SPECS, ...SLICE_F1_LAB_SPECS, ...SLICE_F2_LAB_SPECS];
+const SLICE_F3_LAB_SPECS = [
+  {
+    labId: 'k8s-lab-13-troubleshooting-observability',
+    conceptId: 'network-troubleshooting-fundamentals',
+    categoryId: 'networking-internals',
+    namespace: 'atlas-lab-13',
+    labPath: '/kubernetes-fundamentals/networking-internals/network-troubleshooting-fundamentals/labs/k8s-lab-13-troubleshooting-observability',
+  },
+  {
+    labId: 'k8s-lab-14-helm-workflows',
+    conceptId: 'rolling-updates',
+    categoryId: 'deployment-strategies',
+    namespace: 'atlas-lab-14',
+    labPath: '/kubernetes-fundamentals/deployment-strategies/rolling-updates/labs/k8s-lab-14-helm-workflows',
+  },
+] as const;
+
+const ALL_LOCAL_LAB_SPECS = [
+  ...SLICE_D_LAB_SPECS,
+  ...SLICE_F1_LAB_SPECS,
+  ...SLICE_F2_LAB_SPECS,
+  ...SLICE_F3_LAB_SPECS,
+];
 
 function collectStrings(value: unknown): string[] {
   if (typeof value === 'string') return [value];
@@ -111,7 +133,7 @@ function collectStrings(value: unknown): string[] {
   return [];
 }
 
-describe('Kubernetes Local Labs 1–12 (Slices D, F1 & F2 — Modules 1–4)', () => {
+describe('Kubernetes Local Labs 1–14 (Slices D, F1, F2 & F3 — Modules 1–5)', () => {
   const loadedByConceptId = new Map<string, LoadedConcept>();
   const labDefById = new Map<string, LabDefinition>();
   const handsOnById = new Map<string, HandsOnLab>();
@@ -137,7 +159,7 @@ describe('Kubernetes Local Labs 1–12 (Slices D, F1 & F2 — Modules 1–4)', (
     });
   });
 
-  it('AC-1: resolves all 12 local lab IDs via findLabLocation with type hands-on and zero registry validation issues', () => {
+  it('AC-1: resolves all 14 local lab IDs via findLabLocation with type hands-on and zero registry validation issues', () => {
     expect(validateRegistry(domains)).toEqual([]);
 
     for (const spec of ALL_LOCAL_LAB_SPECS) {
@@ -151,8 +173,8 @@ describe('Kubernetes Local Labs 1–12 (Slices D, F1 & F2 — Modules 1–4)', (
     }
   });
 
-  it('AC-2: loads the 12 concepts via kubernetesFundamentalsLoaders and assembles labs in metadata order', () => {
-    expect(loadedByConceptId.size).toBe(12);
+  it('AC-2: loads the 14 concepts via kubernetesFundamentalsLoaders and assembles labs in metadata order', () => {
+    expect(loadedByConceptId.size).toBe(14);
 
     const deploymentConcept = loadedByConceptId.get('deployment')!;
     expect(deploymentConcept.labs.map((l) => l.id)).toEqual([
@@ -181,6 +203,18 @@ describe('Kubernetes Local Labs 1–12 (Slices D, F1 & F2 — Modules 1–4)', (
       'k8s-lab-12-ingress-and-routing',
     ]);
     expect(ingressConcept.simulations['ingress-routing-simulator']).toBeDefined();
+
+    const troubleshootingConcept = loadedByConceptId.get('network-troubleshooting-fundamentals')!;
+    expect(troubleshootingConcept.labs.map((l) => l.id)).toEqual([
+      'k8s-lab-13-troubleshooting-observability',
+    ]);
+
+    const rollingUpdatesConcept = loadedByConceptId.get('rolling-updates')!;
+    expect(rollingUpdatesConcept.labs.map((l) => l.id)).toEqual([
+      'deployment-rollout-simulator',
+      'k8s-lab-14-helm-workflows',
+    ]);
+    expect(rollingUpdatesConcept.simulations['deployment-rollout-simulator']).toBeDefined();
   });
 
   it('AC-3: every lab satisfies structural completeness (tasks, commands, outputs, hints, checklists, verification, troubleshooting, cleanup, environment)', () => {
@@ -231,7 +265,7 @@ describe('Kubernetes Local Labs 1–12 (Slices D, F1 & F2 — Modules 1–4)', (
     }
   });
 
-  it('AC-4: Labs 3–12 cleanup deletes their dedicated namespace with destructive: true, Lab 1 deletes the kind cluster, and Lab 10 cleans up node taints, labels, and cordon state', () => {
+  it('AC-4: Labs 3–14 cleanup deletes their dedicated namespace with destructive: true, Lab 1 deletes the kind cluster, and Lab 10 cleans up node taints, labels, and cordon state', () => {
     const lab1 = handsOnById.get('k8s-lab-01-local-env-setup')!;
     const lab1DestructiveDelete = (lab1.cleanupSteps ?? []).find(
       (step) => step.command.includes('kind delete cluster --name atlas-lab') && step.destructive === true,
@@ -258,7 +292,7 @@ describe('Kubernetes Local Labs 1–12 (Slices D, F1 & F2 — Modules 1–4)', (
     expect(uncordonStep, 'Lab 10 uncordon node cleanup').toBeDefined();
   });
 
-  it('AC-5: every image reference in starterFiles and codeBlocks has an explicit version tag (no :latest) and Labs 3–12 starter manifests use their dedicated atlas-lab-0N/10/11/12 namespace', () => {
+  it('AC-5: every image reference in starterFiles and codeBlocks has an explicit version tag (no :latest) and Labs 3–14 starter manifests use their dedicated atlas-lab-0N/10..14 namespace', () => {
     for (const spec of ALL_LOCAL_LAB_SPECS) {
       const content = handsOnById.get(spec.labId)!;
       const allStarterFiles = [
@@ -305,7 +339,7 @@ describe('Kubernetes Local Labs 1–12 (Slices D, F1 & F2 — Modules 1–4)', (
     }
   });
 
-  it('AC-6: Labs 2–12 verify kubectl config current-context and Lab 1 kind-cluster.yaml defines 1 control-plane, 2 workers, and extraPortMappings for 80, 443, and 30080', () => {
+  it('AC-6: Labs 2–14 verify kubectl config current-context and Lab 1 kind-cluster.yaml defines 1 control-plane, 2 workers, and extraPortMappings for 80, 443, and 30080', () => {
     const lab1 = handsOnById.get('k8s-lab-01-local-env-setup')!;
     const kindConfig = (lab1.starterFiles ?? []).find((f) => f.filename === 'kind-cluster.yaml');
     expect(kindConfig, 'Lab 1 kind-cluster.yaml').toBeDefined();
@@ -394,7 +428,7 @@ describe('Kubernetes Local Labs 1–12 (Slices D, F1 & F2 — Modules 1–4)', (
     }
   });
 
-  it('AC-9 (NFR-1 honesty): no authored string in the 12 lab bodies claims automatic verification or grading', () => {
+  it('AC-9 (NFR-1 honesty): no authored string in the 14 lab bodies claims automatic verification or grading', () => {
     const forbiddenPattern = /\bverified\b|automatically (checked|verified)|\bpassed\b/i;
     const allowedNegationPattern = /not automatically (checked|verified)/i;
 
@@ -444,7 +478,7 @@ describe('Kubernetes Local Labs 1–12 (Slices D, F1 & F2 — Modules 1–4)', (
     expect(useProgressStore.getState().labs[lab3.id]?.status).toBe('self-completed');
   });
 
-  it('AC-13: satisfies S-1..S-5 and S-7..S-12 content invariants across Labs 1, 4, 5, 6, 7, 8, 9, 10, 11, and 12', () => {
+  it('AC-13: satisfies S-1..S-5 and S-7..S-14 content invariants across Labs 1, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, and 14', () => {
     // S-1: Lab 5 uses kubernetes.io/change-cause annotation instead of deprecated --record flag in commands
     const lab5 = handsOnById.get('k8s-lab-05-deployments-and-replicasets')!;
     const lab5Strings = collectStrings(labDefById.get('k8s-lab-05-deployments-and-replicasets')).join('\n');
@@ -513,5 +547,23 @@ describe('Kubernetes Local Labs 1–12 (Slices D, F1 & F2 — Modules 1–4)', (
     expect(lab12Strings).toContain('404');
     expect(lab12Strings).toContain('503');
     expect(lab12Strings).toContain('atlas-lab-12');
+
+    // S-13: Lab 13 tests 4 distinct faults (ImagePullBackOff, CrashLoopBackOff, CreateContainerConfigError, broken-svc), --previous logs, and atlas-lab-13
+    const lab13Strings = collectStrings(labDefById.get('k8s-lab-13-troubleshooting-observability')).join('\n');
+    expect(lab13Strings).toContain('ImagePullBackOff');
+    expect(lab13Strings).toContain('CrashLoopBackOff');
+    expect(lab13Strings).toContain('CreateContainerConfigError');
+    expect(lab13Strings).toContain('broken-svc');
+    expect(lab13Strings).toContain('--previous');
+    expect(lab13Strings).toContain('atlas-lab-13');
+
+    // S-14: Lab 14 tests local chart, helm template, helm upgrade --install, helm history, helm rollback, and atlas-lab-14
+    const lab14Strings = collectStrings(labDefById.get('k8s-lab-14-helm-workflows')).join('\n');
+    expect(lab14Strings).toContain('atlas-demo');
+    expect(lab14Strings).toContain('helm template');
+    expect(lab14Strings).toContain('upgrade --install');
+    expect(lab14Strings).toContain('helm history');
+    expect(lab14Strings).toContain('helm rollback');
+    expect(lab14Strings).toContain('atlas-lab-14');
   });
 });
