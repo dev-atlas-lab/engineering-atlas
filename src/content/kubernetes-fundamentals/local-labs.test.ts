@@ -52,6 +52,39 @@ const SLICE_D_LAB_SPECS = [
   },
 ] as const;
 
+const SLICE_F1_LAB_SPECS = [
+  {
+    labId: 'k8s-lab-07-configmaps-and-secrets',
+    conceptId: 'configmaps',
+    categoryId: 'configuration',
+    namespace: 'atlas-lab-07',
+    labPath: '/kubernetes-fundamentals/configuration/configmaps/labs/k8s-lab-07-configmaps-and-secrets',
+  },
+  {
+    labId: 'k8s-lab-08-storage-pv-pvc-sc',
+    conceptId: 'persistent-volume-claims',
+    categoryId: 'storage-fundamentals',
+    namespace: 'atlas-lab-08',
+    labPath: '/kubernetes-fundamentals/storage-fundamentals/persistent-volume-claims/labs/k8s-lab-08-storage-pv-pvc-sc',
+  },
+  {
+    labId: 'k8s-lab-09-probes-and-resources',
+    conceptId: 'readiness-probes',
+    categoryId: 'pod-lifecycle',
+    namespace: 'atlas-lab-09',
+    labPath: '/kubernetes-fundamentals/pod-lifecycle/readiness-probes/labs/k8s-lab-09-probes-and-resources',
+  },
+  {
+    labId: 'k8s-lab-10-scheduling-and-nodes',
+    conceptId: 'taints-and-tolerations',
+    categoryId: 'scheduling',
+    namespace: 'atlas-lab-10',
+    labPath: '/kubernetes-fundamentals/scheduling/taints-and-tolerations/labs/k8s-lab-10-scheduling-and-nodes',
+  },
+] as const;
+
+const ALL_LOCAL_LAB_SPECS = [...SLICE_D_LAB_SPECS, ...SLICE_F1_LAB_SPECS];
+
 function collectStrings(value: unknown): string[] {
   if (typeof value === 'string') return [value];
   if (Array.isArray(value)) return value.flatMap((v) => collectStrings(v));
@@ -61,14 +94,14 @@ function collectStrings(value: unknown): string[] {
   return [];
 }
 
-describe('Kubernetes Local Labs 1–6 (Slice D — Modules 1 & 2)', () => {
+describe('Kubernetes Local Labs 1–10 (Slices D & F1 — Modules 1–3)', () => {
   const loadedByConceptId = new Map<string, LoadedConcept>();
   const labDefById = new Map<string, LabDefinition>();
   const handsOnById = new Map<string, HandsOnLab>();
 
   beforeAll(async () => {
     const loader = createConceptContentLoader(kubernetesFundamentalsLoaders);
-    for (const spec of SLICE_D_LAB_SPECS) {
+    for (const spec of ALL_LOCAL_LAB_SPECS) {
       const loaded = await loader.load(spec.conceptId);
       loadedByConceptId.set(spec.conceptId, loaded);
       const labDef = loaded.labs.find((l) => l.id === spec.labId);
@@ -87,10 +120,10 @@ describe('Kubernetes Local Labs 1–6 (Slice D — Modules 1 & 2)', () => {
     });
   });
 
-  it('AC-1: resolves all 6 local lab IDs via findLabLocation with type hands-on and zero registry validation issues', () => {
+  it('AC-1: resolves all 10 local lab IDs via findLabLocation with type hands-on and zero registry validation issues', () => {
     expect(validateRegistry(domains)).toEqual([]);
 
-    for (const spec of SLICE_D_LAB_SPECS) {
+    for (const spec of ALL_LOCAL_LAB_SPECS) {
       const loc = findLabLocation(spec.labId);
       expect(loc, `findLabLocation(${spec.labId})`).toBeDefined();
       expect(loc?.domain.id).toBe('kubernetes-fundamentals');
@@ -101,8 +134,8 @@ describe('Kubernetes Local Labs 1–6 (Slice D — Modules 1 & 2)', () => {
     }
   });
 
-  it('AC-2: loads the 6 concepts via kubernetesFundamentalsLoaders and assembles labs in metadata order', () => {
-    expect(loadedByConceptId.size).toBe(6);
+  it('AC-2: loads the 10 concepts via kubernetesFundamentalsLoaders and assembles labs in metadata order', () => {
+    expect(loadedByConceptId.size).toBe(10);
 
     const deploymentConcept = loadedByConceptId.get('deployment')!;
     expect(deploymentConcept.labs.map((l) => l.id)).toEqual([
@@ -110,10 +143,17 @@ describe('Kubernetes Local Labs 1–6 (Slice D — Modules 1 & 2)', () => {
       'k8s-lab-05-deployments-and-replicasets',
     ]);
     expect(deploymentConcept.simulations['deployment-scaling-simulator']).toBeDefined();
+
+    const pvcConcept = loadedByConceptId.get('persistent-volume-claims')!;
+    expect(pvcConcept.labs.map((l) => l.id)).toEqual([
+      'pv-pvc-binder-simulator',
+      'k8s-lab-08-storage-pv-pvc-sc',
+    ]);
+    expect(pvcConcept.simulations['pv-pvc-binder-simulator']).toBeDefined();
   });
 
   it('AC-3: every lab satisfies structural completeness (tasks, commands, outputs, hints, checklists, verification, troubleshooting, cleanup, environment)', () => {
-    for (const spec of SLICE_D_LAB_SPECS) {
+    for (const spec of ALL_LOCAL_LAB_SPECS) {
       const lab = labDefById.get(spec.labId)!;
       const content = handsOnById.get(spec.labId)!;
 
@@ -160,14 +200,14 @@ describe('Kubernetes Local Labs 1–6 (Slice D — Modules 1 & 2)', () => {
     }
   });
 
-  it('AC-4: Labs 3–6 cleanup deletes their dedicated namespace with destructive: true, and Lab 1 deletes the atlas-lab kind cluster with destructive: true', () => {
+  it('AC-4: Labs 3–10 cleanup deletes their dedicated namespace with destructive: true, Lab 1 deletes the kind cluster, and Lab 10 cleans up node taints, labels, and cordon state', () => {
     const lab1 = handsOnById.get('k8s-lab-01-local-env-setup')!;
     const lab1DestructiveDelete = (lab1.cleanupSteps ?? []).find(
       (step) => step.command.includes('kind delete cluster --name atlas-lab') && step.destructive === true,
     );
     expect(lab1DestructiveDelete, 'Lab 1 destructive kind delete cluster').toBeDefined();
 
-    for (const spec of SLICE_D_LAB_SPECS) {
+    for (const spec of ALL_LOCAL_LAB_SPECS) {
       if (!('namespace' in spec)) continue;
       const content = handsOnById.get(spec.labId)!;
       const nsDelete = (content.cleanupSteps ?? []).find(
@@ -176,10 +216,19 @@ describe('Kubernetes Local Labs 1–6 (Slice D — Modules 1 & 2)', () => {
       );
       expect(nsDelete, `${spec.labId} destructive delete namespace ${spec.namespace}`).toBeDefined();
     }
+
+    // Lab 10 explicit node cleanup verification
+    const lab10 = handsOnById.get('k8s-lab-10-scheduling-and-nodes')!;
+    const untaintStep = (lab10.cleanupSteps ?? []).find((s) => s.command.includes('taint nodes atlas-lab-worker2 maintenance-'));
+    const unlabelStep = (lab10.cleanupSteps ?? []).find((s) => s.command.includes('label nodes atlas-lab-worker workload-'));
+    const uncordonStep = (lab10.cleanupSteps ?? []).find((s) => s.command.includes('uncordon atlas-lab-worker'));
+    expect(untaintStep, 'Lab 10 untaint node cleanup').toBeDefined();
+    expect(unlabelStep, 'Lab 10 unlabel node cleanup').toBeDefined();
+    expect(uncordonStep, 'Lab 10 uncordon node cleanup').toBeDefined();
   });
 
-  it('AC-5: every image reference in starterFiles and codeBlocks has an explicit version tag (no :latest) and Labs 3–6 starter manifests use their dedicated atlas-lab-0N namespace', () => {
-    for (const spec of SLICE_D_LAB_SPECS) {
+  it('AC-5: every image reference in starterFiles and codeBlocks has an explicit version tag (no :latest) and Labs 3–10 starter manifests use their dedicated atlas-lab-0N/10 namespace', () => {
+    for (const spec of ALL_LOCAL_LAB_SPECS) {
       const content = handsOnById.get(spec.labId)!;
       const allStarterFiles = [
         ...(content.starterFiles ?? []),
@@ -225,7 +274,7 @@ describe('Kubernetes Local Labs 1–6 (Slice D — Modules 1 & 2)', () => {
     }
   });
 
-  it('AC-6: Labs 2–6 verify kubectl config current-context and Lab 1 kind-cluster.yaml defines 1 control-plane, 2 workers, and extraPortMappings for 80, 443, and 30080', () => {
+  it('AC-6: Labs 2–10 verify kubectl config current-context and Lab 1 kind-cluster.yaml defines 1 control-plane, 2 workers, and extraPortMappings for 80, 443, and 30080', () => {
     const lab1 = handsOnById.get('k8s-lab-01-local-env-setup')!;
     const kindConfig = (lab1.starterFiles ?? []).find((f) => f.filename === 'kind-cluster.yaml');
     expect(kindConfig, 'Lab 1 kind-cluster.yaml').toBeDefined();
@@ -239,7 +288,7 @@ describe('Kubernetes Local Labs 1–6 (Slice D — Modules 1 & 2)', () => {
     expect(yaml).toMatch(/containerPort:\s*443\b/);
     expect(yaml).toMatch(/containerPort:\s*30080\b/);
 
-    for (const spec of SLICE_D_LAB_SPECS.slice(1)) {
+    for (const spec of ALL_LOCAL_LAB_SPECS.slice(1)) {
       const content = handsOnById.get(spec.labId)!;
       const allCommands = [
         ...content.environment.map((e) => e.verifyCommand),
@@ -258,7 +307,7 @@ describe('Kubernetes Local Labs 1–6 (Slice D — Modules 1 & 2)', () => {
   it('AC-7: every command using bash-specific syntax (grep, $(, <<, export , rm ) sets platform: bash and provides a PowerShell variant', () => {
     const bashSpecificPattern = /\bgrep\b|\$\(|<<|\bexport\s+|(?:^|[;&|]\s*)rm\s+/;
 
-    for (const spec of SLICE_D_LAB_SPECS) {
+    for (const spec of ALL_LOCAL_LAB_SPECS) {
       const content = handsOnById.get(spec.labId)!;
       const allCommandBlocks = content.tasks.flatMap((t) => [
         ...(t.commands ?? []),
@@ -278,7 +327,7 @@ describe('Kubernetes Local Labs 1–6 (Slice D — Modules 1 & 2)', () => {
   });
 
   it('AC-8 (NFR-6): enforces unique React list keys within each lab', () => {
-    for (const spec of SLICE_D_LAB_SPECS) {
+    for (const spec of ALL_LOCAL_LAB_SPECS) {
       const lab = labDefById.get(spec.labId)!;
       const content = handsOnById.get(spec.labId)!;
 
@@ -314,11 +363,11 @@ describe('Kubernetes Local Labs 1–6 (Slice D — Modules 1 & 2)', () => {
     }
   });
 
-  it('AC-9 (NFR-1 honesty): no authored string in the 6 lab bodies claims automatic verification or grading', () => {
+  it('AC-9 (NFR-1 honesty): no authored string in the 10 lab bodies claims automatic verification or grading', () => {
     const forbiddenPattern = /\bverified\b|automatically (checked|verified)|\bpassed\b/i;
     const allowedNegationPattern = /not automatically (checked|verified)/i;
 
-    for (const spec of SLICE_D_LAB_SPECS) {
+    for (const spec of ALL_LOCAL_LAB_SPECS) {
       const lab = labDefById.get(spec.labId)!;
       const allStrings = collectStrings(lab);
 
@@ -364,7 +413,7 @@ describe('Kubernetes Local Labs 1–6 (Slice D — Modules 1 & 2)', () => {
     expect(useProgressStore.getState().labs[lab3.id]?.status).toBe('self-completed');
   });
 
-  it('AC-13: satisfies S-1..S-5 content invariants across Labs 1, 4, 5, and 6', () => {
+  it('AC-13: satisfies S-1..S-5 and S-7..S-10 content invariants across Labs 1, 4, 5, 6, 7, 8, 9, and 10', () => {
     // S-1: Lab 5 uses kubernetes.io/change-cause annotation instead of deprecated --record flag in commands
     const lab5 = handsOnById.get('k8s-lab-05-deployments-and-replicasets')!;
     const lab5Strings = collectStrings(labDefById.get('k8s-lab-05-deployments-and-replicasets')).join('\n');
@@ -391,5 +440,30 @@ describe('Kubernetes Local Labs 1–6 (Slice D — Modules 1 & 2)', () => {
     // S-5: Lab 1 mentions version skew
     const lab1Strings = collectStrings(labDefById.get('k8s-lab-01-local-env-setup')).join('\n');
     expect(lab1Strings).toMatch(/version skew|\+-1|±1/i);
+
+    // S-7: Lab 7 tests live volume update vs static env vars, and uses dedicated atlas-lab-07
+    const lab7Strings = collectStrings(labDefById.get('k8s-lab-07-configmaps-and-secrets')).join('\n');
+    expect(lab7Strings).toContain('atlas-lab-07');
+    expect(lab7Strings).toMatch(/volume/i);
+    expect(lab7Strings).toMatch(/env/i);
+
+    // S-8: Lab 8 tests WaitForFirstConsumer, verifies data survives pod recreation, and preserves pv-pvc-binder-simulator
+    const lab8Strings = collectStrings(labDefById.get('k8s-lab-08-storage-pv-pvc-sc')).join('\n');
+    expect(lab8Strings).toContain('WaitForFirstConsumer');
+    expect(lab8Strings).toContain('atlas-lab-08');
+
+    // S-9: Lab 9 tests readiness vs liveness decoupling, QoS classes, and OOMKilled exit code 137
+    const lab9Strings = collectStrings(labDefById.get('k8s-lab-09-probes-and-resources')).join('\n');
+    expect(lab9Strings).toContain('137');
+    expect(lab9Strings).toContain('OOMKilled');
+    expect(lab9Strings).toContain('Guaranteed');
+    expect(lab9Strings).toContain('Burstable');
+    expect(lab9Strings).toContain('BestEffort');
+
+    // S-10: Lab 10 tests node placement, taints/tolerations, cordon, and complete node cleanup
+    const lab10Strings = collectStrings(labDefById.get('k8s-lab-10-scheduling-and-nodes')).join('\n');
+    expect(lab10Strings).toContain('NoSchedule');
+    expect(lab10Strings).toContain('cordon');
+    expect(lab10Strings).toContain('uncordon');
   });
 });

@@ -21,7 +21,7 @@ describe('LearningPath registry and pilot track', () => {
     expect(validateLearningPaths(learningPaths, defaultRegistry)).toEqual([]);
   });
 
-  it('organizes the pilot track into 5 ordered modules with live local labs on Steps 1–6 and planned activities on Steps 7–14', () => {
+  it('organizes the pilot track into 5 ordered modules with live local labs on Steps 1–10 and planned activities on Steps 11–14', () => {
     expect(kubernetesLocalLabTrack.modules).toHaveLength(5);
     const allSteps = kubernetesLocalLabTrack.modules.flatMap((m) => m.steps);
     expect(allSteps).toHaveLength(14);
@@ -63,9 +63,29 @@ describe('LearningPath registry and pilot track', () => {
         labId: 'k8s-lab-06-services-and-networking',
         labPath: '/kubernetes-fundamentals/networking/service/labs/k8s-lab-06-services-and-networking',
       },
+      {
+        stepId: 'step-07-configmaps-and-secrets',
+        labId: 'k8s-lab-07-configmaps-and-secrets',
+        labPath: '/kubernetes-fundamentals/configuration/configmaps/labs/k8s-lab-07-configmaps-and-secrets',
+      },
+      {
+        stepId: 'step-08-storage-pv-pvc-sc',
+        labId: 'k8s-lab-08-storage-pv-pvc-sc',
+        labPath: '/kubernetes-fundamentals/storage-fundamentals/persistent-volume-claims/labs/k8s-lab-08-storage-pv-pvc-sc',
+      },
+      {
+        stepId: 'step-09-probes-and-resources',
+        labId: 'k8s-lab-09-probes-and-resources',
+        labPath: '/kubernetes-fundamentals/pod-lifecycle/readiness-probes/labs/k8s-lab-09-probes-and-resources',
+      },
+      {
+        stepId: 'step-10-scheduling-and-nodes',
+        labId: 'k8s-lab-10-scheduling-and-nodes',
+        labPath: '/kubernetes-fundamentals/scheduling/taints-and-tolerations/labs/k8s-lab-10-scheduling-and-nodes',
+      },
     ];
 
-    for (let i = 0; i < 6; i++) {
+    for (let i = 0; i < 10; i++) {
       const step = allSteps[i]!;
       const expected = expectedLiveLabs[i]!;
       const resolved = resolvePathStep(step, defaultRegistry);
@@ -87,9 +107,20 @@ describe('LearningPath registry and pilot track', () => {
       },
     ]);
 
-    // Steps 7–14 (Modules 3–5) retain 1 planned activity each (8 total)
+    // Step 8 preserves PV / PVC Binding Simulator via step.activityRefs alongside Lab 8
+    const step8 = allSteps[7]!;
+    expect(step8.activityRefs).toEqual([
+      {
+        kind: 'lab',
+        id: 'pv-pvc-binder-simulator',
+        title: 'PV / PVC Binding Simulator',
+        conceptId: 'persistent-volume-claims',
+      },
+    ]);
+
+    // Steps 11–14 (Modules 4–5) retain 1 planned activity each (4 total)
     let totalPlanned = 0;
-    for (let i = 6; i < 14; i++) {
+    for (let i = 10; i < 14; i++) {
       const step = allSteps[i]!;
       const resolved = resolvePathStep(step, defaultRegistry);
       expect(resolved.plannedActivities, step.id).toHaveLength(1);
@@ -98,7 +129,7 @@ describe('LearningPath registry and pilot track', () => {
       }
       totalPlanned += resolved.plannedActivities.length;
     }
-    expect(totalPlanned).toBe(8);
+    expect(totalPlanned).toBe(4);
   });
 
   it('wires explicit step prerequisites across all 14 steps matching architectural specification', () => {

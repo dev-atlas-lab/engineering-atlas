@@ -12,9 +12,9 @@ describe('computePathProgress', () => {
 
     expect(summary.pathId).toBe('kubernetes-local-lab-track');
     expect(summary.totalSteps).toBe(14);
-    expect(summary.executableSteps).toBe(7);
-    expect(summary.plannedSteps).toBe(7);
-    expect(summary.totalPlannedActivities).toBe(8);
+    expect(summary.executableSteps).toBe(11);
+    expect(summary.plannedSteps).toBe(3);
+    expect(summary.totalPlannedActivities).toBe(4);
     expect(summary.completedSteps).toBe(0);
     expect(summary.inProgressSteps).toBe(0);
     expect(summary.percentComplete).toBe(0);
@@ -89,7 +89,7 @@ describe('computePathProgress', () => {
   });
 
   it('correctly computes completion percentage using executable steps as denominator', () => {
-    // Complete Step 1 and Step 2 of the 14-step track (which has 7 executable steps: Steps 1-6 + Step 14)
+    // Complete Step 1 and Step 2 of the 14-step track (which has 11 executable steps: Steps 1-10 + Step 14)
     const progress: PersistedProgressV2 = {
       ...emptyPersistedV2(),
       labs: {
@@ -108,12 +108,12 @@ describe('computePathProgress', () => {
 
     const summary = computePathProgress(kubernetesLocalLabTrack, progress, defaultRegistry);
 
-    expect(summary.executableSteps).toBe(7);
-    expect(summary.plannedSteps).toBe(7);
-    expect(summary.totalPlannedActivities).toBe(8);
+    expect(summary.executableSteps).toBe(11);
+    expect(summary.plannedSteps).toBe(3);
+    expect(summary.totalPlannedActivities).toBe(4);
     expect(summary.completedSteps).toBe(2);
-    // 2 / 7 = 29%
-    expect(summary.percentComplete).toBe(29);
+    // 2 / 11 = 18%
+    expect(summary.percentComplete).toBe(18);
     expect(summary.isCompleted).toBe(false);
 
     // Step 1 and 2 completed
@@ -129,7 +129,7 @@ describe('computePathProgress', () => {
     expect(summary.nextRecommendedStep?.rationale.reason).toBe('first-available');
   });
 
-  it('marks path as completed and emits nextRecommendedStep = undefined when all 7 executable steps complete', () => {
+  it('marks path as completed and emits nextRecommendedStep = undefined when all 11 executable steps complete', () => {
     const liveLabs = [
       'k8s-lab-01-local-env-setup',
       'k8s-lab-02-kubectl-fundamentals',
@@ -137,6 +137,10 @@ describe('computePathProgress', () => {
       'k8s-lab-04-yaml-manifests',
       'k8s-lab-05-deployments-and-replicasets',
       'k8s-lab-06-services-and-networking',
+      'k8s-lab-07-configmaps-and-secrets',
+      'k8s-lab-08-storage-pv-pvc-sc',
+      'k8s-lab-09-probes-and-resources',
+      'k8s-lab-10-scheduling-and-nodes',
       'deployment-rollout-simulator',
     ];
 
@@ -156,8 +160,8 @@ describe('computePathProgress', () => {
 
     const summary = computePathProgress(kubernetesLocalLabTrack, progress, defaultRegistry);
 
-    expect(summary.completedSteps).toBe(7);
-    expect(summary.executableSteps).toBe(7);
+    expect(summary.completedSteps).toBe(11);
+    expect(summary.executableSteps).toBe(11);
     expect(summary.percentComplete).toBe(100);
     expect(summary.isCompleted).toBe(true);
     expect(summary.nextRecommendedStep).toBeUndefined();
@@ -351,9 +355,9 @@ describe('computePathProgress', () => {
       const summary = computePathProgress(kubernetesLocalLabTrack, emptyPersistedV2(), defaultRegistry);
 
       expect(summary.totalSteps).toBe(14);
-      expect(summary.executableSteps).toBe(7);
-      expect(summary.plannedSteps).toBe(7);
-      expect(summary.totalPlannedActivities).toBe(8);
+      expect(summary.executableSteps).toBe(11);
+      expect(summary.plannedSteps).toBe(3);
+      expect(summary.totalPlannedActivities).toBe(4);
     });
 
     it('4. completing the simulation updates step progress according to existing completion semantics', () => {
@@ -374,8 +378,8 @@ describe('computePathProgress', () => {
       expect(step14?.isCompleted).toBe(true);
       expect(step14?.status).toBe('completed');
       expect(summary.completedSteps).toBe(1);
-      // 1 / 7 = 14%
-      expect(summary.percentComplete).toBe(14);
+      // 1 / 11 = 9%
+      expect(summary.percentComplete).toBe(9);
     });
 
     it('5. cannot infer planned activity completion from simulation completion', () => {
@@ -396,19 +400,15 @@ describe('computePathProgress', () => {
       // The step's planned activity is never marked completed
       expect(step14?.plannedActivities[0]?.status).toBe('planned');
 
-      // Steps containing only planned activities (e.g. Step 7) cannot be completed
-      const step7 = summary.stepStatesById.get('step-07-configmaps-and-secrets');
-      expect(step7?.isCompleted).toBe(false);
-      expect(step7?.executable).toBe(false);
+      // Steps containing only planned activities (e.g. Step 11) cannot be completed
+      const step11 = summary.stepStatesById.get('step-11-rbac-and-serviceaccounts');
+      expect(step11?.isCompleted).toBe(false);
+      expect(step11?.executable).toBe(false);
     });
 
     it('6. keeps steps containing only planned activities excluded from executable progress', () => {
       const summary = computePathProgress(kubernetesLocalLabTrack, emptyPersistedV2(), defaultRegistry);
       const plannedOnlySteps = [
-        'step-07-configmaps-and-secrets',
-        'step-08-storage-pv-pvc-sc',
-        'step-09-probes-and-resources',
-        'step-10-scheduling-and-nodes',
         'step-11-rbac-and-serviceaccounts',
         'step-12-ingress-and-routing',
         'step-13-troubleshooting-observability',
@@ -423,7 +423,7 @@ describe('computePathProgress', () => {
     });
 
     it('7. selects an available executable mixed-activity step in next recommended step selection', () => {
-      // Complete Steps 1 through 6, so Step 14 is the only remaining executable step.
+      // Complete Steps 1 through 10, so Step 14 is the only remaining executable step.
       const liveLabs = [
         'k8s-lab-01-local-env-setup',
         'k8s-lab-02-kubectl-fundamentals',
@@ -431,6 +431,10 @@ describe('computePathProgress', () => {
         'k8s-lab-04-yaml-manifests',
         'k8s-lab-05-deployments-and-replicasets',
         'k8s-lab-06-services-and-networking',
+        'k8s-lab-07-configmaps-and-secrets',
+        'k8s-lab-08-storage-pv-pvc-sc',
+        'k8s-lab-09-probes-and-resources',
+        'k8s-lab-10-scheduling-and-nodes',
       ];
 
       const progress: PersistedProgressV2 = {

@@ -90,6 +90,9 @@ export const configMaps: ConceptMeta = {
   lessons: [
     { id: 'configmaps-overview', title: 'Configuration, Decoupled From Images', kind: 'concept' },
   ],
+  labs: [
+    { id: 'k8s-lab-07-configmaps-and-secrets', title: 'Lab 7: ConfigMaps and Secrets', type: 'hands-on' },
+  ],
 };
 
 export const secrets: ConceptMeta = {

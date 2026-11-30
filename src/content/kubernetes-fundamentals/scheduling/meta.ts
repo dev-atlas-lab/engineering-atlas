@@ -92,6 +92,9 @@ export const taintsAndTolerations: ConceptMeta = {
     { id: 'the-three-effects', title: 'NoSchedule, PreferNoSchedule, NoExecute', kind: 'concept' },
     { id: 'automatic-taints', title: 'Automatic Taints for Node Conditions', kind: 'concept' },
   ],
+  labs: [
+    { id: 'k8s-lab-10-scheduling-and-nodes', title: 'Lab 10: Scheduling and Node Behavior', type: 'hands-on' },
+  ],
 };
 
 export const priorityClasses: ConceptMeta = {

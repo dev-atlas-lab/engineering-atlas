@@ -101,13 +101,14 @@ export const persistentVolumeClaims: ConceptMeta = {
   ],
   prerequisites: ['persistent-volumes'],
   relatedConcepts: ['persistent-volumes', 'storageclass'],
-  estimatedMinutes: 15,
+  estimatedMinutes: 40,
   lessons: [
-    { id: 'what-a-pvc-is', title: 'A Request, Not an Allocation', kind: 'concept' },
+    { id: 'what-a-pvc-is', title: 'What a PVC Is', kind: 'concept' },
     { id: 'pvc-pending-reasons', title: 'Why a PVC Stays Pending', kind: 'concept' },
   ],
   labs: [
     { id: 'pv-pvc-binder-simulator', title: 'PV / PVC Binding Simulator', type: 'simulation' },
+    { id: 'k8s-lab-08-storage-pv-pvc-sc', title: 'Lab 8: PersistentVolumes, PVCs, and StorageClasses', type: 'hands-on' },
   ],
 };
 
