@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
+  cloudFundamentalsTrack,
   createLearningPathRegistry,
   findLearningPath,
   findLearningPathsForDomain,
@@ -19,6 +20,23 @@ describe('LearningPath registry and pilot track', () => {
     expect(findLearningPathsForDomain('kubernetes-fundamentals')).toContain(kubernetesLocalLabTrack);
     expect(findLearningPathsForDomain('nonexistent')).toEqual([]);
     expect(validateLearningPaths(learningPaths, defaultRegistry)).toEqual([]);
+  });
+
+  it('registers the Cloud Architecture Practitioner Track with 10 modules, 34 available steps, and zero validation issues', () => {
+    expect(learningPaths.map((p) => p.id)).toContain('cloud-fundamentals-track');
+    expect(findLearningPath('cloud-fundamentals-track')).toBe(cloudFundamentalsTrack);
+    expect(findLearningPathsForDomain('cloud-fundamentals')).toContain(cloudFundamentalsTrack);
+
+    expect(cloudFundamentalsTrack.modules).toHaveLength(10);
+    const allSteps = cloudFundamentalsTrack.modules.flatMap((m) => m.steps);
+    expect(allSteps).toHaveLength(34);
+
+    for (const step of allSteps) {
+      const resolved = resolvePathStep(step, defaultRegistry);
+      expect(resolved.conceptLocation, step.id).toBeDefined();
+      expect(resolved.available, step.id).toBe(true);
+      expect(resolved.plannedActivities).toEqual([]);
+    }
   });
 
   it('organizes the pilot track into 5 ordered modules with live local labs on all 14 steps and zero planned activities', () => {

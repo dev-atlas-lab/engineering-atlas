@@ -20,6 +20,7 @@ const validStatuses = ['available', 'in-development', 'coming-soon'];
 // every other concept is expected to be Coming soon. A status change must be
 // a deliberate edit here, never a side effect.
 const ACTIVE_CONCEPTS = [
+  'what-is-cloud-computing', 'cloud-service-models', 'cloud-deployment-models',
   'regions-and-availability-zones', 'data-centers-and-edge-locations', 'geographic-redundancy-and-data-residency',
   'virtual-machines', 'containers', 'serverless-functions',
   'block-storage', 'object-storage', 'file-storage',
@@ -27,7 +28,7 @@ const ACTIVE_CONCEPTS = [
   'identity-and-authentication', 'authorization-and-policies', 'workload-and-federated-identity',
   'security-fundamentals', 'encryption-and-key-management', 'network-security', 'security-monitoring-and-compliance',
   'load-balancing-fundamentals', 'application-load-balancing', 'network-load-balancing', 'global-traffic-distribution',
-  'auto-scaling', 'high-availability',
+  'auto-scaling', 'high-availability', 'disaster-recovery',
   'observability-fundamentals', 'metrics-and-alerting', 'logging', 'distributed-tracing',
 ];
 
@@ -127,7 +128,7 @@ describe('metadata/content boundary', () => {
 
   it('the eager index graph imports only metadata modules — never a concept content module', () => {
     expect(Object.keys(eagerSources).length).toBeGreaterThan(10);
-    const allowed = /^(\.\.\/types|\.\.\/\.\.\/types|\.\.\/registry|\.\.\/kubernetes-fundamentals|\.\/domain|\.\/meta|\.\/categories\/[\w-]+|\.\/(compute|global-infrastructure|storage|networking|identity-and-access-management|security|load-balancing|scalability-and-reliability|monitoring-and-observability))$/;
+    const allowed = /^(\.\.\/types|\.\.\/\.\.\/types|\.\.\/registry|\.\.\/kubernetes-fundamentals|\.\/domain|\.\/meta|\.\/categories\/[\w-]+|\.\/(cloud-computing-models|compute|global-infrastructure|storage|networking|identity-and-access-management|security|load-balancing|scalability-and-reliability|monitoring-and-observability))$/;
     const offenders: string[] = [];
     for (const [file, source] of Object.entries(eagerSources)) {
       for (const [, specifier] of source.matchAll(/from '([^']+)'/g)) {
