@@ -19,6 +19,9 @@ export const pod: ConceptMeta = {
     { id: 'what-a-pod-is', title: 'What a Pod Is and Why', kind: 'concept' },
     { id: 'pod-lifecycle', title: 'The Pod Lifecycle', kind: 'concept' },
   ],
+  labs: [
+    { id: 'k8s-lab-03-namespaces-and-pods', title: 'Lab 3: Namespaces and Pods', type: 'hands-on' },
+  ],
 };
 
 export const multiContainerPods: ConceptMeta = {
@@ -76,6 +79,7 @@ export const deployment: ConceptMeta = {
   ],
   labs: [
     { id: 'deployment-scaling-simulator', title: 'Deployment Scaling Simulator', type: 'simulation' },
+    { id: 'k8s-lab-05-deployments-and-replicasets', title: 'Lab 5: Deployments and ReplicaSets', type: 'hands-on' },
   ],
 };
 

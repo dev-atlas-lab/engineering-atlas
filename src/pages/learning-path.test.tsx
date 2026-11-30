@@ -39,16 +39,24 @@ describe('LearningPathPage — /paths/:pathId', () => {
       'href',
       '/kubernetes-fundamentals/workloads/pod',
     );
+    expect(screen.getByText(/Lab 1: Local Kubernetes Environment Setup/).closest('a')).toHaveAttribute(
+      'href',
+      '/kubernetes-fundamentals/foundations/what-is-kubernetes/labs/k8s-lab-01-local-env-setup',
+    );
+    expect(screen.getByText('Lab 5: Deployments and ReplicaSets').closest('a')).toHaveAttribute(
+      'href',
+      '/kubernetes-fundamentals/workloads/deployment/labs/k8s-lab-05-deployments-and-replicasets',
+    );
     expect(screen.getByText('Deployment Scaling Simulator').closest('a')).toHaveAttribute(
       'href',
       '/kubernetes-fundamentals/workloads/deployment/labs/deployment-scaling-simulator',
     );
 
-    // Planned local labs are clearly labeled as Planned and are NOT clickable links
+    // Planned local labs (Labs 7–14) are clearly labeled as Planned and are NOT clickable links
     const modulesRegion = screen.getByRole('region', { name: 'Learning path modules' });
     const plannedLabels = within(modulesRegion).getAllByText('Planned');
-    expect(plannedLabels.length).toBe(14);
-    expect(screen.getByText(/Lab 1: Local Kubernetes Environment Setup/).closest('a')).toBeNull();
+    expect(plannedLabels.length).toBe(8);
+    expect(screen.getByText(/Lab 7: ConfigMaps and Secrets/).closest('a')).toBeNull();
 
     // Rendering the path overview must not eagerly download concept content
     expect(podSpy).not.toHaveBeenCalled();

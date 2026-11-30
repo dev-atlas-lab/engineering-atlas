@@ -193,15 +193,15 @@ export function validateLearningPaths(
 
 // --- Pilot LearningPath: Kubernetes Local Lab Track ---------------------
 // Maps the 5-module, 14-step progression from docs/architecture/kubernetes-local-lab-track.md
-// onto existing kubernetes-fundamentals concepts. Only already-implemented concepts
-// and simulation labs are linked as executable; the 14 local hands-on labs are
-// marked honestly as `planned` until authored in Slices D and F.
+// onto existing kubernetes-fundamentals concepts. Modules 1 and 2 (Labs 1–6) are
+// wired to executable local hands-on labs; Modules 3–5 (Labs 7–14) remain
+// honestly marked as `planned` until authored in Slice F.
 
 export const kubernetesLocalLabTrack: LearningPath = {
   id: 'kubernetes-local-lab-track',
   title: 'Kubernetes Local Lab Track',
   description:
-    'A progressive 5-module hands-on journey across Kubernetes fundamentals — linking existing conceptual lessons and simulations today while staging the 14 planned local cluster labs (kind / Minikube, kubectl, YAML, workloads, networking, storage, security, troubleshooting, and Helm).',
+    'A progressive 5-module, 14-lab hands-on journey across Kubernetes fundamentals — combining executable local cluster labs for environment setup, kubectl, YAML, Pods, Deployments, and Services with interactive simulations and upcoming labs for storage, security, troubleshooting, and Helm.',
   domainId: 'kubernetes-fundamentals',
   difficulty: 'beginner',
   estimatedDuration: '10–14 hours',
@@ -222,31 +222,15 @@ export const kubernetesLocalLabTrack: LearningPath = {
           id: 'step-01-local-env-setup',
           title: 'Local Kubernetes Environment Setup',
           conceptId: 'what-is-kubernetes',
+          labId: 'k8s-lab-01-local-env-setup',
           summary: 'Understand the Kubernetes control loop and prepare a local kind (or Minikube) cluster.',
-          plannedActivities: [
-            {
-              id: 'k8s-lab-01-local-env-setup',
-              kind: 'local-lab',
-              title: 'Lab 1: Local Kubernetes Environment Setup (kind / Minikube)',
-              summary: 'Verify Docker, kubectl, and kind; create a local multi-node cluster and inspect kubeconfig context.',
-              status: 'planned',
-            },
-          ],
         },
         {
           id: 'step-02-kubectl-fundamentals',
           title: 'kubectl Fundamentals',
           conceptId: 'kubernetes-api-server',
+          labId: 'k8s-lab-02-kubectl-fundamentals',
           summary: 'Explore the Kubernetes API surface, resource schemas, dry-run output, and event inspection.',
-          plannedActivities: [
-            {
-              id: 'k8s-lab-02-kubectl-fundamentals',
-              kind: 'local-lab',
-              title: 'Lab 2: kubectl Fundamentals',
-              summary: 'Navigate api-resources, explain schemas, jsonpath queries, and client-side dry-run manifests.',
-              status: 'planned',
-            },
-          ],
         },
       ],
     },
@@ -259,45 +243,28 @@ export const kubernetesLocalLabTrack: LearningPath = {
           id: 'step-03-namespaces-and-pods',
           title: 'Namespaces and Pods',
           conceptId: 'pod',
+          labId: 'k8s-lab-03-namespaces-and-pods',
           summary: 'Isolate workloads in Namespaces, inspect single and multi-container Pods, and forward ports.',
-          plannedActivities: [
-            {
-              id: 'k8s-lab-03-namespaces-and-pods',
-              kind: 'local-lab',
-              title: 'Lab 3: Namespaces and Pods',
-              summary: 'Create isolated namespaces, run single and sidecar Pods, stream logs, exec, and port-forward.',
-              status: 'planned',
-            },
-          ],
         },
         {
           id: 'step-04-yaml-manifests',
           title: 'YAML Manifests',
           conceptId: 'yaml-manifests',
+          labId: 'k8s-lab-04-yaml-manifests',
           summary: 'Write declarative Kubernetes YAML, validate with dry-run, diff updates, and query label selectors.',
-          plannedActivities: [
-            {
-              id: 'k8s-lab-04-yaml-manifests',
-              kind: 'local-lab',
-              title: 'Lab 4: YAML Manifests',
-              summary: 'Fix broken manifests, inspect kubectl diff output, and query workloads by label selectors.',
-              status: 'planned',
-            },
-          ],
         },
         {
           id: 'step-05-deployments-and-replicasets',
           title: 'Deployments and ReplicaSets',
           conceptId: 'deployment',
-          labId: 'deployment-scaling-simulator',
+          labId: 'k8s-lab-05-deployments-and-replicasets',
           summary: 'Observe self-healing ReplicaSets, rolling updates, faulty rollout recovery, and rollbacks.',
-          plannedActivities: [
+          activityRefs: [
             {
-              id: 'k8s-lab-05-deployments-and-replicasets',
-              kind: 'local-lab',
-              title: 'Lab 5: Deployments and ReplicaSets',
-              summary: 'Scale replicas, watch self-healing, trigger an intentional bad rollout, and execute rollout undo.',
-              status: 'planned',
+              kind: 'lab',
+              id: 'deployment-scaling-simulator',
+              title: 'Deployment Scaling Simulator',
+              conceptId: 'deployment',
             },
           ],
         },
@@ -305,16 +272,8 @@ export const kubernetesLocalLabTrack: LearningPath = {
           id: 'step-06-services-and-networking',
           title: 'Services and Cluster Networking',
           conceptId: 'service',
+          labId: 'k8s-lab-06-services-and-networking',
           summary: 'Expose Pods via ClusterIP/NodePort Services, verify CoreDNS resolution, and debug EndpointSlices.',
-          plannedActivities: [
-            {
-              id: 'k8s-lab-06-services-and-networking',
-              kind: 'local-lab',
-              title: 'Lab 6: Services and Cluster Networking',
-              summary: 'Verify internal DNS and load balancing across Pods, then repair a selector/targetPort mismatch.',
-              status: 'planned',
-            },
-          ],
         },
       ],
     },

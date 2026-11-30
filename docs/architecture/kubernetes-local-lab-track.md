@@ -1,6 +1,6 @@
 # Kubernetes Local Lab Track — Engineering Atlas
 
-**Status:** Proposed Curriculum & Track Blueprint
+**Status:** Partially Implemented — Modules 1 & 2 (Labs 1–6) Implemented in Slice D; Modules 3–5 (Labs 7–14) Planned for Slice F
 **Parent Architecture:** [Learning Experience Architecture](./learning-experience-architecture.md)
 **Local Lab Contract:** [Local Hands-on Lab Engine Specification](./local-lab-spec.md)
 **Practice Contract:** [Practice Engine & Validation Specification](./practice-and-validation-spec.md)
@@ -12,7 +12,7 @@
 
 ### How Should the 14 Local Labs Be Organized?
 
-`src/content/kubernetes-fundamentals/` already contains **20 categories** covering architecture, workloads, networking, configuration, pod lifecycle, scheduling, resource management, scaling, deployment strategies, networking internals, ingress, security, storage, and reliability — with **19 browser-based simulation labs** and **0 local hands-on labs**.
+`src/content/kubernetes-fundamentals/` contains **20 categories** covering architecture, workloads, networking, configuration, pod lifecycle, scheduling, resource management, scaling, deployment strategies, networking internals, ingress, security, storage, and reliability — originally with **19 browser-based simulation labs** and **0 local hands-on labs** prior to Slice D (which adds **6 local hands-on labs** across Modules 1 & 2).
 
 Three organizational options were evaluated:
 
@@ -29,7 +29,7 @@ Three organizational options were evaluated:
 
 To avoid environment fragmentation across macOS, Windows (WSL2 / PowerShell), and Linux:
 
-- **Primary recommended cluster tool:** **`kind` (Kubernetes IN Docker)** — lightweight, fast multi-node cluster creation on top of Docker, supports multi-node scheduling/taints/topology labs (Lab 10), Ingress port mappings (Lab 12), and deterministic clean teardown (`kind delete cluster --name atlas-lab`).
+- **Primary recommended cluster tool:** **`kind` (Kubernetes IN Docker)** — lightweight, fast multi-node cluster creation on top of Docker, supports multi-node scheduling/taints/topology labs (Lab 10), Ingress port mappings (`80`, `443`) and `NodePort` verification (`30080`) configured in Lab 1, and deterministic clean teardown (`kind delete cluster --name atlas-lab`).
 - **Supported alternative:** **Minikube** — documented as an optional alternative in Lab 1 for learners who already have it installed, noting minor differences (e.g., `minikube addons enable ingress` and single-node defaults).
 - **Namespace isolation discipline:** Labs 2–14 run inside dedicated namespaces (e.g., `atlas-lab-03`, `atlas-lab-05`) so learners can clean up each lab independently without recreating the entire `kind` cluster between labs.
 - **Image hygiene:** All labs use small, standard, publicly available container images (e.g., `nginx:1.27-alpine`, `busybox:1.36`, `registry.k8s.io/e2e-test-images/agnhost`, `hashicorp/http-echo`) pinned to explicit tags (never `:latest` unless demonstrating `imagePullPolicy` behavior).
@@ -40,40 +40,40 @@ To avoid environment fragmentation across macOS, Windows (WSL2 / PowerShell), an
 
 | Module | Labs | Delivery Slice | Core Focus |
 |---|---|---|---|
-| **Module 1: Environment & CLI Foundations** | Labs 1–2 | Slice D (MVP) | Local cluster setup (`kind` / Minikube) and `kubectl` operational fluency |
-| **Module 2: Core Workloads, YAML & Services** | Labs 3–6 | Slice D (MVP) | Namespaces, Pods, declarative YAML, Deployments/ReplicaSets, Services & DNS |
-| **Module 3: Configuration, Storage & Runtime Reliability** | Labs 7–10 | Slice F | ConfigMaps/Secrets, PV/PVC/StorageClasses, Probes/Resources/QoS, Scheduling |
-| **Module 4: Security & North-South Traffic** | Labs 11–12 | Slice F | RBAC & ServiceAccounts, Ingress controller & path/host routing |
-| **Module 5: Operations, Troubleshooting & Packaging** | Labs 13–14 | Slice F | Structured cluster/Pod debugging and Helm release workflows |
+| **Module 1: Environment & CLI Foundations** | Labs 1–2 | Implemented (Slice D) | Local cluster setup (`kind` / Minikube) and `kubectl` operational fluency |
+| **Module 2: Core Workloads, YAML & Services** | Labs 3–6 | Implemented (Slice D) | Namespaces, Pods, declarative YAML, Deployments/ReplicaSets, Services & DNS |
+| **Module 3: Configuration, Storage & Runtime Reliability** | Labs 7–10 | Planned (Slice F) | ConfigMaps/Secrets, PV/PVC/StorageClasses, Probes/Resources/QoS, Scheduling |
+| **Module 4: Security & North-South Traffic** | Labs 11–12 | Planned (Slice F) | RBAC & ServiceAccounts, Ingress controller & path/host routing |
+| **Module 5: Operations, Troubleshooting & Packaging** | Labs 13–14 | Planned (Slice F) | Structured cluster/Pod debugging and Helm release workflows |
 
 ---
 
 ## 4. Detailed Specification of All 14 Local Labs
 
-> **Note:** This section defines the architectural and curricular blueprint for each lab (objectives, concept attachment, prerequisites, tools, tasks, paired browser practice, expected outcomes, verification, and cleanup). Full step-by-step lab manuals and YAML starter files will be authored during Slices D and F.
+> **Implementation status note:** Modules 1 and 2 (Labs 1–6) are **Implemented (Slice D)** with full step-by-step `HandsOnLab` manuals, starter YAML manifests, platform variants, verification commands, troubleshooting guides, and cleanup steps. Modules 3–5 (Labs 7–14) remain planned for **Slice F**. Additional **Paired Browser Practice** drills listed below beyond the existing 9 Slice B pilot practice exercises are deferred to a future practice expansion slice.
 
 ---
 
-### Module 1 — Environment & CLI Foundations *(Slice D MVP)*
+### Module 1 — Environment & CLI Foundations *(Implemented — Slice D)*
 
-#### Lab 1: Local Kubernetes Environment Setup
+#### Lab 1: Local Kubernetes Environment Setup *(Implemented — Slice D)*
 - **Attached Concept:** `kubernetes-fundamentals / foundations / what-is-kubernetes` (`labId: k8s-lab-01-local-env-setup`)
 - **Learning Objectives:**
-  - Verify a working container runtime (Docker Desktop or Docker Engine) and `kubectl` client.
+  - Verify a working container runtime (Docker Desktop or Docker Engine) and `kubectl` client following Kubernetes version skew rules.
   - Create and inspect a local multi-node `kind` cluster (or alternative Minikube cluster).
   - Understand `kubeconfig` contexts so commands never accidentally target a non-local cluster.
 - **Prerequisites:** Basic terminal familiarity; container fundamentals (`cloud-fundamentals / compute / containers`).
-- **Required Tools:** Docker (`24+`), `kubectl` (`1.29+`), `kind` (`0.20+`, primary) *or* Minikube (`1.32+`, optional alternative).
+- **Required Tools (S-5 alignment):** Docker (`24+`), `kubectl` (`1.29+`, observing the Kubernetes `±1` minor version skew policy relative to the cluster API server), `kind` (`0.24+`, primary) *or* Minikube (`1.32+`, optional alternative).
 - **Main Practical Tasks:**
-  1. Run tool verification checks (`docker version`, `kubectl version --client`, `kind version`).
-  2. Download a starter `kind-cluster.yaml` (1 control-plane + 2 worker nodes with host port mappings for future Ingress labs) and create the `atlas-lab` cluster.
+  1. Run tool verification checks (`docker version`, `kubectl version --client`, `kind version`) and confirm `kubectl` meets the Kubernetes `±1` minor version skew policy (**S-5**).
+  2. Download a starter `kind-cluster.yaml` (1 control-plane + 2 worker nodes with `extraPortMappings` for container ports `80`, `443`, and `30080` to support both Lab 6 `NodePort` verification and Lab 12 Ingress routing — **S-3**) and create the `atlas-lab` cluster.
   3. Inspect `kubectl config current-context`, cluster nodes (`kubectl get nodes -o wide`), and system control-plane Pods in `kube-system`.
-- **Paired Browser Practice (YAML / CLI):** CLI command drill for inspecting contexts (`kubectl config get-contexts`, `use-context`) and YAML fill-in-the-blank for a `kind` `Cluster` config.
+- **Paired Browser Practice (YAML / CLI) *(Deferred beyond existing 9 Slice B pilot exercises)*:** CLI command drill for inspecting contexts (`kubectl config get-contexts`, `use-context`) and YAML fill-in-the-blank for a `kind` `Cluster` config.
 - **Expected Outcomes:** `kubectl get nodes` shows 1 `control-plane` and 2 `worker` nodes in `Ready` state; `kube-system` core Pods (`kube-apiserver`, `etcd`, `coredns`) are `Running`.
 - **Verification Approach:** Run `kubectl cluster-info` and `kubectl get nodes`; confirm context equals `kind-atlas-lab` via self-check checklist.
 - **Cleanup Requirements:** Keep the `atlas-lab` cluster running for Labs 2–14, with explicit teardown command (`kind delete cluster --name atlas-lab`) documented for learners finishing early.
 
-#### Lab 2: `kubectl` Fundamentals
+#### Lab 2: `kubectl` Fundamentals *(Implemented — Slice D)*
 - **Attached Concept:** `kubernetes-fundamentals / architecture / kubernetes-api-server` (`labId: k8s-lab-02-kubectl-fundamentals`)
 - **Learning Objectives:**
   - Navigate Kubernetes API resources, shortnames, and schema docs using `kubectl api-resources` and `kubectl explain`.
@@ -86,16 +86,16 @@ To avoid environment fragmentation across macOS, Windows (WSL2 / PowerShell), an
   2. Query cluster nodes and `kube-system` Pods using label selectors (`-l`), custom columns, and `jsonpath`.
   3. Generate starter YAML without mutating the cluster using `--dry-run=client -o yaml`.
   4. Watch live API server events with `kubectl get events -A --sort-by=.metadata.creationTimestamp`.
-- **Paired Browser Practice (YAML / CLI):** CLI command construction drills (`kubectl get`, `-o jsonpath`, `--dry-run=client -o yaml`, `kubectl explain`).
+- **Paired Browser Practice (YAML / CLI) *(Covered in part by existing Slice B pilot exercises; additional drills deferred)*:** CLI command construction drills (`kubectl get`, `-o jsonpath`, `--dry-run=client -o yaml`, `kubectl explain`).
 - **Expected Outcomes:** Learner retrieves targeted fields cleanly, generates valid manifest scaffolds via dry-run, and reads sorted cluster events.
 - **Verification Approach:** Compare `kubectl explain` and `jsonpath` query outputs against expected snippets; self-verify no stray workloads were created in `default`.
 - **Cleanup Requirements:** Remove any temporary generated `.yaml` files created in the local working directory.
 
 ---
 
-### Module 2 — Core Workloads, YAML & Services *(Slice D MVP)*
+### Module 2 — Core Workloads, YAML & Services *(Implemented — Slice D)*
 
-#### Lab 3: Namespaces and Pods
+#### Lab 3: Namespaces and Pods *(Implemented — Slice D)*
 - **Attached Concept:** `kubernetes-fundamentals / workloads / pod` (`labId: k8s-lab-03-namespaces-and-pods`)
 - **Learning Objectives:**
   - Isolate workloads inside a dedicated Namespace and observe cross-namespace visibility.
@@ -108,60 +108,61 @@ To avoid environment fragmentation across macOS, Windows (WSL2 / PowerShell), an
   2. Inspect lifecycle transitions with `kubectl describe pod`, stream logs (`kubectl logs`), and open an interactive check (`kubectl exec`).
   3. Run a 2-container Pod (web container + sidecar utility container) and verify both containers share `localhost` and a shared `emptyDir` volume.
   4. Use `kubectl port-forward` to verify HTTP reachability from the local machine.
-- **Paired Browser Practice (YAML / CLI):** CLI drills for `kubectl logs -c <container>` and `kubectl exec -n <ns> ... -- <cmd>`; debugging drill for targeting the wrong namespace or missing `-c` flag.
+- **Paired Browser Practice (YAML / CLI) *(Covered in part by existing Slice B pilot exercises; additional drills deferred)*:** CLI drills for `kubectl logs -c <container>` and `kubectl exec -n <ns> ... -- <cmd>`; debugging drill for targeting the wrong namespace or missing `-c` flag.
 - **Expected Outcomes:** Both single-container and 2-container Pods reach `Running` (`1/1` and `2/2` Ready); `curl http://localhost:8080` returns the served page.
 - **Verification Approach:** Verify `kubectl get pods -n atlas-lab-03` shows `2/2 Running`, sidecar sees shared volume file, and `curl` returns `200 OK`.
 - **Cleanup Requirements:** `kubectl delete namespace atlas-lab-03`.
 
-#### Lab 4: YAML Manifests
+#### Lab 4: YAML Manifests *(Implemented — Slice D)*
 - **Attached Concept:** `kubernetes-fundamentals / configuration / yaml-manifests` (`labId: k8s-lab-04-yaml-manifests`)
 - **Learning Objectives:**
   - Author, validate, diff, and apply declarative YAML manifests (`apiVersion`, `kind`, `metadata`, `spec`).
   - Understand `kubectl apply` vs. `kubectl create` and how `last-applied-configuration` tracks declarative drift.
-  - Diagnose indentation, schema, and label-selector errors before and during apply.
+  - Diagnose indentation, schema, and label-selector errors before and during apply, and understand why live container `env` updates target a `Deployment` template rather than an immutable bare `Pod`.
 - **Prerequisites:** Lab 3; lessons `kubernetes-objects`, `yaml-manifests`, `declarative-vs-imperative-configuration`, `labels-and-selectors`.
 - **Required Tools:** `kubectl`, running `atlas-lab` cluster.
 - **Main Practical Tasks:**
   1. Inspect starter multi-document YAML containing an intentional schema error and catch it via `kubectl apply --dry-run=server`.
-  2. Fix the manifest, apply it to `atlas-lab-04`, and inspect `kubectl diff -f` before changing a label and container environment variable.
-  3. Query resources by equality and set-based label selectors (`-l app=web,tier in (frontend,edge)`).
-- **Paired Browser Practice (YAML / CLI):** YAML missing-field and incorrect-value exercises (fixing `apiVersion`, `metadata.labels`, container `ports`), plus fill-in-the-blank on `metadata` vs. `spec`.
-- **Expected Outcomes:** Server-side dry-run succeeds cleanly; `kubectl diff` previews exact field changes; label queries return only matching Pods.
-- **Verification Approach:** Confirm applied labels/annotations via `kubectl get pod -n atlas-lab-04 --show-labels` and check declarative update succeeded without recreating via delete.
+  2. Fix the manifest, apply it to `atlas-lab-04`, and inspect `kubectl diff -f` before declaratively updating labels and container `env` on a `Deployment` workload (**S-2 alignment:** bare `Pod` `spec.containers[*].env` fields are immutable after creation, so declarative `env` and label updates with `kubectl diff -f` target a `Deployment`).
+  3. Query resources by equality and set-based label selectors (`-l 'app=web,tier in (frontend,edge)'`).
+- **Paired Browser Practice (YAML / CLI) *(Covered in part by existing Slice B pilot exercises; additional drills deferred)*:** YAML missing-field and incorrect-value exercises (fixing `apiVersion`, `metadata.labels`, container `ports`), plus fill-in-the-blank on `metadata` vs. `spec`.
+- **Expected Outcomes:** Server-side dry-run succeeds cleanly; `kubectl diff -f` previews exact `Deployment` template `env` and label changes; label queries return only matching workloads/Pods.
+- **Verification Approach:** Confirm applied labels/annotations and updated container `env` on the `Deployment` Pods in `atlas-lab-04` without manual delete/recreate errors.
 - **Cleanup Requirements:** `kubectl delete namespace atlas-lab-04`.
 
-#### Lab 5: Deployments and ReplicaSets
+#### Lab 5: Deployments and ReplicaSets *(Implemented — Slice D)*
 - **Attached Concept:** `kubernetes-fundamentals / workloads / deployment` (`labId: k8s-lab-05-deployments-and-replicasets`)
 - **Learning Objectives:**
   - Observe how a Deployment owns ReplicaSets and how ReplicaSets reconcile deleted Pods.
-  - Perform a zero-downtime rolling update, inspect rollout history, and trigger a rollback after a faulty image update.
+  - Perform a zero-downtime rolling update, record change causes via the `kubernetes.io/change-cause` annotation, inspect rollout history, and trigger a rollback after a faulty image update.
   - Scale replicas declaratively and observe `maxSurge` / `maxUnavailable` behavior.
 - **Prerequisites:** Lab 4; lessons `replicaset`, `deployment`, `rolling-updates`, `rollback`.
 - **Required Tools:** `kubectl`, running `atlas-lab` cluster.
 - **Main Practical Tasks:**
   1. Apply a 3-replica Deployment in `atlas-lab-05` and delete one Pod to observe automatic self-healing by the ReplicaSet.
-  2. Update the container image to a new version with `--record` / change-cause annotation and monitor `kubectl rollout status`.
+  2. Update the container image to a new version, annotate the Deployment with `kubernetes.io/change-cause` via `kubectl annotate` (**S-1 alignment:** replaces the deprecated `--record` flag), and monitor `kubectl rollout status`.
   3. Trigger an intentional bad rollout (non-existent image tag), observe stuck ReplicaSet with old Pods still serving, and roll back via `kubectl rollout undo`.
-- **Paired Browser Practice (YAML / CLI):** YAML debugging drill (fixing mismatched `spec.selector.matchLabels` vs. `spec.template.metadata.labels`) and CLI drills for `kubectl rollout status/history/undo`.
-- **Expected Outcomes:** Deleted Pod is replaced immediately; bad update stalls without dropping healthy availability; `rollout undo` restores healthy `3/3` Ready Pods.
+- **Paired Browser Practice (YAML / CLI) *(Covered in part by existing Slice B pilot exercises; additional drills deferred)*:** YAML debugging drill (fixing mismatched `spec.selector.matchLabels` vs. `spec.template.metadata.labels`) and CLI drills for `kubectl rollout status/history/undo`.
+- **Expected Outcomes:** Deleted Pod is replaced immediately; bad update stalls without dropping healthy availability; `rollout undo` restores healthy `3/3` Ready Pods with clear `CHANGE-CAUSE` entries in `kubectl rollout history`.
 - **Verification Approach:** Run `kubectl get deploy,rs,pods -n atlas-lab-05` and `kubectl rollout history deployment/<name> -n atlas-lab-05`; confirm active ReplicaSet matches rolled-back revision.
 - **Cleanup Requirements:** `kubectl delete namespace atlas-lab-05`.
 
-#### Lab 6: Services and Cluster Networking
+#### Lab 6: Services and Cluster Networking *(Implemented — Slice D)*
 - **Attached Concept:** `kubernetes-fundamentals / networking / service` (`labId: k8s-lab-06-services-and-networking`)
 - **Learning Objectives:**
-  - Expose Pods stably via `ClusterIP` and `NodePort` Services and inspect `Endpoints` / `EndpointSlices`.
-  - Verify internal DNS resolution (`<service>.<namespace>.svc.cluster.local`) via CoreDNS from an in-cluster client Pod.
+  - Expose Pods stably via `ClusterIP` and `NodePort` (`30080`) Services and inspect `Endpoints` / `EndpointSlices`.
+  - Verify internal DNS resolution (`<service>.<namespace>.svc.cluster.local`) via CoreDNS from an in-cluster client Pod and understand probabilistic per-connection Service load distribution.
   - Diagnose a broken Service caused by a label-selector or `targetPort` mismatch.
 - **Prerequisites:** Lab 5; lessons `pod-networking`, `service`, `clusterip`, `nodeport`, `coredns`.
-- **Required Tools:** `kubectl`, running `atlas-lab` cluster.
+- **Required Tools:** `kubectl`, `curl`, running `atlas-lab` cluster (with `30080` host port mapping from Lab 1).
 - **Main Practical Tasks:**
   1. Deploy a 2-replica backend Deployment and expose it with a `ClusterIP` Service in `atlas-lab-06`.
-  2. Inspect `kubectl get endpointslices -n atlas-lab-06` and verify traffic load-balances across both Pod IPs from a temporary debug Pod using `nslookup` and `wget`/`curl`.
-  3. Apply a starter broken Service (mismatched selector + wrong `targetPort`), verify empty `Endpoints`, fix the YAML, and re-verify traffic.
-- **Paired Browser Practice (YAML / CLI):** YAML incorrect-value drill fixing `port` vs. `targetPort` vs. `containerPort` and selector mismatch; CLI drill inspecting `endpointslices`.
-- **Expected Outcomes:** CoreDNS resolves the Service FQDN to the `ClusterIP`; `EndpointSlice` lists both healthy Pod IPs; broken Service transitions from 0 endpoints to 2 endpoints after fix.
-- **Verification Approach:** Run `kubectl get svc,endpointslices -n atlas-lab-06` and verify HTTP responses from both backend Pods via client Pod.
+  2. Inspect `kubectl get endpointslices -n atlas-lab-06` and verify traffic reaches backend Pod IPs from a temporary debug Pod using `nslookup` and repeated `wget`/`curl` requests (**S-4 alignment:** `kube-proxy` iptables/IPVS load distribution across `EndpointSlice` Pod IPs is probabilistic per new connection rather than a strict deterministic round-robin sequence).
+  3. Expose or update the Service with an explicit `NodePort` (`nodePort: 30080`) verification step alongside `ClusterIP` (**S-3 alignment:** verified against the `30080` `extraPortMappings` configured in Lab 1's `kind-cluster.yaml`).
+  4. Apply a starter broken Service (mismatched selector + wrong `targetPort`), verify empty `Endpoints`, fix the YAML, and re-verify traffic.
+- **Paired Browser Practice (YAML / CLI) *(Covered in part by existing Slice B pilot exercises; additional drills deferred)*:** YAML incorrect-value drill fixing `port` vs. `targetPort` vs. `containerPort` and selector mismatch; CLI drill inspecting `endpointslices`.
+- **Expected Outcomes:** CoreDNS resolves the Service FQDN to the `ClusterIP`; `EndpointSlice` lists both healthy Pod IPs; `NodePort` `30080` responds cleanly; broken Service transitions from 0 endpoints to 2 endpoints after fix.
+- **Verification Approach:** Run `kubectl get svc,endpointslices -n atlas-lab-06`, verify in-cluster DNS/HTTP responses across repeated requests, and verify `NodePort` `30080` reachability.
 - **Cleanup Requirements:** `kubectl delete namespace atlas-lab-06`.
 
 ---

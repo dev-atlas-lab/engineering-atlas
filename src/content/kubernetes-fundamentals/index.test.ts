@@ -81,6 +81,13 @@ describe('Kubernetes Fundamentals metadata index', () => {
     expect(labIds).toContain('statefulset-storage-simulator');
     expect(labIds).toContain('backup-recovery-simulator');
     expect(labIds).toContain('storage-troubleshooting-lab');
+    // The six Slice D local hands-on labs (Modules 1 & 2) exist.
+    expect(labIds).toContain('k8s-lab-01-local-env-setup');
+    expect(labIds).toContain('k8s-lab-02-kubectl-fundamentals');
+    expect(labIds).toContain('k8s-lab-03-namespaces-and-pods');
+    expect(labIds).toContain('k8s-lab-04-yaml-manifests');
+    expect(labIds).toContain('k8s-lab-05-deployments-and-replicasets');
+    expect(labIds).toContain('k8s-lab-06-services-and-networking');
   });
 
   it('every kubernetes concept id is distinct from every cloud-fundamentals concept id', () => {
