@@ -88,6 +88,11 @@ describe('Kubernetes Fundamentals metadata index', () => {
     expect(labIds).toContain('k8s-lab-04-yaml-manifests');
     expect(labIds).toContain('k8s-lab-05-deployments-and-replicasets');
     expect(labIds).toContain('k8s-lab-06-services-and-networking');
+    // The four Slice F1 local hands-on labs (Module 3) exist.
+    expect(labIds).toContain('k8s-lab-07-configmaps-and-secrets');
+    expect(labIds).toContain('k8s-lab-08-storage-pv-pvc-sc');
+    expect(labIds).toContain('k8s-lab-09-probes-and-resources');
+    expect(labIds).toContain('k8s-lab-10-scheduling-and-nodes');
   });
 
   it('every kubernetes concept id is distinct from every cloud-fundamentals concept id', () => {

@@ -91,6 +91,9 @@ export const readinessProbes: ConceptMeta = {
     { id: 'readiness-and-endpoints', title: 'Readiness Controls Traffic, Not Life', kind: 'concept' },
     { id: 'when-to-pick-readiness', title: 'When to Pick Readiness Over Liveness', kind: 'concept' },
   ],
+  labs: [
+    { id: 'k8s-lab-09-probes-and-resources', title: 'Lab 9: Probes and Resource Management', type: 'hands-on' },
+  ],
 };
 
 export const startupProbes: ConceptMeta = {

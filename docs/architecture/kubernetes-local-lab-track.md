@@ -1,6 +1,6 @@
 # Kubernetes Local Lab Track — Engineering Atlas
 
-**Status:** Partially Implemented — Modules 1 & 2 (Labs 1–6) Implemented in Slice D; Modules 3–5 (Labs 7–14) Planned for Slice F
+**Status:** Partially Implemented — Modules 1 & 2 (Labs 1–6) Implemented in Slice D; Module 3 (Labs 7–10) Implemented in Slice F1; Modules 4–5 (Labs 11–14) Planned for Slice F2
 **Parent Architecture:** [Learning Experience Architecture](./learning-experience-architecture.md)
 **Local Lab Contract:** [Local Hands-on Lab Engine Specification](./local-lab-spec.md)
 **Practice Contract:** [Practice Engine & Validation Specification](./practice-and-validation-spec.md)
@@ -12,7 +12,7 @@
 
 ### How Should the 14 Local Labs Be Organized?
 
-`src/content/kubernetes-fundamentals/` contains **20 categories** covering architecture, workloads, networking, configuration, pod lifecycle, scheduling, resource management, scaling, deployment strategies, networking internals, ingress, security, storage, and reliability — originally with **19 browser-based simulation labs** and **0 local hands-on labs** prior to Slice D (which adds **6 local hands-on labs** across Modules 1 & 2).
+`src/content/kubernetes-fundamentals/` contains **20 categories** covering architecture, workloads, networking, configuration, pod lifecycle, scheduling, resource management, scaling, deployment strategies, networking internals, ingress, security, storage, and reliability — originally with **19 browser-based simulation labs** and **0 local hands-on labs** prior to Slice D (which adds **6 local hands-on labs** across Modules 1 & 2) and Slice F1 (which adds **4 local hands-on labs** across Module 3).
 
 Three organizational options were evaluated:
 
@@ -31,8 +31,8 @@ To avoid environment fragmentation across macOS, Windows (WSL2 / PowerShell), an
 
 - **Primary recommended cluster tool:** **`kind` (Kubernetes IN Docker)** — lightweight, fast multi-node cluster creation on top of Docker, supports multi-node scheduling/taints/topology labs (Lab 10), Ingress port mappings (`80`, `443`) and `NodePort` verification (`30080`) configured in Lab 1, and deterministic clean teardown (`kind delete cluster --name atlas-lab`).
 - **Supported alternative:** **Minikube** — documented as an optional alternative in Lab 1 for learners who already have it installed, noting minor differences (e.g., `minikube addons enable ingress` and single-node defaults).
-- **Namespace isolation discipline:** Labs 2–14 run inside dedicated namespaces (e.g., `atlas-lab-03`, `atlas-lab-05`) so learners can clean up each lab independently without recreating the entire `kind` cluster between labs.
-- **Image hygiene:** All labs use small, standard, publicly available container images (e.g., `nginx:1.27-alpine`, `busybox:1.36`, `registry.k8s.io/e2e-test-images/agnhost`, `hashicorp/http-echo`) pinned to explicit tags (never `:latest` unless demonstrating `imagePullPolicy` behavior).
+- **Namespace isolation discipline:** Labs 2–14 run inside dedicated namespaces (e.g., `atlas-lab-03`, `atlas-lab-05`, `atlas-lab-07` through `atlas-lab-10`) so learners can clean up each lab independently without recreating the entire `kind` cluster between labs.
+- **Image hygiene:** All labs use small, standard, publicly available container images (e.g., `nginx:1.27-alpine`, `busybox:1.36.1`, `registry.k8s.io/e2e-test-images/agnhost`, `hashicorp/http-echo`) pinned to explicit tags (never `:latest` unless demonstrating `imagePullPolicy` behavior).
 
 ---
 
@@ -42,15 +42,15 @@ To avoid environment fragmentation across macOS, Windows (WSL2 / PowerShell), an
 |---|---|---|---|
 | **Module 1: Environment & CLI Foundations** | Labs 1–2 | Implemented (Slice D) | Local cluster setup (`kind` / Minikube) and `kubectl` operational fluency |
 | **Module 2: Core Workloads, YAML & Services** | Labs 3–6 | Implemented (Slice D) | Namespaces, Pods, declarative YAML, Deployments/ReplicaSets, Services & DNS |
-| **Module 3: Configuration, Storage & Runtime Reliability** | Labs 7–10 | Planned (Slice F) | ConfigMaps/Secrets, PV/PVC/StorageClasses, Probes/Resources/QoS, Scheduling |
-| **Module 4: Security & North-South Traffic** | Labs 11–12 | Planned (Slice F) | RBAC & ServiceAccounts, Ingress controller & path/host routing |
-| **Module 5: Operations, Troubleshooting & Packaging** | Labs 13–14 | Planned (Slice F) | Structured cluster/Pod debugging and Helm release workflows |
+| **Module 3: Configuration, Storage & Runtime Reliability** | Labs 7–10 | Implemented (Slice F1) | ConfigMaps/Secrets, PV/PVC/StorageClasses, Probes/Resources/QoS, Scheduling |
+| **Module 4: Security & North-South Traffic** | Labs 11–12 | Planned (Slice F2) | RBAC & ServiceAccounts, Ingress controller & path/host routing |
+| **Module 5: Operations, Troubleshooting & Packaging** | Labs 13–14 | Planned (Slice F2) | Structured cluster/Pod debugging and Helm release workflows |
 
 ---
 
 ## 4. Detailed Specification of All 14 Local Labs
 
-> **Implementation status note:** Modules 1 and 2 (Labs 1–6) are **Implemented (Slice D)** with full step-by-step `HandsOnLab` manuals, starter YAML manifests, platform variants, verification commands, troubleshooting guides, and cleanup steps. Modules 3–5 (Labs 7–14) remain planned for **Slice F**. Additional **Paired Browser Practice** drills listed below beyond the existing 9 Slice B pilot practice exercises are deferred to a future practice expansion slice.
+> **Implementation status note:** Modules 1 and 2 (Labs 1–6) are **Implemented (Slice D)** and Module 3 (Labs 7–10) is **Implemented (Slice F1)** with full step-by-step `HandsOnLab` manuals, starter YAML manifests, platform variants, verification commands, troubleshooting guides, and cleanup steps. Modules 4–5 (Labs 11–14) remain planned for **Slice F2**. Additional **Paired Browser Practice** drills listed below beyond the existing 9 Slice B pilot practice exercises are deferred to a future practice expansion slice.
 
 ---
 
@@ -167,9 +167,9 @@ To avoid environment fragmentation across macOS, Windows (WSL2 / PowerShell), an
 
 ---
 
-### Module 3 — Configuration, Storage & Runtime Reliability *(Slice F)*
+### Module 3 — Configuration, Storage & Runtime Reliability *(Implemented — Slice F1)*
 
-#### Lab 7: ConfigMaps and Secrets
+#### Lab 7: ConfigMaps and Secrets *(Implemented — Slice F1)*
 - **Attached Concept:** `kubernetes-fundamentals / configuration / configmaps` (`labId: k8s-lab-07-configmaps-and-secrets`)
 - **Learning Objectives:**
   - Externalize application configuration via ConfigMaps and sensitive values via Secrets.
@@ -186,7 +186,7 @@ To avoid environment fragmentation across macOS, Windows (WSL2 / PowerShell), an
 - **Verification Approach:** Run `kubectl exec` to inspect mounted file content and environment variables before and after updating the ConfigMap.
 - **Cleanup Requirements:** `kubectl delete namespace atlas-lab-07`.
 
-#### Lab 8: PersistentVolumes, PersistentVolumeClaims, and StorageClasses
+#### Lab 8: PersistentVolumes, PersistentVolumeClaims, and StorageClasses *(Implemented — Slice F1)*
 - **Attached Concept:** `kubernetes-fundamentals / storage-fundamentals / persistent-volume-claims` (`labId: k8s-lab-08-storage-pv-pvc-sc`)
 - **Learning Objectives:**
   - Inspect the cluster's default `StorageClass` and `WaitForFirstConsumer` binding behavior.
@@ -204,7 +204,7 @@ To avoid environment fragmentation across macOS, Windows (WSL2 / PowerShell), an
 - **Verification Approach:** Confirm file contents inside Pod 2 via `kubectl exec` and check `kubectl get pv,pvc -n atlas-lab-08`.
 - **Cleanup Requirements:** `kubectl delete namespace atlas-lab-08` and verify dynamically provisioned PV is reclaimed (`kubectl get pv`).
 
-#### Lab 9: Probes and Resource Management
+#### Lab 9: Probes and Resource Management *(Implemented — Slice F1)*
 - **Attached Concept:** `kubernetes-fundamentals / pod-lifecycle / readiness-probes` (`labId: k8s-lab-09-probes-and-resources`)
 - **Learning Objectives:**
   - Configure `readinessProbe`, `livenessProbe`, and `startupProbe` and observe their distinct effects on Service endpoints vs. container restarts.
@@ -220,7 +220,7 @@ To avoid environment fragmentation across macOS, Windows (WSL2 / PowerShell), an
 - **Verification Approach:** Inspect `kubectl get endpointslices`, `kubectl describe pod`, and `status.qosClass` via `jsonpath`.
 - **Cleanup Requirements:** `kubectl delete namespace atlas-lab-09`.
 
-#### Lab 10: Scheduling and Node Behavior
+#### Lab 10: Scheduling and Node Behavior *(Implemented — Slice F1)*
 - **Attached Concept:** `kubernetes-fundamentals / scheduling / taints-and-tolerations` (`labId: k8s-lab-10-scheduling-and-nodes`)
 - **Learning Objectives:**
   - Control Pod placement across worker nodes using node labels, `nodeSelector`, and `nodeAffinity`.
