@@ -94,4 +94,55 @@ describe('HomePage', () => {
     expect(screen.getByText(/Local Kubernetes Environment Setup/i)).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /Re-attempt/i })).toBeInTheDocument();
   });
+
+  it('renders learning path progress badge and progress bar when a path is active', () => {
+    useProgressStore.setState({
+      labs: {
+        'k8s-lab-01-local-env-setup': {
+          labId: 'k8s-lab-01-local-env-setup',
+          status: 'self-completed',
+          taskProgress: {},
+        },
+      },
+    });
+
+    render(
+      <MemoryRouter>
+        <HomePage />
+      </MemoryRouter>,
+    );
+
+    const pathCard = screen.getByTestId('path-card-kubernetes-local-lab-track');
+    expect(pathCard).toBeInTheDocument();
+    expect(screen.getByTestId('path-badge-progress')).toHaveTextContent('1/6 steps (17%)');
+    expect(within(pathCard).getByRole('progressbar')).toHaveAttribute('aria-valuenow', '17');
+  });
+
+  it('renders completed badge when all executable steps in a learning path are complete', () => {
+    const liveLabs = [
+      'k8s-lab-01-local-env-setup',
+      'k8s-lab-02-kubectl-fundamentals',
+      'k8s-lab-03-namespaces-and-pods',
+      'k8s-lab-04-yaml-manifests',
+      'k8s-lab-05-deployments-and-replicasets',
+      'k8s-lab-06-services-and-networking',
+    ];
+
+    useProgressStore.setState({
+      labs: Object.fromEntries(
+        liveLabs.map((labId) => [
+          labId,
+          { labId, status: 'self-completed', taskProgress: {} },
+        ]),
+      ),
+    });
+
+    render(
+      <MemoryRouter>
+        <HomePage />
+      </MemoryRouter>,
+    );
+
+    expect(screen.getByTestId('path-badge-completed')).toHaveTextContent('Completed');
+  });
 });
