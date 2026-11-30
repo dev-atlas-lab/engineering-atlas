@@ -101,6 +101,26 @@ describe('LearningPath registry and pilot track', () => {
     expect(totalPlanned).toBe(8);
   });
 
+  it('wires explicit step prerequisites across all 14 steps matching architectural specification', () => {
+    const allSteps = kubernetesLocalLabTrack.modules.flatMap((m) => m.steps);
+    const stepPrereqMap = new Map(allSteps.map((s) => [s.id, s.prerequisites ?? []]));
+
+    expect(stepPrereqMap.get('step-01-local-env-setup')).toEqual([]);
+    expect(stepPrereqMap.get('step-02-kubectl-fundamentals')).toEqual(['step-01-local-env-setup']);
+    expect(stepPrereqMap.get('step-03-namespaces-and-pods')).toEqual(['step-02-kubectl-fundamentals']);
+    expect(stepPrereqMap.get('step-04-yaml-manifests')).toEqual(['step-03-namespaces-and-pods']);
+    expect(stepPrereqMap.get('step-05-deployments-and-replicasets')).toEqual(['step-04-yaml-manifests']);
+    expect(stepPrereqMap.get('step-06-services-and-networking')).toEqual(['step-05-deployments-and-replicasets']);
+    expect(stepPrereqMap.get('step-07-configmaps-and-secrets')).toEqual(['step-06-services-and-networking']);
+    expect(stepPrereqMap.get('step-08-storage-pv-pvc-sc')).toEqual(['step-06-services-and-networking']);
+    expect(stepPrereqMap.get('step-09-probes-and-resources')).toEqual(['step-05-deployments-and-replicasets']);
+    expect(stepPrereqMap.get('step-10-scheduling-and-nodes')).toEqual(['step-05-deployments-and-replicasets']);
+    expect(stepPrereqMap.get('step-11-rbac-and-serviceaccounts')).toEqual(['step-02-kubectl-fundamentals']);
+    expect(stepPrereqMap.get('step-12-ingress-and-routing')).toEqual(['step-06-services-and-networking']);
+    expect(stepPrereqMap.get('step-13-troubleshooting-observability')).toEqual(['step-06-services-and-networking']);
+    expect(stepPrereqMap.get('step-14-helm-workflows')).toEqual(['step-05-deployments-and-replicasets']);
+  });
+
   it('safely resolves unknown concept, lesson, and lab references without throwing', () => {
     const unknownConcept = resolvePathStep(
       { id: 'bad-1', title: 'Unknown', conceptId: 'does-not-exist' },
@@ -127,7 +147,7 @@ describe('LearningPath registry and pilot track', () => {
     expect(badLessonAndLab.labPath).toBeUndefined();
   });
 
-  it('detects duplicate path/module/step/planned IDs and unknown domain/concept/lesson/lab references', () => {
+  it('detects duplicate path/module/step/planned IDs, unknown references, self-prerequisites, and cyclic prerequisites', () => {
     const brokenPath: LearningPath = {
       id: 'dup-path',
       title: 'Broken',
@@ -143,6 +163,7 @@ describe('LearningPath registry and pilot track', () => {
               id: 's1',
               title: 'Step 1',
               conceptId: 'unknown-concept',
+              prerequisites: ['s1'], // self-prerequisite
               plannedActivities: [
                 { id: 'p1', kind: 'local-lab', title: 'P1', summary: 's', status: 'planned' },
                 { id: 'p1', kind: 'practice', title: 'P1 dup', summary: 's', status: 'planned' },
@@ -154,6 +175,19 @@ describe('LearningPath registry and pilot track', () => {
               conceptId: 'pod',
               lessonId: 'no-lesson',
               labId: 'no-lab',
+              prerequisites: ['unknown-prereq-id'],
+            },
+            {
+              id: 's2',
+              title: 'Step 2',
+              conceptId: 'pod',
+              prerequisites: ['s3'],
+            },
+            {
+              id: 's3',
+              title: 'Step 3',
+              conceptId: 'pod',
+              prerequisites: ['s2'], // cyclic prerequisite
             },
           ],
         },
@@ -171,11 +205,44 @@ describe('LearningPath registry and pilot track', () => {
     expect(codes).toContain('unknown-lesson-id');
     expect(codes).toContain('unknown-lab-id');
     expect(codes).toContain('duplicate-planned-activity-id');
+    expect(codes).toContain('self-prerequisite');
+    expect(codes).toContain('unknown-prerequisite-id');
+    expect(codes).toContain('cyclic-prerequisite');
   });
 
   it('supports isolated custom path registries', () => {
     const registry = createLearningPathRegistry([kubernetesLocalLabTrack]);
     expect(registry.findLearningPath('kubernetes-local-lab-track')).toBe(kubernetesLocalLabTrack);
     expect(registry.findLearningPath('other')).toBeUndefined();
+  });
+
+  it('validates advisory prerequisites and rejects malformed prerequisite IDs with whitespace', () => {
+    const pathWithMalformedPrereq: LearningPath = {
+      id: 'malformed-prereq-path',
+      title: 'Malformed Prereq Path',
+      description: 'd',
+      domainId: 'kubernetes-fundamentals',
+      prerequisites: ['advisory:Valid advisory note'],
+      modules: [
+        {
+          id: 'mod-1',
+          title: 'Mod 1',
+          description: 'd',
+          steps: [
+            {
+              id: 's1',
+              title: 'Step 1',
+              conceptId: 'pod',
+              prerequisites: ['step-01-local-env-setup '], // Malformed trailing whitespace
+            },
+          ],
+        },
+      ],
+    };
+
+    const issues = validateLearningPaths([pathWithMalformedPrereq], defaultRegistry);
+    expect(issues).toHaveLength(1);
+    expect(issues[0]?.code).toBe('unknown-prerequisite-id');
+    expect(issues[0]?.id).toBe('step-01-local-env-setup ');
   });
 });

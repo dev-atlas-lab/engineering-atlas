@@ -377,6 +377,7 @@ export interface LearningPathStep {
   readonly lessonId?: string;
   readonly labId?: string;
   readonly summary?: string;
+  readonly prerequisites?: readonly string[];
   readonly activityRefs?: readonly ActivityRef[];
   readonly plannedActivities?: readonly PathPlannedActivity[];
 }

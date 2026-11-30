@@ -20,7 +20,10 @@ export interface PathValidationIssue {
     | 'unknown-concept-id'
     | 'unknown-lesson-id'
     | 'unknown-lab-id'
-    | 'duplicate-planned-activity-id';
+    | 'duplicate-planned-activity-id'
+    | 'unknown-prerequisite-id'
+    | 'self-prerequisite'
+    | 'cyclic-prerequisite';
   readonly pathId: string;
   readonly id: string;
   readonly message: string;
@@ -88,9 +91,21 @@ export function resolvePathStep(
     lessonPath: lesson ? `${conceptLocation.path}/${lesson.id}` : undefined,
     lab,
     labPath: lab ? `${conceptLocation.path}/labs/${lab.id}` : undefined,
-    available: concept.status === 'available' && (concept.lessons?.length ?? 0) > 0,
+    available:
+      concept.status === 'available' &&
+      ((concept.lessons?.length ?? 0) > 0 || (concept.labs?.length ?? 0) > 0),
     plannedActivities: step.plannedActivities ?? [],
   };
+}
+
+/**
+ * Determines if a prerequisite string is an explicit advisory note.
+ * Advisory prerequisites must be explicitly prefixed with `advisory:` (or `advisory-` / `advisory_`).
+ * Plain strings containing whitespace without the prefix are NOT treated as advisory,
+ * ensuring malformed prerequisite IDs are never silently converted into non-blocking dependencies.
+ */
+export function isAdvisoryPrerequisite(prerequisite: string): boolean {
+  return /^advisory[:\-_]/i.test(prerequisite.trim());
 }
 
 export function validateLearningPaths(
@@ -123,6 +138,9 @@ export function validateLearningPaths(
     const moduleIds = new Set<string>();
     const stepIds = new Set<string>();
     const plannedIds = new Set<string>();
+
+    const allStepIdsInPath = new Set(path.modules.flatMap((m) => m.steps.map((s) => s.id)));
+    const stepPrereqGraph = new Map<string, string[]>();
 
     for (const mod of path.modules) {
       if (moduleIds.has(mod.id)) {
@@ -173,6 +191,34 @@ export function validateLearningPaths(
           }
         }
 
+        if (step.prerequisites) {
+          stepPrereqGraph.set(step.id, []);
+          for (const prereq of step.prerequisites) {
+            if (prereq === step.id) {
+              issues.push({
+                code: 'self-prerequisite',
+                pathId: path.id,
+                id: step.id,
+                message: `Step "${step.id}" in path "${path.id}" cannot have itself as a prerequisite.`,
+              });
+            } else if (
+              !allStepIdsInPath.has(prereq) &&
+              !registry.findConceptById(prereq) &&
+              !registry.findConceptLocation(prereq) &&
+              !isAdvisoryPrerequisite(prereq)
+            ) {
+              issues.push({
+                code: 'unknown-prerequisite-id',
+                pathId: path.id,
+                id: prereq,
+                message: `Step "${step.id}" in path "${path.id}" references unknown prerequisite "${prereq}".`,
+              });
+            } else if (allStepIdsInPath.has(prereq)) {
+              stepPrereqGraph.get(step.id)!.push(prereq);
+            }
+          }
+        }
+
         for (const planned of step.plannedActivities ?? []) {
           if (plannedIds.has(planned.id)) {
             issues.push({
@@ -183,6 +229,40 @@ export function validateLearningPaths(
             });
           }
           plannedIds.add(planned.id);
+        }
+      }
+    }
+
+    // Cycle detection on stepPrereqGraph
+    const visited = new Set<string>();
+    const inStack = new Set<string>();
+
+    function detectCycle(node: string): boolean {
+      visited.add(node);
+      inStack.add(node);
+
+      const neighbors = stepPrereqGraph.get(node) ?? [];
+      for (const next of neighbors) {
+        if (!visited.has(next)) {
+          if (detectCycle(next)) return true;
+        } else if (inStack.has(next)) {
+          return true;
+        }
+      }
+
+      inStack.delete(node);
+      return false;
+    }
+
+    for (const stepId of stepPrereqGraph.keys()) {
+      if (!visited.has(stepId)) {
+        if (detectCycle(stepId)) {
+          issues.push({
+            code: 'cyclic-prerequisite',
+            pathId: path.id,
+            id: stepId,
+            message: `Cyclic prerequisite dependency detected involving step "${stepId}" in path "${path.id}".`,
+          });
         }
       }
     }
@@ -205,7 +285,7 @@ export const kubernetesLocalLabTrack: LearningPath = {
   domainId: 'kubernetes-fundamentals',
   difficulty: 'beginner',
   estimatedDuration: '10–14 hours',
-  prerequisites: ['containers', 'Basic terminal and Linux CLI familiarity'],
+  prerequisites: ['containers', 'advisory:Basic terminal and Linux CLI familiarity'],
   learningObjectives: [
     'Provision and safely inspect a local multi-node Kubernetes cluster with kind or Minikube',
     'Author, diff, apply, and debug declarative YAML manifests across workloads, networking, configuration, and storage',
@@ -224,6 +304,7 @@ export const kubernetesLocalLabTrack: LearningPath = {
           conceptId: 'what-is-kubernetes',
           labId: 'k8s-lab-01-local-env-setup',
           summary: 'Understand the Kubernetes control loop and prepare a local kind (or Minikube) cluster.',
+          prerequisites: [],
         },
         {
           id: 'step-02-kubectl-fundamentals',
@@ -231,6 +312,7 @@ export const kubernetesLocalLabTrack: LearningPath = {
           conceptId: 'kubernetes-api-server',
           labId: 'k8s-lab-02-kubectl-fundamentals',
           summary: 'Explore the Kubernetes API surface, resource schemas, dry-run output, and event inspection.',
+          prerequisites: ['step-01-local-env-setup'],
         },
       ],
     },
@@ -245,6 +327,7 @@ export const kubernetesLocalLabTrack: LearningPath = {
           conceptId: 'pod',
           labId: 'k8s-lab-03-namespaces-and-pods',
           summary: 'Isolate workloads in Namespaces, inspect single and multi-container Pods, and forward ports.',
+          prerequisites: ['step-02-kubectl-fundamentals'],
         },
         {
           id: 'step-04-yaml-manifests',
@@ -252,6 +335,7 @@ export const kubernetesLocalLabTrack: LearningPath = {
           conceptId: 'yaml-manifests',
           labId: 'k8s-lab-04-yaml-manifests',
           summary: 'Write declarative Kubernetes YAML, validate with dry-run, diff updates, and query label selectors.',
+          prerequisites: ['step-03-namespaces-and-pods'],
         },
         {
           id: 'step-05-deployments-and-replicasets',
@@ -259,6 +343,7 @@ export const kubernetesLocalLabTrack: LearningPath = {
           conceptId: 'deployment',
           labId: 'k8s-lab-05-deployments-and-replicasets',
           summary: 'Observe self-healing ReplicaSets, rolling updates, faulty rollout recovery, and rollbacks.',
+          prerequisites: ['step-04-yaml-manifests'],
           activityRefs: [
             {
               kind: 'lab',
@@ -274,6 +359,7 @@ export const kubernetesLocalLabTrack: LearningPath = {
           conceptId: 'service',
           labId: 'k8s-lab-06-services-and-networking',
           summary: 'Expose Pods via ClusterIP/NodePort Services, verify CoreDNS resolution, and debug EndpointSlices.',
+          prerequisites: ['step-05-deployments-and-replicasets'],
         },
       ],
     },
@@ -287,6 +373,7 @@ export const kubernetesLocalLabTrack: LearningPath = {
           title: 'ConfigMaps and Secrets',
           conceptId: 'configmaps',
           summary: 'Compare env var injection vs. mounted ConfigMap volumes and understand Secret handling.',
+          prerequisites: ['step-06-services-and-networking'],
           plannedActivities: [
             {
               id: 'k8s-lab-07-configmaps-and-secrets',
@@ -302,6 +389,7 @@ export const kubernetesLocalLabTrack: LearningPath = {
           title: 'PersistentVolumes, PVCs, and StorageClasses',
           conceptId: 'persistent-volume-claims',
           summary: 'Provision dynamic persistent storage, observe WaitForFirstConsumer binding, and debug Pending PVCs.',
+          prerequisites: ['step-06-services-and-networking'],
           plannedActivities: [
             {
               id: 'k8s-lab-08-storage-pv-pvc-sc',
@@ -317,6 +405,7 @@ export const kubernetesLocalLabTrack: LearningPath = {
           title: 'Probes and Resource Management',
           conceptId: 'readiness-probes',
           summary: 'Distinguish readiness from liveness probes, inspect QoS classes, and observe OOMKilled exits.',
+          prerequisites: ['step-05-deployments-and-replicasets'],
           plannedActivities: [
             {
               id: 'k8s-lab-09-probes-and-resources',
@@ -332,6 +421,7 @@ export const kubernetesLocalLabTrack: LearningPath = {
           title: 'Scheduling and Node Behavior',
           conceptId: 'taints-and-tolerations',
           summary: 'Steer Pod placement across worker nodes with selectors, affinity, taints, tolerations, and cordon.',
+          prerequisites: ['step-05-deployments-and-replicasets'],
           plannedActivities: [
             {
               id: 'k8s-lab-10-scheduling-and-nodes',
@@ -354,6 +444,7 @@ export const kubernetesLocalLabTrack: LearningPath = {
           title: 'RBAC and ServiceAccounts',
           conceptId: 'rbac-architecture',
           summary: 'Scope workload permissions with ServiceAccounts, Roles, and RoleBindings.',
+          prerequisites: ['step-02-kubectl-fundamentals'],
           plannedActivities: [
             {
               id: 'k8s-lab-11-rbac-and-serviceaccounts',
@@ -369,6 +460,7 @@ export const kubernetesLocalLabTrack: LearningPath = {
           title: 'Ingress and Traffic Routing',
           conceptId: 'ingress-rules-and-path-routing',
           summary: 'Route external HTTP traffic by host and path through an Ingress controller.',
+          prerequisites: ['step-06-services-and-networking'],
           plannedActivities: [
             {
               id: 'k8s-lab-12-ingress-and-routing',
@@ -391,6 +483,7 @@ export const kubernetesLocalLabTrack: LearningPath = {
           title: 'Troubleshooting and Observability',
           conceptId: 'network-troubleshooting-fundamentals',
           summary: 'Follow an evidence-first debugging loop across events, describe output, logs, and networking.',
+          prerequisites: ['step-06-services-and-networking'],
           plannedActivities: [
             {
               id: 'k8s-lab-13-troubleshooting-observability',
@@ -407,6 +500,7 @@ export const kubernetesLocalLabTrack: LearningPath = {
           conceptId: 'rolling-updates',
           labId: 'deployment-rollout-simulator',
           summary: 'Template, install, upgrade with environment overrides, and roll back application releases.',
+          prerequisites: ['step-05-deployments-and-replicasets'],
           plannedActivities: [
             {
               id: 'k8s-lab-14-helm-workflows',
