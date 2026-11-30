@@ -237,12 +237,12 @@ const helmWorkflowsLab: LabBody = {
   difficulty: 'intermediate',
   estimatedTime: '35 minutes',
   description:
-    'Author and inspect a local Helm chart (atlas-demo) in namespace atlas-lab-14, execute client-side template rendering with helm template, install and upgrade the release using declarative workflows, inspect revision history, and execute an atomic rollback to restore previous replicas and configuration.',
+    'Author and inspect a local Helm chart (atlas-demo) in namespace atlas-lab-14, execute client-side template rendering with helm template, install and upgrade the release using declarative workflows, inspect revision history, and execute a release rollback to restore previous replicas and configuration.',
   learningObjectives: [
     'Inspect and lint local Helm chart structures including Chart.yaml, values.yaml, and Go template manifests.',
     'Render Helm templates client-side with helm template to inspect declarative Kubernetes manifests before cluster deployment.',
     'Deploy releases idempotently with helm upgrade --install and inspect tracked release metadata.',
-    'Execute configuration upgrades with values overrides, inspect revision history, and perform atomic rollbacks with helm rollback.',
+    'Execute configuration upgrades with values overrides, inspect revision history, and perform release rollbacks with helm rollback.',
   ],
   prerequisites: [
     {
@@ -432,16 +432,16 @@ const helmWorkflowsLab: LabBody = {
         id: 'task-3-declarative-installation',
         title: 'Task 3: Declarative Installation with helm upgrade --install',
         instructions:
-          'Install the release into the cluster using the idempotent command helm upgrade --install atlas-demo ./atlas-demo --namespace atlas-lab-14. This installs the release if it does not exist or upgrades it if already present. Inspect release status with helm list -n atlas-lab-14 and verify all created Kubernetes workloads, services, and pods in namespace atlas-lab-14.',
+          'Install the release into the cluster using the idempotent command helm upgrade --install atlas-demo ./atlas-demo --namespace atlas-lab-14 --wait --timeout 2m. This installs the release if it does not exist or upgrades it if already present, waiting until all resources reach Ready state. Inspect release status with helm list -n atlas-lab-14 and verify all created Kubernetes workloads, services, and pods in namespace atlas-lab-14.',
         commands: [
           {
-            command: 'helm upgrade --install atlas-demo ./atlas-demo --namespace atlas-lab-14',
+            command: 'helm upgrade --install atlas-demo ./atlas-demo --namespace atlas-lab-14 --wait --timeout 2m',
             platform: 'any',
             platformVariants: {
-              bash: 'helm upgrade --install atlas-demo ./atlas-demo --namespace atlas-lab-14',
-              powershell: 'helm upgrade --install atlas-demo ./atlas-demo --namespace atlas-lab-14',
+              bash: 'helm upgrade --install atlas-demo ./atlas-demo --namespace atlas-lab-14 --wait --timeout 2m',
+              powershell: 'helm upgrade --install atlas-demo ./atlas-demo --namespace atlas-lab-14 --wait --timeout 2m',
             },
-            description: 'Idempotently install or upgrade release atlas-demo in namespace atlas-lab-14.',
+            description: 'Idempotently install or upgrade release atlas-demo in namespace atlas-lab-14 and wait for convergence.',
             expectedOutput:
               'Release "atlas-demo" does not exist. Installing it now.\nNAME: atlas-demo\nLAST DEPLOYED: ...\nNAMESPACE: atlas-lab-14\nSTATUS: deployed\nREVISION: 1\nTEST SUITE: None',
           },
@@ -470,7 +470,7 @@ const helmWorkflowsLab: LabBody = {
         ],
         verificationCommands: [
           {
-            command: 'kubectl rollout status deployment/atlas-demo -n atlas-lab-14',
+            command: 'kubectl rollout status deployment/atlas-demo -n atlas-lab-14 --timeout=120s',
             platform: 'any',
             description: 'Wait for deployment rollout to report successful completion.',
             expectedOutput: 'deployment "atlas-demo" successfully rolled out',
@@ -489,18 +489,19 @@ const helmWorkflowsLab: LabBody = {
       },
       {
         id: 'task-4-upgrade-and-rollback',
-        title: 'Task 4: Release Upgrade, Revision History, and Atomic Rollback',
+        title: 'Task 4: Release Upgrade, Revision History, and Coordinated Rollback',
         instructions:
-          'Upgrade the release using values-override.yaml (helm upgrade atlas-demo ./atlas-demo -f values-override.yaml -n atlas-lab-14) to scale replicas from 2 to 4 and update the ConfigMap message to "Updated Atlas Demo Revision 2". Inspect the release revision history with helm history atlas-demo -n atlas-lab-14 to observe Revision 1 and Revision 2. Then execute an atomic rollback to Revision 1 (helm rollback atlas-demo 1 -n atlas-lab-14), verify that Revision 3 is created reflecting Revision 1 configuration, and confirm that Deployment replicas scale back down from 4 to 2.',
+          'Upgrade the release using values-override.yaml (helm upgrade atlas-demo ./atlas-demo -f values-override.yaml -n atlas-lab-14 --wait --timeout 2m) to scale replicas from 2 to 4 and update the ConfigMap message to "Updated Atlas Demo Revision 2". The --wait flag ensures Helm blocks until the Deployment rollout converges before reporting success. Inspect the release revision history with helm history atlas-demo -n atlas-lab-14 to observe Revision 1 and Revision 2. Then execute a release rollback to Revision 1 (helm rollback atlas-demo 1 -n atlas-lab-14 --wait --timeout 2m), verify that a new sequential Revision 3 is created reflecting Revision 1 configuration, and confirm that Deployment replicas scale back down from 4 to 2.',
         commands: [
           {
-            command: 'helm upgrade atlas-demo ./atlas-demo -f values-override.yaml -n atlas-lab-14',
+            command: 'helm upgrade atlas-demo ./atlas-demo -f values-override.yaml -n atlas-lab-14 --wait --timeout 2m',
             platform: 'any',
             platformVariants: {
-              bash: 'helm upgrade atlas-demo ./atlas-demo -f values-override.yaml -n atlas-lab-14',
-              powershell: 'helm upgrade atlas-demo ./atlas-demo -f values-override.yaml -n atlas-lab-14',
+              bash: 'helm upgrade atlas-demo ./atlas-demo -f values-override.yaml -n atlas-lab-14 --wait --timeout 2m',
+              powershell: 'helm upgrade atlas-demo ./atlas-demo -f values-override.yaml -n atlas-lab-14 --wait --timeout 2m',
             },
-            description: 'Upgrade release atlas-demo with values-override.yaml to scale replicas to 4 and update message.',
+            description:
+              'Upgrade release atlas-demo with values-override.yaml and wait for workloads to converge (scaling replicas to 4).',
             expectedOutput:
               'Release "atlas-demo" has been upgraded. Happy Helming!\nNAME: atlas-demo\nLAST DEPLOYED: ...\nNAMESPACE: atlas-lab-14\nSTATUS: deployed\nREVISION: 2\nTEST SUITE: None',
           },
@@ -526,13 +527,13 @@ const helmWorkflowsLab: LabBody = {
             expectedOutput: 'NAME         READY   UP-TO-DATE   AVAILABLE   AGE\natlas-demo   4/4     4            4           2m',
           },
           {
-            command: 'helm rollback atlas-demo 1 -n atlas-lab-14',
+            command: 'helm rollback atlas-demo 1 -n atlas-lab-14 --wait --timeout 2m',
             platform: 'any',
             platformVariants: {
-              bash: 'helm rollback atlas-demo 1 -n atlas-lab-14',
-              powershell: 'helm rollback atlas-demo 1 -n atlas-lab-14',
+              bash: 'helm rollback atlas-demo 1 -n atlas-lab-14 --wait --timeout 2m',
+              powershell: 'helm rollback atlas-demo 1 -n atlas-lab-14 --wait --timeout 2m',
             },
-            description: 'Roll back release atlas-demo to Revision 1.',
+            description: 'Roll back release atlas-demo to Revision 1 and wait for workloads to converge.',
             expectedOutput: 'Rollback to 1 was a success! Happy Helming!',
           },
           {
@@ -559,6 +560,12 @@ const helmWorkflowsLab: LabBody = {
         ],
         verificationCommands: [
           {
+            command: 'kubectl rollout status deployment/atlas-demo -n atlas-lab-14 --timeout=120s',
+            platform: 'any',
+            description: 'Verify deployment rollout has converged successfully following rollback.',
+            expectedOutput: 'deployment "atlas-demo" successfully rolled out',
+          },
+          {
             command: 'kubectl get configmap atlas-demo-config -n atlas-lab-14 -o jsonpath="{.data.MESSAGE}"',
             platform: 'any',
             description: 'Verify that ConfigMap MESSAGE reverted to Revision 1 value.',
@@ -566,8 +573,9 @@ const helmWorkflowsLab: LabBody = {
           },
         ],
         hints: [
-          'Helm rollback creates a new sequential revision (Revision 3) whose state matches the target revision (Revision 1). Revision history is append-only and never deleted.',
-          'Coordinated rollbacks revert all objects in the chart (Deployments, ConfigMaps, Services) in a single atomic operation.',
+          'Helm rollback creates a new sequential revision (Revision 3) whose release specification matches target Revision 1. Revision history is append-only and never overwritten.',
+          'Helm coordinated rollbacks reconcile all chart resources (Deployments, ConfigMaps, Services) together. Note that helm rollback is an append-only revision transition; it differs from the optional --atomic flag on helm upgrade/install, which automatically triggers a rollback if a deployment fails to converge within the timeout.',
+          'Passing --wait --timeout 2m ensures Helm blocks until all Pods reach Ready status before exiting, preventing race conditions during verification.',
         ],
         validationChecklist: [
           'Release atlas-demo is upgraded to REVISION 2 with replicas scaled to 4.',

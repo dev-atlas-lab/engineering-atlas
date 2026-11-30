@@ -292,9 +292,10 @@ export const troubleshootingObservabilityLab: LabBody = {
               bash: 'kubectl get pods -n atlas-lab-13',
               powershell: 'kubectl get pods -n atlas-lab-13',
             },
-            description: 'Observe the non-ready status of the deployed pods in namespace atlas-lab-13.',
+            description:
+              'Observe the non-ready status of the deployed pods in namespace atlas-lab-13 (Note: Pod name suffixes and AGE values are dynamically assigned by Kubernetes).',
             expectedOutput:
-              'NAME                               READY   STATUS                       RESTARTS   AGE\nbroken-web-6d9b4c7987-9q2zz        0/1     ImagePullBackOff             0          35s\nconfig-consumer-55bf7bd469-kl48x   0/1     CreateContainerConfigError   0          35s\ncrash-worker-75988894df-hwt78      0/1     CrashLoopBackOff             2          35s',
+              'NAME                          READY   STATUS                       RESTARTS   AGE\nbroken-web-<pod-id>           0/1     ImagePullBackOff             0          <age>\nconfig-consumer-<pod-id>      0/1     CreateContainerConfigError   0          <age>\ncrash-worker-<pod-id>         0/1     CrashLoopBackOff             ...        <age>',
           },
           {
             command: 'kubectl get events -n atlas-lab-13 --sort-by=.metadata.creationTimestamp',
@@ -303,9 +304,10 @@ export const troubleshootingObservabilityLab: LabBody = {
               bash: 'kubectl get events -n atlas-lab-13 --sort-by=.metadata.creationTimestamp',
               powershell: 'kubectl get events -n atlas-lab-13 --sort-by=.metadata.creationTimestamp',
             },
-            description: 'List cluster events in chronological order to observe the underlying failure causes.',
+            description:
+              'List cluster events in chronological order to observe the underlying failure causes (Note: LAST SEEN ages and Pod name suffixes are dynamic).',
             expectedOutput:
-              'LAST SEEN   TYPE      REASON      OBJECT                                 MESSAGE\n30s         Warning   Failed      pod/broken-web-6d9b4c7987-9q2zz        Failed to pull image "nginx:1.27-alpien"\n25s         Warning   BackOff     pod/broken-web-6d9b4c7987-9q2zz        Back-off pulling image "nginx:1.27-alpien"\n20s         Warning   BackOff     pod/crash-worker-75988894df-hwt78      Back-off restarting failed container\n15s         Warning   Failed      pod/config-consumer-55bf7bd469-kl48x   Error: configmap "app-config" not found',
+              'LAST SEEN   TYPE      REASON      OBJECT                       MESSAGE\n<age>       Warning   Failed      pod/broken-web-<pod-id>      Failed to pull image "nginx:1.27-alpien"\n<age>       Warning   BackOff     pod/broken-web-<pod-id>      Back-off pulling image "nginx:1.27-alpien"\n<age>       Warning   BackOff     pod/crash-worker-<pod-id>    Back-off restarting failed container\n<age>       Warning   Failed      pod/config-consumer-<pod-id> Error: configmap "app-config" not found',
           },
         ],
         verificationCommands: [
@@ -316,9 +318,10 @@ export const troubleshootingObservabilityLab: LabBody = {
               bash: 'kubectl get pods -n atlas-lab-13',
               powershell: 'kubectl get pods -n atlas-lab-13',
             },
-            description: 'Inspect workload statuses across the four deployments in namespace atlas-lab-13.',
+            description:
+              'Inspect workload statuses across the four deployments in namespace atlas-lab-13 (Note: Pod name suffixes and AGE values are dynamic).',
             expectedOutput:
-              'NAME                               READY   STATUS                       RESTARTS   AGE\nbroken-web-6d9b4c7987-9q2zz        0/1     ImagePullBackOff             0          35s\nconfig-consumer-55bf7bd469-kl48x   0/1     CreateContainerConfigError   0          35s\ncrash-worker-75988894df-hwt78      0/1     CrashLoopBackOff             2          35s',
+              'NAME                          READY   STATUS                       RESTARTS   AGE\nbroken-web-<pod-id>           0/1     ImagePullBackOff             0          <age>\nconfig-consumer-<pod-id>      0/1     CreateContainerConfigError   0          <age>\ncrash-worker-<pod-id>         0/1     CrashLoopBackOff             ...        <age>',
           },
         ],
         hints: [
@@ -345,9 +348,10 @@ export const troubleshootingObservabilityLab: LabBody = {
               bash: 'kubectl describe pod -l app=broken-web -n atlas-lab-13',
               powershell: 'kubectl describe pod -l app=broken-web -n atlas-lab-13',
             },
-            description: 'Inspect the describe output and events for broken-web to find the malformed image tag.',
+            description:
+              'Inspect the describe output and events for broken-web to find the malformed image tag (Note: Event Age values are dynamic).',
             expectedOutput:
-              'Events:\n  Type     Reason   Age   From               Message\n  ----     ------   ----  ----               -------\n  Normal   Pulling  40s   kubelet            Pulling image "nginx:1.27-alpien"\n  Warning  Failed   38s   kubelet            Failed to pull image "nginx:1.27-alpien": rpc error: code = NotFound\n  Warning  Failed   38s   kubelet            Error: ErrImagePull\n  Normal   BackOff  25s   kubelet            Back-off pulling image "nginx:1.27-alpien"',
+              'Events:\n  Type     Reason   Age    From               Message\n  ----     ------   ----   ----               -------\n  Normal   Pulling  <age>  kubelet            Pulling image "nginx:1.27-alpien"\n  Warning  Failed   <age>  kubelet            Failed to pull image "nginx:1.27-alpien": rpc error: code = NotFound\n  Warning  Failed   <age>  kubelet            Error: ErrImagePull\n  Normal   BackOff  <age>  kubelet            Back-off pulling image "nginx:1.27-alpien"',
           },
           {
             command: 'kubectl set image deployment/broken-web web=nginx:1.27-alpine -n atlas-lab-13',
@@ -410,8 +414,9 @@ export const troubleshootingObservabilityLab: LabBody = {
               bash: 'kubectl get pods -l app=broken-web -n atlas-lab-13',
               powershell: 'kubectl get pods -l app=broken-web -n atlas-lab-13',
             },
-            description: 'Confirm broken-web pod is Running and Ready following image correction.',
-            expectedOutput: 'NAME                          READY   STATUS    RESTARTS   AGE\nbroken-web-7c4856fdbf-p9x21   1/1     Running   0          45s',
+            description:
+              'Confirm broken-web pod is Running and Ready following image correction (Note: Pod name suffix and AGE are dynamic).',
+            expectedOutput: 'NAME                    READY   STATUS    RESTARTS   AGE\nbroken-web-<pod-id>     1/1     Running   0          <age>',
           },
         ],
         hints: [
@@ -438,9 +443,10 @@ export const troubleshootingObservabilityLab: LabBody = {
               bash: 'kubectl describe pod -l app=config-consumer -n atlas-lab-13',
               powershell: 'kubectl describe pod -l app=config-consumer -n atlas-lab-13',
             },
-            description: 'Describe config-consumer pod to inspect why container creation is blocked.',
+            description:
+              'Describe config-consumer pod to inspect why container creation is blocked (Note: Event Age is dynamic).',
             expectedOutput:
-              'Events:\n  Type     Reason   Age   From     Message\n  ----     ------   ----  ----     -------\n  Warning  Failed   45s   kubelet  Error: configmap "app-config" not found',
+              'Events:\n  Type     Reason   Age    From     Message\n  ----     ------   ----   ----     -------\n  Warning  Failed   <age>  kubelet  Error: configmap "app-config" not found',
           },
           {
             command: 'kubectl apply -f configmap-fix.yaml',
@@ -469,9 +475,10 @@ export const troubleshootingObservabilityLab: LabBody = {
               bash: 'kubectl get pods -n atlas-lab-13',
               powershell: 'kubectl get pods -n atlas-lab-13',
             },
-            description: 'Confirm all three workload deployments in namespace atlas-lab-13 are 1/1 Running.',
+            description:
+              'Confirm all three workload deployments in namespace atlas-lab-13 are 1/1 Running (Note: Pod name suffixes and AGE values are dynamic).',
             expectedOutput:
-              'NAME                               READY   STATUS    RESTARTS   AGE\nbroken-web-7c4856fdbf-p9x21        1/1     Running   0          2m\nconfig-consumer-55bf7bd469-kl48x   1/1     Running   0          4m\ncrash-worker-84d79dfc8b-wlk2d      1/1     Running   0          3m',
+              'NAME                          READY   STATUS    RESTARTS   AGE\nbroken-web-<pod-id>           1/1     Running   0          <age>\nconfig-consumer-<pod-id>      1/1     Running   0          <age>\ncrash-worker-<pod-id>         1/1     Running   0          <age>',
           },
         ],
         hints: [
@@ -498,8 +505,9 @@ export const troubleshootingObservabilityLab: LabBody = {
               bash: 'kubectl get endpoints broken-svc -n atlas-lab-13',
               powershell: 'kubectl get endpoints broken-svc -n atlas-lab-13',
             },
-            description: 'Check endpoints for Service broken-svc to reveal missing backend pod targets.',
-            expectedOutput: 'NAME         ENDPOINTS   AGE\nbroken-svc   <none>      6m',
+            description:
+              'Check endpoints for Service broken-svc to reveal missing backend pod targets (Note: AGE value is dynamic; <none> indicates no backend pods match the selector).',
+            expectedOutput: 'NAME         ENDPOINTS   AGE\nbroken-svc   <none>      <age>',
           },
           {
             command: 'kubectl get service broken-svc -n atlas-lab-13 -o jsonpath="{.spec.selector}"',
@@ -518,9 +526,10 @@ export const troubleshootingObservabilityLab: LabBody = {
               bash: 'kubectl get pods -n atlas-lab-13 --show-labels',
               powershell: 'kubectl get pods -n atlas-lab-13 --show-labels',
             },
-            description: 'Compare Pod labels with the Service selector to identify the discrepancy.',
+            description:
+              'Compare Pod labels with the Service selector to identify the discrepancy (Note: Pod name suffixes, AGE, and template hash labels are dynamic).',
             expectedOutput:
-              'NAME                               READY   STATUS    RESTARTS   AGE   LABELS\nbroken-web-7c4856fdbf-p9x21        1/1     Running   0          3m    app=broken-web,pod-template-hash=7c4856fdbf\nconfig-consumer-55bf7bd469-kl48x   1/1     Running   0          5m    app=config-consumer,pod-template-hash=55bf7bd469\ncrash-worker-84d79dfc8b-wlk2d      1/1     Running   0          4m    app=crash-worker,pod-template-hash=84d79dfc8b',
+              'NAME                          READY   STATUS    RESTARTS   AGE   LABELS\nbroken-web-<pod-id>           1/1     Running   0          <age> app=broken-web,pod-template-hash=<hash>\nconfig-consumer-<pod-id>      1/1     Running   0          <age> app=config-consumer,pod-template-hash=<hash>\ncrash-worker-<pod-id>         1/1     Running   0          <age> app=crash-worker,pod-template-hash=<hash>',
           },
           {
             command: 'kubectl apply -f service-fix.yaml',
@@ -539,8 +548,9 @@ export const troubleshootingObservabilityLab: LabBody = {
               bash: 'kubectl get endpoints broken-svc -n atlas-lab-13',
               powershell: 'kubectl get endpoints broken-svc -n atlas-lab-13',
             },
-            description: 'Verify that the Service endpoint controller has mapped the backend Pod IP.',
-            expectedOutput: 'NAME         ENDPOINTS          AGE\nbroken-svc   10.244.1.4:80      7m',
+            description:
+              'Verify that the Service endpoint controller has mapped the backend Pod IP (Note: Pod IP and AGE are dynamically allocated).',
+            expectedOutput: 'NAME         ENDPOINTS        AGE\nbroken-svc   <pod-ip>:80      <age>',
           },
           {
             command:
@@ -552,9 +562,10 @@ export const troubleshootingObservabilityLab: LabBody = {
               powershell:
                 'kubectl run curl-test --image=curlimages/curl:8.6.0 --restart=Never --rm -i --attach -n atlas-lab-13 -- curl -s -I http://broken-svc.atlas-lab-13.svc.cluster.local',
             },
-            description: 'Run an ephemeral curl container to verify in-cluster DNS and HTTP connectivity to broken-svc.',
+            description:
+              'Run an ephemeral curl container to verify in-cluster DNS and HTTP connectivity to broken-svc (Note: Date header timestamp is dynamic).',
             expectedOutput:
-              'HTTP/1.1 200 OK\nServer: nginx/1.27.4\nDate: Mon, 30 Nov 2026 15:45:00 GMT\nContent-Type: text/html\nContent-Length: 615\nConnection: keep-alive\npod "curl-test" deleted',
+              'HTTP/1.1 200 OK\nServer: nginx/...\nDate: <dynamic-timestamp>\nContent-Type: text/html\nContent-Length: <length>\nConnection: keep-alive\npod "curl-test" deleted',
           },
         ],
         verificationCommands: [
@@ -565,8 +576,9 @@ export const troubleshootingObservabilityLab: LabBody = {
               bash: 'kubectl get endpoints broken-svc -n atlas-lab-13',
               powershell: 'kubectl get endpoints broken-svc -n atlas-lab-13',
             },
-            description: 'Confirm that the Service endpoint controller has mapped the backend Pod IP.',
-            expectedOutput: 'NAME         ENDPOINTS          AGE\nbroken-svc   10.244.1.4:80      7m',
+            description:
+              'Confirm that the Service endpoint controller has mapped the backend Pod IP (Note: Pod IP and AGE are dynamically allocated).',
+            expectedOutput: 'NAME         ENDPOINTS        AGE\nbroken-svc   <pod-ip>:80      <age>',
           },
         ],
         hints: [
