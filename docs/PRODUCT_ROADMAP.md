@@ -20,7 +20,7 @@ The exit criteria for M2/M3/M4 below should now be read as the cumulative exit c
 | 2C | Load Balancing; Scalability and Reliability (Auto-Scaling, High Availability) | Merged |
 | 2D | Monitoring and Observability (Observability Fundamentals, Metrics and Alerting, Logging, Distributed Tracing) | Merged |
 | Final QA | Cloud Fundamentals QA & hardening audit (no new concepts); see `docs/CLOUD_FUNDAMENTALS_QA_REPORT.md` | Merged (`8b8d84a`, PR #9) |
-| Later | Cloud Computing Models; Disaster Recovery | Not started |
+| Completion | Cloud Computing Models (What is Cloud Computing, Service Models, Deployment Models); Disaster Recovery; Cloud Architecture Practitioner Track (34/34 active concepts) | Complete (`feat/cloud-fundamentals-completion`) |
 
 The visualization phase is cross-cutting, not a content slice: it makes declarative SVG the default scene renderer, adds reusable SVG primitives and a documented standard (`docs/SVG_VISUALIZATION_STANDARD.md`), and moves React Flow off the eager lesson path. It adds no concepts, lessons, routes, or status changes.
 
@@ -71,7 +71,7 @@ Proposed multi-domain architecture evolving Engineering Atlas along the **Learn 
 |---|---|---|
 | M0 | Product Foundation | Complete |
 | M1 | Application Shell & Core Engines | Complete (delivered via M1A + Slice 1) |
-| M2 | First Learning Domain — Cloud Fundamentals | Delivered incrementally (Slices 1–2D; 30/34 concepts active) |
+| M2 | First Learning Domain — Cloud Fundamentals | Complete (34/34 concepts active; Cloud Architecture Practitioner Track registered) |
 | M3 | Interactive Labs & Simulations | Delivered incrementally (Slices 1–2D) |
 | M4 | Progress Tracking & Knowledge Checks | Delivered incrementally (Slices 1–2D) |
 | M5+ | Additional Domains (Kubernetes Fundamentals) | In progress (Slices 3A–3D merged) |

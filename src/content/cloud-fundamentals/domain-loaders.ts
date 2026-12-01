@@ -5,6 +5,9 @@ export type ConceptModuleLoader = () => Promise<{ content: ConceptContentModule 
 // Per-concept lazy loaders for Cloud Fundamentals (ADR-007).
 // Each entry is a dynamic import so Vite emits one chunk per concept.
 export const cloudFundamentalsLoaders: Record<string, ConceptModuleLoader> = {
+  'what-is-cloud-computing': () => import('./cloud-computing-models/what-is-cloud-computing'),
+  'cloud-service-models': () => import('./cloud-computing-models/cloud-service-models'),
+  'cloud-deployment-models': () => import('./cloud-computing-models/cloud-deployment-models'),
   'virtual-machines': () => import('./compute/virtual-machines'),
   containers: () => import('./compute/containers'),
   'serverless-functions': () => import('./compute/serverless-functions'),
@@ -32,6 +35,7 @@ export const cloudFundamentalsLoaders: Record<string, ConceptModuleLoader> = {
   'global-traffic-distribution': () => import('./load-balancing/global-traffic-distribution'),
   'auto-scaling': () => import('./scalability-and-reliability/auto-scaling'),
   'high-availability': () => import('./scalability-and-reliability/high-availability'),
+  'disaster-recovery': () => import('./scalability-and-reliability/disaster-recovery'),
   'observability-fundamentals': () => import('./monitoring-and-observability/observability-fundamentals'),
   'metrics-and-alerting': () => import('./monitoring-and-observability/metrics-and-alerting'),
   logging: () => import('./monitoring-and-observability/logging'),

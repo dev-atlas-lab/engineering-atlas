@@ -2,7 +2,7 @@
 // concept content modules from here; those load per concept through
 // ./domain-loaders.ts via src/content/loaders.ts (ADR-007).
 import type { Domain } from '../types';
-import { cloudComputingModels } from './categories/cloud-computing-models';
+import { cloudComputingModels } from './cloud-computing-models';
 import { globalInfrastructure } from './global-infrastructure';
 import { compute } from './compute';
 import { storage } from './storage';

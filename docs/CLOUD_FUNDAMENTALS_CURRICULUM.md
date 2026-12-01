@@ -10,7 +10,7 @@ The domain has 10 categories and 34 concepts. A concept is **Active** only when 
 
 | Category | Concepts | Status | Slice |
 |---|---|---|---|
-| Cloud Computing Models | What Is Cloud Computing? · Cloud Service Models · Cloud Deployment Models | Coming soon | — |
+| Cloud Computing Models | What Is Cloud Computing? · Cloud Service Models · Cloud Deployment Models | **Active** | Completion |
 | Global Infrastructure | Regions and Availability Zones · Data Centers and Edge Locations · Geographic Redundancy and Data Residency | **Active** | 2A |
 | Compute | Virtual Machines · Containers · Serverless Functions | **Active** | 1 |
 | Storage | Block Storage · Object Storage · File Storage | **Active** | 2A |
@@ -18,14 +18,14 @@ The domain has 10 categories and 34 concepts. A concept is **Active** only when 
 | Identity and Access Management | Identity and Authentication · Authorization and Policies · Workload and Federated Identity | **Active** | 2B |
 | Security | Security Fundamentals · Encryption and Key Management · Network Security · Security Monitoring and Compliance | **Active** | 2B |
 | Load Balancing | Load Balancing Fundamentals · Application Load Balancing · Network Load Balancing · Global Traffic Distribution | **Active** | 2C |
-| Scalability and Reliability | Auto-Scaling · High Availability · **Disaster Recovery (Coming soon)** | **Active** | 2C |
+| Scalability and Reliability | Auto-Scaling · High Availability · Disaster Recovery | **Active** | 2C / Completion |
 | Monitoring and Observability | Observability Fundamentals · Metrics and Alerting · Logging · Distributed Tracing | **Active** | 2D |
 
-**Totals:** 30 Active concepts, 4 Coming soon, 0 In development. No status of an earlier concept changed in Slice 2D.
+**Totals:** 34 Active concepts (100% complete across all 10 categories), 0 Coming soon, 0 In development. Registered in Cloud Architecture Practitioner Track (`cloud-fundamentals-track`).
 
 ### Remaining gaps
 
-- One category (3 concepts) has no lessons yet: Cloud Computing Models. Within Scalability and Reliability, Disaster Recovery stays Coming soon — it is a distinct topic (backup, replication, catastrophic recovery) outside the Slice 2C load-balancing-and-scalability scope.
+- All 10 categories and 34 concepts in Cloud Fundamentals are active with complete lessons, visualizations, labs, and knowledge checks. There are zero remaining concept gaps.
 - Security Fundamentals maps to providers through a comparison lesson only, because it teaches principles that every other security concept implements with provider services.
 - Serverless Functions (Slice 1) has no lab; Data Centers and Edge Locations has no lab. Both are Active, because a lab is optional where a concept does not naturally support one.
 - Three concepts map to providers through a single comparison lesson rather than separate Azure and AWS provider lessons: Data Centers and Edge Locations (about where provider services run, not one service per provider), Geographic Redundancy and Data Residency (a cross-provider trade-off comparison: Azure region pairs vs. AWS region choice), and Security Fundamentals (noted above). This is a deliberate pattern for conceptual topics, consistent with ADR-002 (provider implementations attach to concepts where a distinct per-provider service exists).
