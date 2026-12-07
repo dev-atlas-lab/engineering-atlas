@@ -31,8 +31,55 @@ const kubernetesPracticeLoaders: Record<string, PracticeExerciseLoader> = {
     loadKubernetesPilot().then((m) => m.k8sPilotExercises['k8s-practice-scenario-config-vs-secret']),
 };
 
+const loadNetworkingExercises = () =>
+  import('./networking-fundamentals/practice/networking-exercises');
+
+const networkingPracticeLoaders: Record<string, PracticeExerciseLoader> = {
+  'net-practice-matching-osi-layers': () =>
+    loadNetworkingExercises().then(
+      (m) => m.networkingPracticeExercises['net-practice-matching-osi-layers'],
+    ),
+  'net-practice-fill-blank-cidr-subnet': () =>
+    loadNetworkingExercises().then(
+      (m) => m.networkingPracticeExercises['net-practice-fill-blank-cidr-subnet'],
+    ),
+  'net-practice-ordering-packet-journey': () =>
+    loadNetworkingExercises().then(
+      (m) => m.networkingPracticeExercises['net-practice-ordering-packet-journey'],
+    ),
+  'net-practice-choice-tcp-vs-udp': () =>
+    loadNetworkingExercises().then(
+      (m) => m.networkingPracticeExercises['net-practice-choice-tcp-vs-udp'],
+    ),
+  'net-practice-cli-dns-lookup': () =>
+    loadNetworkingExercises().then(
+      (m) => m.networkingPracticeExercises['net-practice-cli-dns-lookup'],
+    ),
+  'net-practice-cli-curl-tls-headers': () =>
+    loadNetworkingExercises().then(
+      (m) => m.networkingPracticeExercises['net-practice-cli-curl-tls-headers'],
+    ),
+  'net-practice-json-firewall-rules': () =>
+    loadNetworkingExercises().then(
+      (m) => m.networkingPracticeExercises['net-practice-json-firewall-rules'],
+    ),
+  'net-practice-debugging-broken-route': () =>
+    loadNetworkingExercises().then(
+      (m) => m.networkingPracticeExercises['net-practice-debugging-broken-route'],
+    ),
+  'net-practice-yaml-k8s-service-selector': () =>
+    loadNetworkingExercises().then(
+      (m) => m.networkingPracticeExercises['net-practice-yaml-k8s-service-selector'],
+    ),
+  'net-practice-scenario-cloud-egress': () =>
+    loadNetworkingExercises().then(
+      (m) => m.networkingPracticeExercises['net-practice-scenario-cloud-egress'],
+    ),
+};
+
 export const practiceLoaders: Record<string, PracticeExerciseLoader> = mergePracticeLoaders(
   kubernetesPracticeLoaders,
+  networkingPracticeLoaders,
 );
 
 export const practiceRegistry = createPracticeRegistry(practiceLoaders);

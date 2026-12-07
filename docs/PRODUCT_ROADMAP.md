@@ -35,6 +35,12 @@ Concept-level coverage is tracked in `docs/CLOUD_FUNDAMENTALS_CURRICULUM.md`.
 | 3C | Networking Internals, Ingress & Traffic, Network Security, Identity & Access, Workload Security (5 categories, 5 simulation labs) | Merged (`e6dc7ee`, PR #12) |
 | 3D | Storage Fundamentals, Storage Internals, Stateful Workloads, Data Reliability & Recovery, Production Storage Operations (5 categories, 5 simulation labs) | Merged (`3705b27`, PR #15) |
 
+### Networking Fundamentals Slice Progress (M5+ Domain)
+
+| Slice | Scope | Status |
+|---|---|---|
+| Complete | *Networking Fundamentals — From Zero to Cloud* (`networking-fundamentals`): 10 progressive categories, 24 active concepts, 9 deterministic simulations, 5 cross-platform local hands-on labs, 10 Practice Engine exercises, 1 Capstone Challenge Lab, and `networking-foundations-for-software-engineers` Learning Path; see `docs/NETWORKING_FUNDAMENTALS_CURRICULUM.md` | Complete (`feat/networking-fundamentals`) |
+
 ### Cross-Cutting Initiative — Provider-specific SVG Visual System (ADR-009)
 
 Proposed architecture to add curated, official AWS, Azure, and Kubernetes SVG icons to provider-specific and comparison diagrams while keeping generic concept scenes on the existing SVG primitives (`docs/decisions/ADR-009-provider-specific-svg-visual-system.md`).
@@ -74,7 +80,7 @@ Proposed multi-domain architecture evolving Engineering Atlas along the **Learn 
 | M2 | First Learning Domain — Cloud Fundamentals | Complete (34/34 concepts active; Cloud Architecture Practitioner Track registered) |
 | M3 | Interactive Labs & Simulations | Delivered incrementally (Slices 1–2D) |
 | M4 | Progress Tracking & Knowledge Checks | Delivered incrementally (Slices 1–2D) |
-| M5+ | Additional Domains (Kubernetes Fundamentals) | In progress (Slices 3A–3D merged) |
+| M5+ | Additional Domains (Kubernetes Fundamentals, Networking Fundamentals) | In progress (Kubernetes Slices 3A–3D + 14-lab track complete; Networking Fundamentals 24/24 concepts & Learning Path complete) |
 
 ---
 

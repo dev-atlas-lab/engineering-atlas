@@ -836,7 +836,404 @@ export const cloudFundamentalsTrack: LearningPath = {
   ],
 };
 
-export const learningPaths: readonly LearningPath[] = [kubernetesLocalLabTrack, cloudFundamentalsTrack];
+export const networkingFoundationsPath: LearningPath = {
+  id: 'networking-foundations-for-software-engineers',
+  title: 'Networking Foundations for Software Engineers',
+  domainId: 'networking-fundamentals',
+  description:
+    'A progressive 10-module, 24-step engineering journey from physical links, MAC/IP/CIDR addressing, ARP, and packet routing through the OSI & TCP/IP stack, TCP/UDP sockets, DNS, HTTP/TLS, firewalls, CLI troubleshooting, cloud VNets/VPCs, and Docker/Kubernetes networking.',
+  difficulty: 'beginner',
+  estimatedDuration: '24 hours',
+  prerequisites: ['advisory:Basic command-line familiarity (Bash or PowerShell)'],
+  learningObjectives: [
+    'Trace packets end-to-end across Layer 2 switching, ARP, CIDR subnets, longest-prefix-match routing, and OSI/TCP-IP encapsulation',
+    'Inspect and debug TCP 3-way handshakes, retransmissions, UDP datagrams, recursive DNS resolution, TLS 1.3 certificates, and HTTP proxies',
+    'Evaluate stateful firewalls, stateless NACLs, SNAT/DNAT translation tables, and systematic CLI packet diagnostics without guesswork',
+    'Bridge core networking mechanics directly into Azure VNets, AWS VPCs, Docker Linux bridges/namespaces, and Kubernetes Pod/Service/Ingress networking',
+  ],
+  modules: [
+    {
+      id: 'net-path-mod-01',
+      title: 'Module 1: Understanding Computer Networks',
+      description:
+        'How hosts, NICs, switches, and routers connect across LANs, WANs, and leaf-spine fabrics under bandwidth, latency, loss, and jitter constraints.',
+      steps: [
+        {
+          id: 'net-path-step-01',
+          title: 'Network Foundations and Models',
+          conceptId: 'network-foundations-and-models',
+          lessonId: 'net-network-foundations-and-models',
+          summary:
+            'Understand packet switching, NICs, switches, routers, client-server vs. P2P models, LANs, WANs, and autonomous systems.',
+          prerequisites: [],
+        },
+        {
+          id: 'net-path-step-02',
+          title: 'Network Topologies and Performance',
+          conceptId: 'network-topologies-and-performance',
+          labId: 'net-sim-topology-explorer',
+          summary:
+            'Compare star, mesh, and leaf-spine datacenter topologies, single points of failure, bandwidth vs. throughput, latency, loss, and jitter.',
+          prerequisites: ['net-path-step-01'],
+        },
+      ],
+    },
+    {
+      id: 'net-path-mod-02',
+      title: 'Module 2: Network Addressing Fundamentals',
+      description:
+        'Link-local MAC addresses, IPv4 and IPv6 scopes, binary CIDR subnetting, default gateways, and cloud IP reservations.',
+      steps: [
+        {
+          id: 'net-path-step-03',
+          title: 'MAC, IPv4, and IPv6 Addressing',
+          conceptId: 'mac-ipv4-and-ipv6-addressing',
+          labId: 'net-lab-local-ip-config',
+          summary:
+            'Inspect local NICs, 48-bit MACs, RFC 1918 private IPv4 ranges, loopback/wildcard addresses, and 128-bit IPv6 scopes.',
+          prerequisites: ['net-path-step-02'],
+        },
+        {
+          id: 'net-path-step-04',
+          title: 'Subnets, CIDR, and Default Gateways',
+          conceptId: 'subnets-cidr-and-gateways',
+          labId: 'net-sim-cidr-subnet-calculator',
+          summary:
+            'Calculate CIDR bit boundaries, usable host ranges, bitwise AND local-vs-gateway checks, /31–/32 prefixes, and cloud subnet reservations.',
+          prerequisites: ['net-path-step-03'],
+          activityRefs: [
+            {
+              kind: 'practice',
+              id: 'net-practice-fill-blank-cidr-subnet',
+              title: 'Calculate IPv4 CIDR Subnet Boundaries (/26)',
+            },
+          ],
+        },
+      ],
+    },
+    {
+      id: 'net-path-mod-03',
+      title: 'Module 3: How Devices Communicate',
+      description:
+        'Ethernet II frame switching, MAC table learning, ARP/NDP neighbor resolution, and hop-by-hop Layer 3 router forwarding.',
+      steps: [
+        {
+          id: 'net-path-step-05',
+          title: 'Ethernet, Switches, and ARP',
+          conceptId: 'ethernet-switches-and-arp',
+          lessonId: 'net-ethernet-switches-and-arp',
+          summary:
+            'Trace Ethernet II frames, collision vs. broadcast domains, L2 switch MAC learning, IPv4 ARP, and IPv6 Neighbor Discovery.',
+          prerequisites: ['net-path-step-04'],
+        },
+        {
+          id: 'net-path-step-06',
+          title: 'Routers, Forwarding, and Hop-by-Hop Delivery',
+          conceptId: 'routers-forwarding-and-hop-by-hop-delivery',
+          labId: 'net-sim-arp-packet-forwarding',
+          summary:
+            'Step through longest-prefix-match routing, TTL decrement, and Layer 2 header rewrites across same-subnet and cross-subnet hops.',
+          prerequisites: ['net-path-step-05'],
+        },
+      ],
+    },
+    {
+      id: 'net-path-mod-04',
+      title: 'Module 4: OSI Model and TCP/IP Model',
+      description:
+        'Layered protocol design, OSI L1–L7 vs. TCP/IP, header encapsulation/decapsulation, an end-to-end HTTPS wire journey, and layer triage.',
+      steps: [
+        {
+          id: 'net-path-step-07',
+          title: 'Why Layered Network Models Exist & OSI vs. TCP/IP',
+          conceptId: 'why-layered-network-models-exist',
+          lessonId: 'net-why-layered-network-models-exist',
+          summary:
+            'Compare the 7-layer OSI reference model with the 4-layer TCP/IP stack implemented in modern OS kernels.',
+          prerequisites: ['net-path-step-06'],
+        },
+        {
+          id: 'net-path-step-08',
+          title: 'The Seven OSI Layers: Deep Dive',
+          conceptId: 'osi-seven-layers-deep-dive',
+          lessonId: 'net-osi-seven-layers-deep-dive',
+          summary:
+            'Examine Layers 1 through 7 across PDUs, protocols, devices, role in an HTTPS request, failure modes, and diagnostics.',
+          prerequisites: ['net-path-step-07'],
+          activityRefs: [
+            {
+              kind: 'practice',
+              id: 'net-practice-matching-osi-layers',
+              title: 'Map Real Network Mechanisms to OSI Layers',
+            },
+          ],
+        },
+        {
+          id: 'net-path-step-09',
+          title: 'Encapsulation, Decapsulation, and Addressing Layers',
+          conceptId: 'encapsulation-and-decapsulation',
+          labId: 'net-sim-encapsulation-inspector',
+          summary:
+            'Inspect how application payloads gain L4, L3, and L2 headers/trailers, why MAC, IP, and port all exist, and how MTU limits payloads.',
+          prerequisites: ['net-path-step-08'],
+        },
+        {
+          id: 'net-path-step-10',
+          title: 'End-to-End HTTP/HTTPS Request Packet Journey',
+          conceptId: 'http-https-request-packet-journey',
+          labId: 'net-sim-http-request-lifecycle',
+          summary:
+            'Follow a chronological cold-cache HTTPS GET request across DNS, gateway ARP, TCP 3-way handshake, TLS 1.3, and router hops.',
+          prerequisites: ['net-path-step-09'],
+          activityRefs: [
+            {
+              kind: 'practice',
+              id: 'net-practice-ordering-packet-journey',
+              title: 'Order a Cold-Cache HTTPS Request Across the Wire',
+            },
+          ],
+        },
+        {
+          id: 'net-path-step-11',
+          title: 'OSI Layer Troubleshooting Mental Model',
+          conceptId: 'osi-troubleshooting-mental-model',
+          lessonId: 'net-osi-troubleshooting-mental-model',
+          summary:
+            'Apply bottom-up, top-down, and divide-and-conquer layer isolation to separate link, routing, transport, TLS, and HTTP faults.',
+          prerequisites: ['net-path-step-10'],
+        },
+      ],
+    },
+    {
+      id: 'net-path-mod-05',
+      title: 'Module 5: Transport Layer — TCP and UDP',
+      description:
+        '16-bit ports, 5-tuple sockets, stateless UDP datagrams, stateful TCP handshakes, retransmission, flow/congestion control, and RST vs. timeout.',
+      steps: [
+        {
+          id: 'net-path-step-12',
+          title: 'Ports, Sockets, and UDP Fundamentals',
+          conceptId: 'ports-sockets-and-udp',
+          labId: 'net-lab-ports-and-tcp',
+          summary:
+            'Inspect listening vs. established 5-tuple sockets, ephemeral port ranges, and low-latency 8-byte UDP datagrams.',
+          prerequisites: ['net-path-step-11'],
+          activityRefs: [
+            {
+              kind: 'practice',
+              id: 'net-practice-choice-tcp-vs-udp',
+              title: 'Evaluate TCP Reliability Boundaries and UDP Trade-Offs',
+            },
+          ],
+        },
+        {
+          id: 'net-path-step-13',
+          title: 'TCP Connections, Reliability, and Transport Failure Modes',
+          conceptId: 'tcp-connections-and-reliability',
+          labId: 'net-sim-tcp-handshake',
+          summary:
+            'Simulate TCP SYN/SYN-ACK/ACK, sequence tracking, retransmission, FIN/RST teardown, and Connection Refused vs. Timeout.',
+          prerequisites: ['net-path-step-12'],
+        },
+      ],
+    },
+    {
+      id: 'net-path-mod-06',
+      title: 'Module 6: Application Networking',
+      description:
+        'Recursive DNS resolution and DHCP DORA, HTTP/1.1–HTTP/3 and TLS 1.3 PKI, WebSockets, proxies, L4/L7 load balancers, and CDNs.',
+      steps: [
+        {
+          id: 'net-path-step-14',
+          title: 'DNS and DHCP Fundamentals',
+          conceptId: 'dns-and-dhcp-fundamentals',
+          labId: 'net-sim-dns-resolution',
+          summary:
+            'Trace stub-to-authoritative DNS queries, TTL caching, UDP/53 vs. TCP/53 truncation, and DHCP DORA host configuration.',
+          prerequisites: ['net-path-step-13'],
+          activityRefs: [
+            {
+              kind: 'practice',
+              id: 'net-practice-cli-dns-lookup',
+              title: 'Query an IPv4 A Record Tersely with dig',
+            },
+          ],
+        },
+        {
+          id: 'net-path-step-15',
+          title: 'HTTP, HTTPS, TLS 1.3, and WebSockets',
+          conceptId: 'http-https-tls-and-websockets',
+          labId: 'net-lab-dns-and-curl-tls',
+          summary:
+            'Inspect HTTP semantics, TLS 1.3 handshakes, SNI, X.509 certificate chains, SAN validation, and WebSocket upgrades with curl.',
+          prerequisites: ['net-path-step-14'],
+          activityRefs: [
+            {
+              kind: 'practice',
+              id: 'net-practice-cli-curl-tls-headers',
+              title: 'Inspect HTTPS Response Headers and TLS Handshake with curl',
+            },
+          ],
+        },
+        {
+          id: 'net-path-step-16',
+          title: 'Proxies, Load Balancers, CDNs, and End-to-End Web Architecture',
+          conceptId: 'proxies-load-balancers-and-cdns',
+          lessonId: 'net-proxies-load-balancers-and-cdns',
+          summary:
+            'Compare forward vs. reverse proxies, L4 vs. L7 load balancers, Anycast CDNs, and synthesize the full browser URL lifecycle.',
+          prerequisites: ['net-path-step-15'],
+        },
+      ],
+    },
+    {
+      id: 'net-path-mod-07',
+      title: 'Module 7: Network Security Fundamentals',
+      description:
+        'Stateful conntrack firewalls vs. stateless NACLs, least-privilege rule ordering, SNAT/PAT/DNAT, VPN tunnels, DMZs, and Zero Trust.',
+      steps: [
+        {
+          id: 'net-path-step-17',
+          title: 'Firewalls, Stateful Filtering, and Network ACLs',
+          conceptId: 'firewalls-stateful-filtering-and-nacls',
+          labId: 'net-sim-firewall-rule-evaluator',
+          summary:
+            'Evaluate 5-tuple packets across stateful Security Groups and stateless subnet NACLs, ephemeral return ports, and implicit denies.',
+          prerequisites: ['net-path-step-16'],
+          activityRefs: [
+            {
+              kind: 'practice',
+              id: 'net-practice-json-firewall-rules',
+              title: 'Harden an Overly Permissive Cloud Security Group Policy',
+            },
+          ],
+        },
+        {
+          id: 'net-path-step-18',
+          title: 'NAT, PAT, VPNs, Segmentation, and Zero Trust',
+          conceptId: 'nat-pat-and-network-segmentation',
+          lessonId: 'net-nat-pat-and-network-segmentation',
+          summary:
+            'Understand SNAT/PAT and DNAT header rewrites, why NAT is not a firewall, IPsec/WireGuard VPNs, VLAN/subnet DMZs, and Zero Trust.',
+          prerequisites: ['net-path-step-17'],
+        },
+      ],
+    },
+    {
+      id: 'net-path-mod-08',
+      title: 'Module 8: Network Troubleshooting for Engineers',
+      description:
+        'Hands-on CLI diagnostics across Linux, macOS, and Windows plus evidence-driven incident playbooks and a multi-fault production capstone.',
+      steps: [
+        {
+          id: 'net-path-step-19',
+          title: 'The Network Diagnostic Toolkit',
+          conceptId: 'network-diagnostic-toolkit',
+          labId: 'net-lab-traceroute-and-diagnostics',
+          summary:
+            'Master ip/ipconfig, dig/nslookup, ping, traceroute, ss/netstat, curl, tcpdump, and Wireshark — and what each tool cannot prove.',
+          prerequisites: ['net-path-step-18'],
+          activityRefs: [
+            {
+              kind: 'lab',
+              id: 'net-lab-safe-packet-capture',
+              title: 'Lab 5: Safe Loopback Packet Capture with tcpdump and Wireshark',
+              conceptId: 'network-diagnostic-toolkit',
+            },
+          ],
+        },
+        {
+          id: 'net-path-step-20',
+          title: 'Diagnosing Real-World Network Failures',
+          conceptId: 'diagnosing-real-world-network-failures',
+          labId: 'net-lab-capstone-failed-api-request',
+          summary:
+            'Triage DNS, routing, SG/NACL, RST/timeout, TLS, 502/504 proxy, loopback bind, and container failures in a production capstone.',
+          prerequisites: ['net-path-step-19'],
+          activityRefs: [
+            {
+              kind: 'practice',
+              id: 'net-practice-debugging-broken-route',
+              title: 'Debug Outbound Timeouts in a Private Cloud Subnet',
+            },
+          ],
+        },
+      ],
+    },
+    {
+      id: 'net-path-mod-09',
+      title: 'Module 9: Cloud Networking Fundamentals',
+      description:
+        'Azure Virtual Networks and AWS VPCs — AZ subnet scoping, route tables, IGW vs. NAT Gateway, PrivateLink, peering, and 5 reference topologies.',
+      steps: [
+        {
+          id: 'net-path-step-21',
+          title: 'VNets, VPCs, Subnets, and Cloud Routing',
+          conceptId: 'cloud-vnets-vpcs-subnets-and-routing',
+          lessonId: 'net-cloud-vnets-vpcs-subnets-and-routing',
+          summary:
+            'Compare Azure regional subnets with AWS zonal subnets, reserved subnet IPs, route tables, Internet Gateways, and NAT Gateways.',
+          prerequisites: ['net-path-step-20'],
+          activityRefs: [
+            {
+              kind: 'practice',
+              id: 'net-practice-scenario-cloud-egress',
+              title: 'Design Outbound Internet Egress for Private-Subnet Workloads',
+            },
+          ],
+        },
+        {
+          id: 'net-path-step-22',
+          title: 'Cloud Connectivity, Security Controls, and Reference Architectures',
+          conceptId: 'cloud-connectivity-security-and-reference-architectures',
+          labId: 'net-sim-cloud-network-topology',
+          summary:
+            'Audit NSGs, Security Groups, NACLs, Private Endpoints / PrivateLink, non-transitive peering, and five production cloud topologies.',
+          prerequisites: ['net-path-step-21'],
+        },
+      ],
+    },
+    {
+      id: 'net-path-mod-10',
+      title: 'Module 10: Networking for Containers and Kubernetes',
+      description:
+        'Linux network namespaces, veth pairs, Docker bridges and embedded DNS, flat CNI Pod networks, Services, CoreDNS, Ingress, and NetworkPolicy.',
+      steps: [
+        {
+          id: 'net-path-step-23',
+          title: 'Docker and Container Networking',
+          conceptId: 'docker-and-container-networking',
+          lessonId: 'net-docker-and-container-networking',
+          summary:
+            'Trace Linux netns isolation, veth pairs, docker0 vs. user-defined bridges, -p DNAT port publishing, and 127.0.0.11 container DNS.',
+          prerequisites: ['net-path-step-22'],
+        },
+        {
+          id: 'net-path-step-24',
+          title: 'Kubernetes Networking: Pods, Services, CoreDNS, Ingress, and NetworkPolicy',
+          conceptId: 'kubernetes-networking-bridge',
+          lessonId: 'net-kubernetes-networking-bridge',
+          summary:
+            'Connect flat CNI Pod IPs, ClusterIP/NodePort/LoadBalancer DNAT, CoreDNS service discovery, L7 Ingress, and zero-trust NetworkPolicies.',
+          prerequisites: ['net-path-step-23'],
+          activityRefs: [
+            {
+              kind: 'practice',
+              id: 'net-practice-yaml-k8s-service-selector',
+              title: 'Fix a Broken Kubernetes Service Selector and TargetPort',
+            },
+          ],
+        },
+      ],
+    },
+  ],
+};
+
+export const learningPaths: readonly LearningPath[] = [
+  kubernetesLocalLabTrack,
+  cloudFundamentalsTrack,
+  networkingFoundationsPath,
+];
 
 export const defaultLearningPathRegistry = createLearningPathRegistry(learningPaths);
 
