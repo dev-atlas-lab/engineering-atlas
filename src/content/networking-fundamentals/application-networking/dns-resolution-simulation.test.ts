@@ -111,4 +111,56 @@ describe('dnsResolutionSimulation (net-sim-dns-resolution)', () => {
     expect(hasResolvedRoutableIpv4(finalState)).toBe(false);
     expect(hasCleanDnsTransportDelivery(finalState)).toBe(true);
   });
+
+  it('tracks exact UDP packet counts and handles CNAME chaining, resolver-cached, and os-cached TCP/53 fallback edge cases', () => {
+    const coldDirect = computeHistory(dnsResolutionSimulation, {
+      cacheState: 'cold-cache',
+      recordChain: 'direct-a',
+      responseSize: 'standard-udp',
+    }).at(-1)!.state;
+    expect(coldDirect.udpPacketsSent).toBe(8);
+
+    const coldCname = computeHistory(dnsResolutionSimulation, {
+      cacheState: 'cold-cache',
+      recordChain: 'cname-to-a',
+      responseSize: 'standard-udp',
+    }).at(-1)!.state;
+    expect(coldCname.udpPacketsSent).toBe(10);
+
+    const resolverHit = computeHistory(dnsResolutionSimulation, {
+      cacheState: 'resolver-cached',
+      recordChain: 'direct-a',
+      responseSize: 'standard-udp',
+    }).at(-1)!.state;
+    expect(resolverHit.udpPacketsSent).toBe(2);
+
+    const coldCnameTcpFallback = computeHistory(dnsResolutionSimulation, {
+      cacheState: 'cold-cache',
+      recordChain: 'cname-to-a',
+      responseSize: 'large-tcp-fallback',
+    }).at(-1)!.state;
+    expect(coldCnameTcpFallback.tcpFallbackUsed).toBe(true);
+    expect(coldCnameTcpFallback.resolvedIp).toBe('203.0.113.77');
+    expect(coldCnameTcpFallback.hops.some((h) => h.to.includes('ns1.atlas-cdn.net'))).toBe(true);
+    expect(coldCnameTcpFallback.hops.some((h) => h.transport === 'TCP/53')).toBe(true);
+    expect(hasCleanDnsTransportDelivery(coldCnameTcpFallback)).toBe(true);
+
+    const resolverTcpFallback = computeHistory(dnsResolutionSimulation, {
+      cacheState: 'resolver-cached',
+      recordChain: 'direct-a',
+      responseSize: 'large-tcp-fallback',
+    });
+    expect(resolverTcpFallback[1]!.state.pendingTruncatedRetry).toBe(true);
+    expect(resolverTcpFallback[2]!.state.tcpFallbackUsed).toBe(true);
+    expect(hasCleanDnsTransportDelivery(resolverTcpFallback[2]!.state)).toBe(true);
+
+    const osCachedLarge = computeHistory(dnsResolutionSimulation, {
+      cacheState: 'os-cached',
+      recordChain: 'direct-a',
+      responseSize: 'large-tcp-fallback',
+    }).at(-1)!.state;
+    expect(osCachedLarge.udpPacketsSent).toBe(0);
+    expect(osCachedLarge.tcpFallbackUsed).toBe(false);
+    expect(hasCleanDnsTransportDelivery(osCachedLarge)).toBe(true);
+  });
 });

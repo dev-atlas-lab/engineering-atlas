@@ -333,6 +333,18 @@ function buildIpUnit(
       ? 'DF=0, MF=1 on initial fragments (Fragmented at router)'
       : 'DF=0, MF=0 (Fragmentation permitted)';
 
+  const totalLengthValue = (() => {
+    if (!fragmented) {
+      return `${ipPacketBytes} B`;
+    }
+    const maxFragData = Math.floor((cfg.linkMtu - 20) / 8) * 8;
+    const ipPayload = ipPacketBytes - 20;
+    const fragCount = Math.max(2, Math.ceil(ipPayload / maxFragData));
+    const firstFragTotal = 20 + maxFragData;
+    const lastFragTotal = 20 + (ipPayload - (fragCount - 1) * maxFragData);
+    return `${ipPacketBytes} B original → ${fragCount} frags (Frag 1: ${firstFragTotal} B, Last: ${lastFragTotal} B ≤ ${cfg.linkMtu} B MTU)`;
+  })();
+
   return {
     id: 'ip-header',
     role: 'header',
@@ -350,9 +362,10 @@ function buildIpUnit(
       },
       {
         name: 'Total Length',
-        value: `${ipPacketBytes} B`,
+        value: totalLengthValue,
         bitsOrBytes: '2 B',
         description: 'Combined size of IPv4 header + L4 header + upper-layer payload.',
+        changedAtRouter: fragmented,
       },
       {
         name: 'Identification & Flags',

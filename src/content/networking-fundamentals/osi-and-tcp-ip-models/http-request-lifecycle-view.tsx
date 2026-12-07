@@ -37,8 +37,11 @@ export function renderHttpRequestLifecycleState(state: HttpRequestLifecycleState
       <div className="grid grid-cols-4 gap-1.5 sm:grid-cols-8">
         {ORDERED_STAGES.map((item, idx) => {
           const isCurrent = item.id === state.stage;
+          const failedIdx = state.failure
+            ? ORDERED_STAGES.findIndex((s) => s.id === state.failure?.failedStage)
+            : -1;
           const isFailedHere = state.failure?.failedStage === item.id;
-          const isPassed = activeStageIdx > idx && !state.failure;
+          const isPassed = activeStageIdx > idx && (failedIdx === -1 || idx < failedIdx);
           let style = 'border-border-subtle bg-bg-subtle text-text-muted';
           if (isFailedHere) {
             style = 'border-error bg-error/10 font-semibold text-error';

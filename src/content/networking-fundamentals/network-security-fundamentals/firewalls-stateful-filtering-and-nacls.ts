@@ -449,23 +449,23 @@ const firewallsAndConntrackLesson: LessonBody = {
         {
           id: 'a',
           label:
-            'The `SYN-ACK` (`10.20.2.18:443 → 198.51.100.42:52140`) is automatically permitted because `conntrack` matched it to the `ESTABLISHED` inbound session created by the permitted `SYN`',
-          correct: true,
-          explanation:
-            'Stateful Security Groups and NSGs evaluate rule chains only on connection initiation (`NEW`). Once inbound `TCP 443` permits the client `SYN`, return packets belonging to that tracked 5-tuple bypass outbound rule evaluation.',
-        },
-        {
-          id: 'b',
-          label:
-            'The `SYN-ACK` is dropped because outbound rules only allow `TCP 5432` and do not include ephemeral range `49152–65535`',
+            'The `SYN-ACK` is dropped because custom outbound rules permit only `TCP 5432` and exclude ephemeral range `49152–65535`',
           correct: false,
           explanation:
             'That describes a **stateless Network ACL**, which evaluates inbound and outbound packets independently with zero connection memory.',
         },
         {
+          id: 'b',
+          label:
+            'Stateful `conntrack` matches `SYN-ACK` to the tracked inbound `443` session, passing return traffic automatically',
+          correct: true,
+          explanation:
+            'Stateful Security Groups and NSGs evaluate rule chains only on connection initiation (`NEW`). Once inbound `TCP 443` permits `10.20.2.18:443 ← 198.51.100.42:52140`, return packets matching that tracked 5-tuple bypass outbound rule evaluation.',
+        },
+        {
           id: 'c',
           label:
-            'The server rewrites its reply destination port from `52140` to `443` so it matches HTTPS rules',
+            'The server rewrites its reply source and destination ports to `443` so return segments satisfy outbound TLS filters',
           correct: false,
           explanation:
             'Changing destination port `52140` to `443` would break client socket demultiplexing (`198.51.100.42` is not listening on `:443`). Return traffic always targets the client’s ephemeral port.',
@@ -473,10 +473,10 @@ const firewallsAndConntrackLesson: LessonBody = {
         {
           id: 'd',
           label:
-            'The firewall returns `TCP RST` to both endpoints because `52140` is an unprivileged port',
+            'The Security Group resets the handshake with `TCP RST` because port `52140` falls above registered service ports',
           correct: false,
           explanation:
-            'Clients are supposed to initiate connections from unprivileged ephemeral ports (`49152–65535` / `32768–60999`).',
+            'Clients are supposed to initiate connections from unprivileged ephemeral ports (`49152–65535` / `32768–60999`), and cloud SGs silently drop rather than send `RST`.',
         },
       ],
     },
@@ -492,26 +492,26 @@ const firewallsAndConntrackLesson: LessonBody = {
         {
           id: 'a',
           label:
-            'Already-tracked `ESTABLISHED` WebSocket flows match existing entries in `conntrack`, whereas incoming `NEW` `TCP SYN` packets require allocating a new state slot and are dropped when `nf_conntrack_max` is full',
-          correct: true,
-          explanation:
-            'Every tracked 5-tuple consumes kernel memory until its timeout expires (including sockets lingering in `TIME_WAIT` conntrack timers). When the table hits `nf_conntrack_max`, Netfilter drops packets that need new state entries while existing tracked sessions continue forwarding.',
-        },
-        {
-          id: 'b',
-          label:
-            'TCP flow control (`rwnd = 0`) paused the NIC ring buffer for port `443` while sparing WebSocket frames',
+            'TCP flow control (`rwnd = 0`) throttled the VM’s network receive ring for `:443` while sparing idle WebSocket frames',
           correct: false,
           explanation:
             '`rwnd` is per-socket Layer 4 receive-buffer accounting, unrelated to `nf_conntrack` kernel state capacity.',
         },
         {
-          id: 'c',
+          id: 'b',
           label:
-            'Stateless subnet NACLs filled up their priority rule cache',
+            'Stateless subnet Network ACLs exhausted their per-rule priority lookup cache under the burst of incoming HTTPS requests',
           correct: false,
           explanation:
             'Stateless NACLs store zero per-connection state and therefore cannot suffer connection-table exhaustion.',
+        },
+        {
+          id: 'c',
+          label:
+            'Tracked WebSockets match existing `conntrack` entries, while `NEW` `SYN` flows drop when `nf_conntrack_max` is full',
+          correct: true,
+          explanation:
+            'Every tracked 5-tuple consumes kernel memory until its timeout expires (including sockets lingering in `TIME_WAIT` conntrack timers). When the table hits `nf_conntrack_max`, Netfilter drops incoming `NEW` `TCP SYN` packets that need new state slots while existing `ESTABLISHED` sessions continue forwarding.',
         },
       ],
     },
@@ -527,26 +527,26 @@ const firewallsAndConntrackLesson: LessonBody = {
         {
           id: 'a',
           label:
-            'The ICMP error payload embeds the initial IP/TCP header of the oversized packet, allowing `conntrack` to verify it belongs to an active `ESTABLISHED` TCP flow so Path MTU Discovery does not blackhole TLS/HTTP transfers',
+            '`conntrack` inspects the embedded IP/TCP header inside ICMP errors and matches active flows under `RELATED`',
           correct: true,
           explanation:
-            'RFC 792 / RFC 4821 ICMP error datagrams quote the offending inner packet’s IP header and first 8 bytes of L4 header (including ports and TCP sequence number). Stateful firewalls inspect that inner 5-tuple and pass legitimate PMTU signals as `RELATED`.',
+            'RFC 792 / RFC 4821 ICMP error datagrams quote the offending inner packet’s IP header and first 8 bytes of L4 header (including ports and TCP sequence number). Stateful firewalls inspect that inner 5-tuple and pass legitimate Path MTU Discovery signals as `RELATED` so TLS/HTTP transfers do not blackhole.',
         },
         {
           id: 'b',
           label:
-            'ICMP shares port `443` with HTTPS inside the transport header',
+            'ICMP Fragmentation Needed datagrams encapsulate TCP port `443` headers to trigger TLS record renegotiation at L4',
           correct: false,
           explanation:
-            'ICMP is IP protocol `1` and has no 16-bit source or destination port fields of its own.',
+            'ICMP is IP protocol `1` and carries its own ICMP Type/Code header; it embeds only the first bytes of the rejected IP/L4 packet for correlation rather than initiating L4 TLS traffic.',
         },
         {
           id: 'c',
           label:
-            'All ICMP traffic bypasses Layer 3 firewalls by default',
+            'Stateful Layer 3 firewalls exempt all ICMP Type 3 error subtypes from inbound ACL checks unconditionally by RFC',
           correct: false,
           explanation:
-            'Unsolicited ICMP Echo Requests (`ping`) are routinely dropped unless explicitly allowed; only error messages matching an existing tracked session qualify as `RELATED`.',
+            'Unsolicited ICMP traffic is routinely dropped unless explicitly allowed; only error messages whose embedded 5-tuple matches an existing tracked session qualify as `RELATED`.',
         },
       ],
     },
@@ -683,26 +683,26 @@ Outbound Reply:    10.20.2.18:443       -->  198.51.100.42:52140
         {
           id: 'a',
           label:
-            'The server’s outbound `SYN-ACK` reply targets the browser’s ephemeral port (e.g. `52140`), which misses Outbound Rule `100` (`dstPort 443`) and is dropped by the outbound default `* DENY`',
-          correct: true,
-          explanation:
-            'Outbound Rule `100: ALLOW TCP 443` only permits the web server itself to initiate outbound HTTPS requests to remote `:443` servers. Replies to inbound HTTPS clients travel toward the client’s ephemeral destination port (`1024–65535`), requiring an outbound NACL rule permitting `TCP 1024–65535`.',
-        },
-        {
-          id: 'b',
-          label:
-            'Stateless NACLs require opening Inbound `TCP 1024–65535` for inbound HTTPS requests to arrive',
+            'Stateless NACLs require opening Inbound `TCP 1024–65535` so browser HTTPS connection setups arrive at `:443`',
           correct: false,
           explanation:
             'Inbound requests from browsers target server destination port `443` (already matched by Inbound Rule `100`). Inbound `1024–65535` is needed for replies to *outbound* connections initiated by the server, not inbound browser requests.',
         },
         {
+          id: 'b',
+          label:
+            'Outbound `SYN-ACK` replies target the browser’s ephemeral port (`52140`), missing Rule `100` (`443`) and dropping',
+          correct: true,
+          explanation:
+            'Outbound Rule `100: ALLOW TCP 443` only permits the web server itself to initiate outbound HTTPS requests to remote `:443` servers. Replies to inbound HTTPS clients travel toward the client’s ephemeral destination port (`1024–65535`), requiring an outbound NACL rule permitting `TCP 1024–65535`.',
+        },
+        {
           id: 'c',
           label:
-            'HTTPS uses UDP port `443` during the initial TCP 3-way handshake',
+            'Stateless NACLs inspect outbound rules before `SYN` arrives, forcing HTTPS servers to bind ephemeral ports below `1024`',
           correct: false,
           explanation:
-            'Standard HTTPS over HTTP/1.1 and HTTP/2 uses TCP port `443` (QUIC/HTTP/3 uses UDP `443`, which would also need return ephemeral UDP rules on a stateless NACL).',
+            'Standard HTTPS servers still listen on `:443`, while clients always initiate connections from high ephemeral ports (`1024–65535`), requiring matching outbound return allow rules on stateless NACLs.',
         },
       ],
     },
@@ -718,26 +718,26 @@ Outbound Reply:    10.20.2.18:443       -->  198.51.100.42:52140
         {
           id: 'a',
           label:
-            'Neither HTTPS (`443`) nor Bastion SSH (`22`) reaches the VM because Priority `150` matches first and shadows both Priority `200` and Priority `300`',
-          correct: true,
-          explanation:
-            'Lower numbers run first in priority-ordered firewalls (`150` before `200` and `300`), and `0.0.0.0/0` ports `1–1024` is a mathematical superset of both `0.0.0.0/0:443` and `10.20.1.0/24:22`. Evaluation stops at Priority `150` (`DENY`).',
-        },
-        {
-          id: 'b',
-          label:
-            'Bastion SSH (`22`) succeeds because `/24` is more specific than `0.0.0.0/0` (longest-prefix match)',
+            'Bastion SSH (`22`) succeeds because `/24` matches before `0.0.0.0/0` via route-table longest-prefix priority match',
           correct: false,
           explanation:
             '**Route tables** use longest-prefix match; **firewalls and NACLs** use explicit priority order (first-match-wins), not longest-prefix match!',
         },
         {
-          id: 'c',
+          id: 'b',
           label:
-            'Both HTTPS (`443`) and Bastion SSH (`22`) succeed because explicit `ALLOW` rules override `DENY` rules',
+            'Both HTTPS (`443`) and Bastion SSH (`22`) succeed because explicit narrow `ALLOW` rules override wider `DENY` ranges',
           correct: false,
           explanation:
             'In priority-ordered chains, whichever rule matches first wins regardless of whether it is `ALLOW` or `DENY`.',
+        },
+        {
+          id: 'c',
+          label:
+            'Neither succeeds — Priority `150` (`0.0.0.0/0` ports `1–1024`) matches first and shadows Rules `200` and `300`',
+          correct: true,
+          explanation:
+            'Lower numbers run first in priority-ordered firewalls (`150` before `200` and `300`), and `0.0.0.0/0` ports `1–1024` is a mathematical superset of both `0.0.0.0/0:443` and `10.20.1.0/24:22`. Evaluation stops at Priority `150` (`DENY`).',
         },
       ],
     },

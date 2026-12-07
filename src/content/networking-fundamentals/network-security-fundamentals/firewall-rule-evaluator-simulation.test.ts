@@ -128,6 +128,17 @@ describe('firewallRuleEvaluatorSimulation (net-sim-firewall-rule-evaluator)', ()
     expect(allowedFinal.finalVerdict).toBe('ALLOW');
     expect(allowedFinal.effectiveMatchedRuleId).toBe('IN-100 + OUT-140');
     expect(hasAllowedEndToEndSession(allowedFinal)).toBe(true);
+    expect(hasLeastPrivilegePolicyPosture(allowedFinal)).toBe(true);
+    expect(firewallRuleEvaluatorValidationRules.every((r) => r.check(allowedFinal))).toBe(true);
+    expect(allowedFinal.securityAudit.exposedSensitiveRuleIds).toEqual([]);
+    expect(
+      allowedFinal.securityAudit.findings.some((f) =>
+        f.includes('pair subnet NACLs with stateful ENI Security Groups'),
+      ),
+    ).toBe(true);
+    expect(hasCompletedFullEvaluation(null)).toBe(false);
+    expect(hasAllowedEndToEndSession(undefined)).toBe(false);
+    expect(hasLeastPrivilegePolicyPosture(null)).toBe(false);
   });
 
   it('enforces least-privilege SSH (:22) from Bastion CIDR while failing posture check on overly permissive 0.0.0.0/0:22', () => {
@@ -324,5 +335,89 @@ describe('firewallRuleEvaluatorSimulation (net-sim-firewall-rule-evaluator)', ()
         scene.edges.some((e) => e.flow === 'deny' || e.flow === 'blocked'),
       ).toBe(true);
     }
+  });
+
+  it('rejects port 0 and 65536 for TCP/UDP, rejects stateless privileged return ports, allows outbound UDP DNS, and omits :0 on ICMP', () => {
+    const port0Rejected = computeHistory(firewallRuleEvaluatorSimulation, {
+      firewallMode: 'stateful-sg',
+      direction: 'inbound',
+      protocol: 'TCP',
+      sourceIp: '198.51.100.42',
+      destinationIp: '10.20.2.18',
+      sourcePort: 0,
+      destinationPort: 443,
+      allowEphemeralReturnRule: true,
+      ruleOrderingMode: 'least-privilege',
+    })[5]!.state;
+    expect(port0Rejected.inputError).toContain('1–65535');
+    expect(port0Rejected.finalVerdict).toBe('DENY');
+
+    const port65536Rejected = computeHistory(firewallRuleEvaluatorSimulation, {
+      firewallMode: 'stateful-sg',
+      direction: 'inbound',
+      protocol: 'UDP',
+      sourceIp: '10.20.2.18',
+      destinationIp: '10.20.0.2',
+      sourcePort: 53120,
+      destinationPort: 65536,
+      allowEphemeralReturnRule: true,
+      ruleOrderingMode: 'least-privilege',
+    })[5]!.state;
+    expect(port65536Rejected.inputError).toContain('1–65535');
+
+    const privilegedSrcDeniedOnReturn = computeHistory(firewallRuleEvaluatorSimulation, {
+      firewallMode: 'stateless-nacl',
+      direction: 'inbound',
+      protocol: 'TCP',
+      sourceIp: '198.51.100.42',
+      destinationIp: '10.20.2.18',
+      sourcePort: 80, // < 1024 fails OUT-140 (1024-65535)
+      destinationPort: 443,
+      allowEphemeralReturnRule: true,
+      ruleOrderingMode: 'least-privilege',
+    })[5]!.state;
+    expect(privilegedSrcDeniedOnReturn.forwardVerdict).toBe('ALLOW');
+    expect(privilegedSrcDeniedOnReturn.returnVerdict).toBe('DENY');
+    expect(privilegedSrcDeniedOnReturn.returnMatchedRuleId).toBe('OUT-DEFAULT');
+
+    const outboundUdpDnsPass = computeHistory(firewallRuleEvaluatorSimulation, {
+      firewallMode: 'stateless-nacl',
+      direction: 'outbound',
+      protocol: 'UDP',
+      sourceIp: '10.20.2.18',
+      destinationIp: '10.20.0.2',
+      sourcePort: 53120,
+      destinationPort: 53,
+      allowEphemeralReturnRule: true,
+      ruleOrderingMode: 'least-privilege',
+    })[5]!.state;
+    expect(outboundUdpDnsPass.finalVerdict).toBe('ALLOW');
+    expect(outboundUdpDnsPass.effectiveMatchedRuleId).toBe('OUT-120 + IN-145');
+
+    const outboundUdpDnsDrop = computeHistory(firewallRuleEvaluatorSimulation, {
+      firewallMode: 'stateless-nacl',
+      direction: 'outbound',
+      protocol: 'UDP',
+      sourceIp: '10.20.2.18',
+      destinationIp: '10.20.0.2',
+      sourcePort: 53120,
+      destinationPort: 53,
+      allowEphemeralReturnRule: false,
+      ruleOrderingMode: 'least-privilege',
+    })[5]!.state;
+    expect(outboundUdpDnsDrop.finalVerdict).toBe('DENY');
+
+    const outboundIcmpDropped = computeHistory(firewallRuleEvaluatorSimulation, {
+      firewallMode: 'stateless-nacl',
+      direction: 'outbound',
+      protocol: 'ICMP',
+      sourceIp: '10.20.2.18',
+      destinationIp: '8.8.8.8',
+      sourcePort: 12345,
+      destinationPort: 80,
+      allowEphemeralReturnRule: false,
+      ruleOrderingMode: 'least-privilege',
+    })[4]!.state;
+    expect(outboundIcmpDropped.diagnosticSummary).not.toContain('port 0');
   });
 });

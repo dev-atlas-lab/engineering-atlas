@@ -280,6 +280,7 @@ export function renderCidrSubnetCalculatorState(state: CidrSubnetCalculatorState
               4. Local Subnet vs. Default Gateway Forwarding Check
             </h4>
             <span className="rounded border border-border bg-bg-subtle px-2 py-0.5 font-mono text-[11.5px] text-text">
+              {state.forwardingCheck.outcome === 'limited-broadcast-lan' && 'LIMITED BROADCAST (Local Link Only)'}
               {state.forwardingCheck.outcome === 'direct-layer2-lan' && 'ON-LINK (Direct L2 / ARP)'}
               {state.forwardingCheck.outcome === 'default-gateway-routed' && 'OFF-SUBNET (Send to Default Gateway)'}
               {state.forwardingCheck.outcome === 'loopback-kernel' && 'KERNEL LOOPBACK (lo)'}

@@ -149,12 +149,14 @@ function buildCloudReservedIps(
     return [];
   }
   const routerRole = mode === 'aws-vpc' ? 'Intrinsic VPC router' : 'Azure VNet default gateway';
-  const dnsRole = mode === 'aws-vpc' ? 'Amazon-provided DNS mapping' : 'Azure DNS IP mapping';
+  const dnsRole = mode === 'aws-vpc' ? 'Amazon-provided DNS mapping' : 'Azure DNS IP mapping (primary)';
+  const offset3Role =
+    mode === 'aws-vpc' ? 'Reserved by AWS for future use' : 'Azure DNS IP mapping (secondary)';
   return [
     { offset: '+0', address: uint32ToIpv4(networkUint32), purpose: 'Network address' },
     { offset: '+1', address: uint32ToIpv4((networkUint32 + 1) >>> 0), purpose: routerRole },
     { offset: '+2', address: uint32ToIpv4((networkUint32 + 2) >>> 0), purpose: dnsRole },
-    { offset: '+3', address: uint32ToIpv4((networkUint32 + 3) >>> 0), purpose: 'Reserved by cloud provider for future use' },
+    { offset: '+3', address: uint32ToIpv4((networkUint32 + 3) >>> 0), purpose: offset3Role },
     { offset: 'last', address: uint32ToIpv4(lastAddressUint32), purpose: 'Network broadcast address (reserved; broadcast not supported)' },
   ];
 }
@@ -323,7 +325,7 @@ export function calculateCidr(
       ipBinary,
       maskBinary,
       networkBinary,
-      rfcNote: `${providerLabel} reserves 5 IPv4 addresses per subnet (+0 network, +1 router/gateway, +2 DNS, +3 future use, and the final broadcast slot).${providerSizeNote}`,
+      rfcNote: `${providerLabel} reserves 5 IPv4 addresses per subnet (+0 network, +1 router/gateway, ${mode === 'aws-vpc' ? '+2 DNS, +3 future use' : '+2 and +3 Azure DNS mapping'}, and the final broadcast slot).${providerSizeNote}`,
       cloudReservedIps: buildCloudReservedIps(networkUint32, lastAddressUint32, prefixLength, mode),
     };
   }

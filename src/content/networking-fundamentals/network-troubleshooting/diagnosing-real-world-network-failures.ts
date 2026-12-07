@@ -640,29 +640,29 @@ ss -tan '( sport = :8443 )'
         'An application in `10.10.1.0/24` calls `http://10.10.2.40:9090/metrics` and fails in `1.4 ms` with `connect ECONNREFUSED 10.10.2.40:9090`. A teammate begins editing VPC route tables and Security Groups between the two subnets. Why is your teammate looking in the wrong place?',
       options: [
         {
-          id: 'opt-rst-proves-path',
-          label: 'Failing in `1.4 ms` with `ECONNREFUSED` proves the `TCP SYN` traversed the subnet route and Security Groups, reached `10.10.2.40`, and `10.10.2.40`’s kernel sent back a `TCP RST` because no socket is listening on `10.10.2.40:9090` (process down, wrong port, or `127.0.0.1` bind)',
-          correct: true,
-          explanation:
-            'Missing routes and cloud Security Group drops never generate `TCP RST` from the target IP — they cause `No route to host` or multi-second `Connection timed out` (`ETIMEDOUT`). Check `sudo ss -tulnp` on `10.10.2.40` first.',
-        },
-        {
           id: 'opt-aws-sg-sends-rst',
-          label: 'AWS Security Groups send `TCP RST` in `1.4 ms` whenever an inbound rule is missing',
+          label: 'AWS Security Groups reply with active `TCP RST` reset packets in `1.4 ms` whenever an inbound rule blocks source traffic',
           correct: false,
           explanation:
             'AWS Security Groups and Azure NSGs silently **drop** unauthorized packets (`Connection timed out`), intentionally avoiding `TCP RST` so port scanners cannot enumerate hosts quickly.',
         },
         {
           id: 'opt-dns-nxdomain-rst',
-          label: '`ECONNREFUSED` is returned by CoreDNS/Route 53 when an `A` record expires',
+          label: 'Stale VPC private DNS `A` records returned by CoreDNS trigger `ECONNREFUSED` during initial local socket `getaddrinfo()` calls',
           correct: false,
           explanation:
             'The URL used a literal IP (`10.10.2.40`), and DNS failures surface as `ENOTFOUND` / `EAI_AGAIN`, never TCP `ECONNREFUSED` on port `9090`.',
         },
         {
+          id: 'opt-rst-proves-path',
+          label: '`1.4 ms` `ECONNREFUSED` proves the `SYN` passed routes/SGs to `10.10.2.40`, whose kernel returned `RST` (no listener)',
+          correct: true,
+          explanation:
+            'Missing routes and cloud Security Group drops never generate `TCP RST` from the target IP — they cause `No route to host` or multi-second `Connection timed out` (`ETIMEDOUT`). Check `sudo ss -tulnp` on `10.10.2.40` first (down process, wrong port, or `127.0.0.1` bind).',
+        },
+        {
           id: 'opt-tls-expired-rst',
-          label: '`ECONNREFUSED` occurs when an X.509 certificate’s `notAfter` date has passed',
+          label: 'The remote HTTP server closed the socket with `ECONNREFUSED` during TLS verification because its leaf certificate has expired',
           correct: false,
           explanation:
             'TLS runs *after* TCP `connect()` completes; certificate expiry raises a TLS verification alert, not a Layer 4 `ECONNREFUSED` during `connect()`.',
@@ -678,29 +678,29 @@ ss -tan '( sport = :8443 )'
         'Clients in `10.50.1.0/24` time out (`curl: (28) Connection timed out`) connecting to `10.50.20.10:8443`. On `10.50.20.10`, `ss -tulnp` shows `LISTEN 0 511 0.0.0.0:8443`, and `ss -tan` shows dozens of sockets in `SYN-RECV` with peer `10.50.1.x:48122`. Server `tcpdump -i eth0` shows `[S]` arriving and `[S.]` (`SYN-ACK`) leaving `eth0` repeatedly. What is the root cause?',
       options: [
         {
-          id: 'opt-stateless-nacl-ephemeral',
-          label: 'A stateless Subnet NACL (or asymmetric return firewall) allows inbound `TCP 8443` into `10.50.20.0/24` — so `SYN` arrives and triggers `SYN-RECV` — but blocks outbound ephemeral TCP ports (`1024–65535`) back toward `10.50.1.0/24`, dropping every `SYN-ACK`',
-          correct: true,
-          explanation:
-            'Seeing `[S]` arrive and `[S.]` leave `eth0` on the server exonerates inbound routing, inbound NACL/SG, local host `iptables`, and socket bind — pinpointing the drop strictly to the **outbound return path** between the server NIC and the client (classic stateless NACL missing ephemeral port range `1024–65535`).',
-        },
-        {
           id: 'opt-local-iptables-input',
-          label: 'Host `iptables INPUT` on `10.50.20.10` is dropping the incoming `SYN` before it reaches the kernel TCP stack',
+          label: 'Host `iptables INPUT` on `10.50.20.10` is dropping incoming `SYN` frames immediately before the kernel TCP state advances',
           correct: false,
           explanation:
             'If `iptables INPUT` dropped the `SYN`, the kernel TCP stack would never transition a socket to `SYN-RECV` or transmit `[S.]` (`SYN-ACK`)!',
         },
         {
+          id: 'opt-stateless-nacl-ephemeral',
+          label: 'A stateless Subnet NACL allows inbound `TCP 8443` (`SYN-RECV`) but drops outbound return ephemeral ports `1024–65535`',
+          correct: true,
+          explanation:
+            'Seeing `[S]` arrive and `[S.]` leave `eth0` on the server exonerates inbound routing, inbound NACL/SG, local host `iptables`, and socket bind — pinpointing the drop strictly to the **outbound return path** between the server NIC and the client (classic stateless NACL missing ephemeral port range `1024–65535`).',
+        },
+        {
           id: 'opt-stateful-sg-inbound',
-          label: 'The server’s stateful Security Group is missing an inbound allow rule for `TCP 8443`',
+          label: 'The server’s stateful Security Group is missing an inbound allow rule permitting `TCP 8443` traffic from subnet `10.50.1.0/24`',
           correct: false,
           explanation:
             'If the stateful Security Group blocked inbound `TCP 8443`, `[S]` would be dropped at the hypervisor before ever appearing in `tcpdump` on `10.50.20.10`.',
         },
         {
           id: 'opt-loopback-bind-8443',
-          label: 'The application bound `127.0.0.1:8443` instead of `0.0.0.0:8443`',
+          label: 'The target backend server accidentally bound exclusively to `127.0.0.1:8443` rather than wildcard address `0.0.0.0:8443`',
           correct: false,
           explanation:
             '`ss -tulnp` explicitly confirmed `0.0.0.0:8443`, and a `127.0.0.1` bind would reply `[R.]` (`RST`) immediately rather than entering `SYN-RECV`.',
@@ -716,32 +716,32 @@ ss -tan '( sport = :8443 )'
         'On a Linux VM, `ss -tulnp` confirms Nginx is listening on `0.0.0.0:443`. When an external client connects, `sudo tcpdump -i eth0 -nn tcp port 443` on that same Linux VM shows `Flags [S]` arriving on `eth0`, followed by **zero** outgoing `[S.]` and **zero** `[R.]` packets, and `ss -tan` shows zero `SYN-RECV` sockets. What dropped the `SYN`?',
       options: [
         {
-          id: 'opt-host-firewall-or-rpfilter',
-          label: 'A local host-level filter inside the Linux kernel (`nftables` / `iptables` / `ufw` `INPUT` DROP rule or strict `rp_filter` reverse-path check) sitting *between* the `eth0` `libpcap` tap and the TCP socket layer',
-          correct: true,
-          explanation:
-            'On Linux, `tcpdump` taps inbound frames on `eth0` *before* Netfilter (`iptables`/`nftables`/`ufw`) `INPUT` hooks and `rp_filter` evaluate them. Seeing `[S]` in `tcpdump` without `SYN-RECV` or `[S.]` isolates the drop inside the local host kernel!',
-        },
-        {
           id: 'opt-upstream-cloud-sg',
-          label: 'An upstream cloud Security Group or Subnet NACL dropped the inbound `SYN`',
+          label: 'An upstream AWS Security Group or subnet Network ACL dropped the client’s inbound `SYN` before reaching the instance ENI',
           correct: false,
           explanation:
             'Cloud Security Groups and Subnet NACLs enforce rules outside the guest VM NIC; dropped inbound packets never appear in guest `tcpdump` on `eth0`.',
         },
         {
           id: 'opt-missing-client-dns',
-          label: 'The client failed to resolve the server’s DNS `A` record',
+          label: 'The external caller’s stub resolver failed DNS resolution and sent malformed `TCP SYN` packets targeting loopback IPs',
           correct: false,
           explanation:
             'The client’s `TCP SYN` literally arrived on the server’s `eth0` interface.',
         },
         {
           id: 'opt-expired-tls-cert',
-          label: 'Nginx rejected the connection because its TLS certificate expired',
+          label: 'Nginx dropped the `SYN` packet silently before answering `SYN-ACK` because its leaf X.509 certificate chain had expired',
           correct: false,
           explanation:
             'TLS certificates are exchanged only *after* the TCP 3-way handshake (`[S] -> [S.] -> [.]`) completes.',
+        },
+        {
+          id: 'opt-host-firewall-or-rpfilter',
+          label: 'A host kernel rule (`nftables`/`ufw INPUT` DROP or `rp_filter`) filtered the `SYN` after `eth0` `libpcap` capture',
+          correct: true,
+          explanation:
+            'On Linux, `tcpdump` taps inbound frames on `eth0` *before* Netfilter (`iptables`/`nftables`/`ufw`) `INPUT` hooks and `rp_filter` evaluate them. Seeing `[S]` in `tcpdump` without `SYN-RECV` or `[S.]` isolates the drop inside the local host kernel!',
         },
       ],
     },
@@ -844,7 +844,7 @@ const upperLayerAndContainerPlaybooksLesson: LessonBody = {
           ordered: true,
           items: [
             '**If remote callers get immediate `Connection refused` (`RST`) -> Loopback Bind (`127.0.0.1`):** Run `sudo ss -tulnp "( sport = :8000 )"` on the server (`Get-NetTCPConnection -LocalPort 8000` on Windows). Frameworks like `uvicorn`, `flask run`, `vite`, `django runserver`, `redis-server`, and `postgres` default to binding `127.0.0.1` (`::1`) for safety! A socket bound to `127.0.0.1:8000` attaches **exclusively** to the `lo` interface; packets arriving on `eth0` (`10.20.4.38:8000`) find zero listener and get an instant `TCP RST`. Reconfigure the service to bind `0.0.0.0` (for example `uvicorn app:main --host 0.0.0.0 --port 8000`) — **only after** verifying authentication and firewall rules are in place!',
-            '**If remote callers get `Connection timed out` (or switch from `RST` to timeout right after fixing `0.0.0.0`!) -> Host or Cloud Firewall:** Loopback traffic (`lo`) usually bypasses an `ALLOW in on lo` rule in `ufw` / `iptables` / `firewalld` / Windows Defender Firewall and never touches cloud Security Groups! Once `ss -tulnp` confirms `0.0.0.0:8000`, check host firewall rules (`sudo ufw status`, `sudo nft list ruleset`) and the VM\'s Security Group / NACL.',
+            '**If remote callers get `Connection timed out` (or switch from `RST` to timeout right after fixing `0.0.0.0`!) -> Host or Cloud Firewall:** Loopback traffic (`lo`) normally matches a permissive `ALLOW in on lo` rule in `ufw` / `iptables` / `firewalld` / Windows Defender Firewall (and never touches cloud Security Groups)! Once `ss -tulnp` confirms `0.0.0.0:8000`, check host firewall rules (`sudo ufw status`, `sudo nft list ruleset`) and the VM\'s Security Group / NACL.',
           ],
         },
       ],
@@ -885,28 +885,28 @@ const upperLayerAndContainerPlaybooksLesson: LessonBody = {
       options: [
         {
           id: 'opt-missing-intermediate-chain',
-          label: 'The server was configured with only the leaf certificate (`cert.pem`) instead of the full certificate chain (`fullchain.pem` = leaf + intermediate CA); desktop browsers fetched/cached the missing intermediate via AIA, whereas strict CLI/webhook TLS stacks require the server to present intermediate certificates during `ServerHello`/`Certificate`',
+          label: 'Nginx loaded `cert.pem` instead of `fullchain.pem` (missing Intermediate CA); browsers cache AIA while `curl` rejects',
           correct: true,
           explanation:
             'Always configure Nginx, Envoy, and Ingress secrets with `fullchain.pem` (leaf followed by intermediate CA certificates) and verify with `curl -sv` or `openssl s_client`, never relying on a desktop browser test alone.',
         },
         {
           id: 'opt-fix-with-curl-k',
-          label: 'Ask webhook senders and backend Python clients to set `verify=False` / `--insecure` because CLI tools do not support TLS 1.3',
+          label: 'Configure Stripe webhooks and Python clients with `verify=False` / `--insecure` because CLI clients reject TLS 1.3 SANs',
           correct: false,
           explanation:
             '`curl` and Python `requests` fully support TLS 1.3; disabling certificate verification exposes production webhook and API traffic to trivial Man-in-the-Middle attacks.',
         },
         {
           id: 'opt-firewall-blocks-443',
-          label: 'A cloud Security Group is blocking inbound TCP port 443 for non-browser User-Agent headers',
+          label: 'A stateful cloud Security Group is inspecting TLS headers and blocking inbound `TCP 443` connections for CLI User-Agents',
           correct: false,
           explanation:
             'Security Groups operate at Layer 3/4 (they cannot inspect encrypted HTTP `User-Agent` headers), and `curl` already completed the TCP 3-way handshake before raising the TLS issuer error.',
         },
         {
           id: 'opt-root-ca-in-bundle',
-          label: 'The server forgot to include its private key inside `fullchain.pem` so clients can verify signatures',
+          label: 'The Nginx bundle omitted the server’s TLS private key inside `fullchain.pem` so strict CLI clients cannot verify digests',
           correct: false,
           explanation:
             'NEVER place a private key inside a public certificate chain! Clients verify signatures using public keys and intermediate CA certificates chained up to a locally trusted Root CA.',
@@ -922,29 +922,29 @@ const upperLayerAndContainerPlaybooksLesson: LessonBody = {
         'Users calling `https://shop.example.com/api/checkout` receive an `HTTP/2 504 Gateway Timeout` response from your AWS Application Load Balancer / NGINX ingress after **exactly `30.002` seconds**. NGINX `error.log` records: `upstream timed out (110: Connection timed out) while reading response header from upstream`. Which statement is guaranteed to be true?',
       options: [
         {
-          id: 'opt-504-read-timeout',
-          label: 'Client -> Proxy HTTPS AND Proxy -> Backend TCP connection + HTTP request transmission ALL succeeded; the backend application accepted the request but failed to emit HTTP response headers before the `30s` `proxy_read_timeout` expired (e.g., locked DB row, exhausted connection pool, or hung downstream call)',
-          correct: true,
-          explanation:
-            'Notice the exact NGINX phase phrase: `while reading response header from upstream` (at `30s`) proves `connect()` and request write already succeeded! By contrast, a network/firewall drop between proxy and backend fails `while connecting to upstream` at `proxy_connect_timeout` (`~5s`), and a crashed listener returning `RST` yields `502 Bad Gateway` in milliseconds.',
-        },
-        {
           id: 'opt-client-dns-broken',
-          label: 'Users’ browsers failed to resolve `shop.example.com` in DNS',
+          label: 'End users’ local recursive DNS resolvers timed out querying `shop.example.com`, forcing browsers to surface an `HTTP 504`',
           correct: false,
           explanation:
             'The browser received a signed HTTPS `HTTP/2 504` response directly from `shop.example.com`’s ingress proxy.',
         },
         {
           id: 'opt-backend-port-closed-rst',
-          label: 'The backend container crashed and is returning immediate `TCP RST` (`Connection refused`) on port 8080',
+          label: 'The backend application crashed completely and emits immediate `TCP RST` (`Connection refused`) on every proxy upstream probe',
           correct: false,
           explanation:
             'An immediate `Connection refused` (`RST`) while connecting to upstream produces **`502 Bad Gateway`** in milliseconds, not a 30-second `504` read timeout.',
         },
         {
+          id: 'opt-504-read-timeout',
+          label: '504 at `30s` reading response headers proves proxy→backend connected; the app hung before emitting HTTP status',
+          correct: true,
+          explanation:
+            'Notice the exact NGINX phase phrase: `while reading response header from upstream` (at `30s`) proves Client→Proxy HTTPS and Proxy→Backend `connect()` + HTTP request write succeeded! A network drop connecting fails at `proxy_connect_timeout`, while a closed listener yields `502` in milliseconds.',
+        },
+        {
           id: 'opt-sg-blocks-inbound-443',
-          label: 'The load balancer’s inbound Security Group is blocking public port `443`',
+          label: 'The load balancer’s inbound Security Group is missing a `TCP 443` allow rule, causing incoming browser HTTPS calls to stall',
           correct: false,
           explanation:
             'If public port `443` were blocked on the load balancer, clients would see a browser `ERR_CONNECTION_TIMED_OUT`, never an `HTTP/2 504` status page from the load balancer.',
@@ -960,29 +960,29 @@ const upperLayerAndContainerPlaybooksLesson: LessonBody = {
         'In Docker Compose, container `payments-api` needs to connect to container `postgres-db` (which publishes `ports: ["15432:5432"]` so developers can also connect from their MacBook GUI client). Inside `payments-api`, `DATABASE_URL` is set to `postgresql://localhost:15432/payments`, and startup fails immediately with `ECONNREFUSED 127.0.0.1:15432`. Which `DATABASE_URL` fixes container-to-container connectivity on the Compose network?',
       options: [
         {
-          id: 'opt-compose-service-5432',
-          label: '`postgresql://postgres-db:5432/payments` — using the Compose service DNS name (`postgres-db` resolved via Docker’s `127.0.0.11` DNS) and the container’s internal listening port (`5432`, not host-mapped `15432` and never `localhost`)',
-          correct: true,
-          explanation:
-            'Inside `payments-api`, `localhost` (`127.0.0.1`) points exclusively to `payments-api`’s own isolated network namespace, and `15432` is only mapped on the host’s NAT rules. East-west traffic on the Compose bridge connects directly to `postgres-db:5432`.',
-        },
-        {
           id: 'opt-localhost-5432',
-          label: '`postgresql://localhost:5432/payments` — changing only the port from `15432` to `5432` while keeping `localhost`',
+          label: '`postgresql://localhost:5432/payments` — changing only the port to `5432` while keeping `localhost` on the container',
           correct: false,
           explanation:
             '`localhost` inside `payments-api` still points to `payments-api`’s own isolated `lo` interface, where PostgreSQL is not running.',
         },
         {
+          id: 'opt-compose-service-5432',
+          label: '`postgresql://postgres-db:5432/payments` — dialing the Compose service DNS name on its internal `:5432` port',
+          correct: true,
+          explanation:
+            'Inside `payments-api`, `localhost` (`127.0.0.1`) points exclusively to `payments-api`’s own isolated network namespace, and `15432` is only mapped on the host’s NAT rules. East-west traffic on the Compose bridge resolves `postgres-db` via `127.0.0.11` and connects directly to container port `:5432`.',
+        },
+        {
           id: 'opt-compose-service-15432',
-          label: '`postgresql://postgres-db:15432/payments` — using the host-published port `15432` on the container IP',
+          label: '`postgresql://postgres-db:15432/payments` — targeting the host-published NAT port `15432` via Compose service DNS',
           correct: false,
           explanation:
             'Inside `postgres-db`’s network namespace, PostgreSQL listens on `:5432`, not `:15432`; `-p 15432:5432` only creates a host-level `DNAT` rule from host `:15432` -> container `:5432`.',
         },
         {
           id: 'opt-disable-tls',
-          label: '`postgresql://127.0.0.1:15432/payments?sslmode=disable`',
+          label: '`postgresql://127.0.0.1:15432/payments?sslmode=disable` — disabling PostgreSQL TLS handshakes on the loopback link',
           correct: false,
           explanation:
             '`127.0.0.1` is identical to `localhost` (still isolated inside `payments-api`’s network namespace) and fails before PostgreSQL `sslmode` is ever negotiated.',

@@ -82,7 +82,7 @@ export const proxiesLoadBalancersAndCdns: ConceptMeta = {
     'Distinguish client-side forward proxies (egress control, CONNECT tunneling) from server-side reverse proxies (TLS termination, routing, X-Forwarded-For)',
     'Compare Layer 4 (TCP/UDP packet/connection) load balancers against Layer 7 (HTTP/TLS-terminating) load balancers, routing algorithms, and active vs. passive health checks',
     'Explain how Anycast edge CDNs cache static/dynamic assets at nearby Points of Presence (PoPs), honor Cache-Control headers, and shield origin servers',
-    'Synthesize every layer from Category 1 through Category 6 to trace exactly what happens from keystroke to rendered pixels when you enter a URL into a browser',
+    'Synthesize every network layer from physical links and IP routing through DNS, TLS, and reverse proxies to trace a URL request end-to-end',
   ],
   prerequisites: ['http-https-tls-and-websockets'],
   relatedConcepts: [

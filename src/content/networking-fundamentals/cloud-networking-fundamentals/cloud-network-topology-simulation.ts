@@ -260,7 +260,7 @@ function buildSimulationSteps(): SimulationStep<CloudNetworkTopologyState>[] {
             : 'blackhole / None';
 
           const routeEntries: readonly RouteEntryView[] = [
-            { prefix: '10.20.0.0/16', nextHop: localTarget, prefixLength: 16, matched: true },
+            { prefix: '10.20.0.0/16', nextHop: localTarget, prefixLength: 16, matched: state.igwAttached },
             { prefix: '0.0.0.0/0', nextHop: defaultTarget, prefixLength: 0, matched: false },
           ];
 

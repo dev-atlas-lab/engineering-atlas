@@ -171,4 +171,42 @@ describe('cidrSubnetCalculatorSimulation deterministic history and validation ru
     );
     expect(Object.keys(subnetsContent.simulations)).toEqual(['net-sim-cidr-subnet-calculator']);
   });
+
+  it('enforces cloud prefix bounds, handles 255.255.255.255 limited broadcast, /0 null gateway, and same-host-local', () => {
+    expect(findRecommendedPrefix(1, 'aws-vpc')).toBe(28);
+    expect(findRecommendedPrefix(3, 'aws-vpc')).toBe(28);
+    expect(findRecommendedPrefix(100000, 'aws-vpc')).toBeNull();
+
+    const limitedBroadcast = computeHistory(cidrSubnetCalculatorSimulation, {
+      ip: '192.168.1.10',
+      prefixLength: 24,
+      mode: 'standard',
+      requiredHosts: 10,
+      destinationIp: '255.255.255.255',
+    })[4]!.state;
+    expect(limitedBroadcast.forwardingCheck?.outcome).toBe('limited-broadcast-lan');
+    expect(limitedBroadcast.forwardingCheck?.validDestination).toBe(true);
+    expect(limitedBroadcast.forwardingCheck?.sameSubnet).toBe(true);
+    render(renderCidrSubnetCalculatorState(limitedBroadcast));
+    expect(screen.getByText(/LIMITED BROADCAST \(Local Link Only\)/i)).toBeInTheDocument();
+
+    const defaultRoute = computeHistory(cidrSubnetCalculatorSimulation, {
+      ip: '0.0.0.0',
+      prefixLength: 0,
+      mode: 'standard',
+      requiredHosts: 10,
+      destinationIp: '8.8.8.8',
+    })[4]!.state;
+    expect(defaultRoute.forwardingCheck?.defaultGatewayIp).toBeNull();
+
+    const sameHost = computeHistory(cidrSubnetCalculatorSimulation, {
+      ip: '192.168.1.10',
+      prefixLength: 24,
+      mode: 'standard',
+      requiredHosts: 10,
+      destinationIp: '192.168.1.10',
+    })[4]!.state;
+    expect(sameHost.forwardingCheck?.outcome).toBe('same-host-local');
+    expect(sameHost.forwardingCheck?.validDestination).toBe(true);
+  });
 });

@@ -226,7 +226,7 @@ const urlEndToEndJourneyScene: SceneDefinition = {
   states: [
     {
       id: 'url-init',
-      label: 'Keystroke to Enter — Connecting Categories 1 through 6 into one story',
+      label: 'Keystroke to Enter — Connecting URL, DNS, L2/L3, TCP, TLS, and Edge Layers',
       description:
         'Pressing Enter on https://app.example.com/dashboard triggers a tightly choreographed cascade across URL parsing, HSTS, DNS, Ethernet/ARP, IP/NAT routing, TCP, TLS 1.3 PKI, Anycast CDN caching, and L7 origin load balancing.',
     },
@@ -411,32 +411,32 @@ const proxiesAndLoadBalancersLesson: LessonBody = {
         'An Order Service sends `5,000 gRPC requests/sec` over `HTTP/2` through a Layer 4 TCP Load Balancer to a 5-instance Inventory Service pool. During load testing, `inventory-1` hits `100% CPU` and drops requests while `inventory-2` through `inventory-5` sit at `1% CPU` despite passing TCP health checks. Why?',
       options: [
         {
+          id: 'opt-l4-uses-http-cookie-stickiness',
+          label: 'The Layer 4 load balancer injects a sticky session cookie into the `HTTP/2` headers, routing all gRPC calls to `inventory-1`',
+          correct: false,
+          explanation:
+            'Layer 4 load balancers inspect only IP and TCP/UDP headers; they cannot read or inject HTTP/2 headers or session cookies.',
+        },
+        {
           id: 'opt-l4-connection-stickiness-h2',
-          label: '`gRPC` multiplexes thousands of concurrent RPC streams inside a single persistent TCP connection, and a Layer 4 load balancer only makes a routing decision once per TCP 5-tuple (`SYN`), pinning the entire connection to `inventory-1` — requiring an L7 HTTP/2-aware load balancer or client-side connection pooling across endpoints',
+          label: '`gRPC` multiplexes RPC streams over one TCP socket, and L4 balances once per 5-tuple, pinning traffic to `inventory-1`',
           correct: true,
           explanation:
-            'Layer 4 load balancers forward all packets belonging to an established TCP 5-tuple to the same backend so TCP state stays coherent; only an L7 proxy decrypts/parses HTTP/2 frames to distribute individual streams across multiple backends.',
+            'Correct! Layer 4 load balancers forward all packets belonging to an established TCP 5-tuple (`SYN`) to the same backend so TCP state stays coherent. Distributing `gRPC` across replicas requires an L7 HTTP/2-aware proxy (e.g., Envoy or ALB) or client-side multi-endpoint pooling.',
         },
         {
-          id: 'opt-grpc-uses-udp-broadcast',
-          label: '`gRPC` uses Layer 2 ARP broadcast frames that always pick the lowest MAC address',
+          id: 'opt-l4-strips-tls-alpn',
+          label: 'Layer 4 load balancers terminate TLS and downgrade `HTTP/2` to `HTTP/1.1` on port `80`, stalling `inventory-2` through `5`',
           correct: false,
           explanation:
-            'Standard `gRPC` runs over `HTTP/2` over unicast `TCP` (or QUIC in experimental setups), not L2 broadcasts.',
+            'Layer 4 load balancers pass encrypted TLS and HTTP/2 frames straight through without terminating TLS or altering ALPN protocols.',
         },
         {
-          id: 'opt-l4-strips-tls-certificates',
-          label: 'Layer 4 load balancers terminate TLS and strip `X-Forwarded-For`, forcing all requests onto port `80`',
+          id: 'opt-tcp-health-checks-pin-primary',
+          label: 'Active TCP health checks automatically mark `inventory-1` as the primary leader and hold `2`–`5` in passive standby mode',
           correct: false,
           explanation:
-            'Layer 4 load balancers do NOT parse HTTP headers or inject `X-Forwarded-For`; they forward transport segments.',
-        },
-        {
-          id: 'opt-round-robin-broken-odd-numbers',
-          label: 'Round-robin algorithms mathematically fail whenever backend pool size is an odd number (`5`)',
-          correct: false,
-          explanation:
-            'Round robin works for any pool size `N ≥ 1`; the issue is that only one TCP connection was opened.',
+            'Healthy instances in an active-active load-balancer pool all receive traffic across distinct connections; skew happens because only one persistent TCP connection was opened.',
         },
       ],
     },
@@ -449,32 +449,32 @@ const proxiesAndLoadBalancersLesson: LessonBody = {
         'Your backend sits in a private subnet behind a cloud L7 Application Load Balancer (`10.0.1.0/24`). You implement per-IP login rate limiting by reading the **first (leftmost)** IP address in the `X-Forwarded-For` header without checking proxy trust settings. How can an attacker trivially bypass your rate limiter on every single login attempt?',
       options: [
         {
+          id: 'opt-alb-connect-tunnel-bypass',
+          label: 'By sending an HTTP `CONNECT` request on port `443`, forcing the ALB to relay raw uninspected forward-proxy tunnels',
+          correct: false,
+          explanation:
+            'Reverse proxies and ALBs reject arbitrary outbound `HTTP CONNECT` requests and only forward to their configured backend target groups.',
+        },
+        {
+          id: 'opt-spoof-socket-remote-address',
+          label: 'By spoofing a random source IP on their `TCP SYN` packets so the ALB receives fake `socket.remoteAddress` values',
+          correct: false,
+          explanation:
+            'A spoofed TCP source IP cannot complete the 3-way handshake over the public internet because the ALB’s `SYN-ACK` returns to the spoofed IP, never the attacker.',
+        },
+        {
+          id: 'opt-omit-x-forwarded-proto',
+          label: 'By stripping `X-Forwarded-Proto` headers in curl so the ALB forwards login requests directly from its private CIDR',
+          correct: false,
+          explanation:
+            'Every request through the ALB already originates from the ALB’s private IP (`10.0.1.x`) at Layer 3; omitting `X-Forwarded-Proto` never alters `X-Forwarded-For`.',
+        },
+        {
           id: 'opt-spoofed-leftmost-xff',
-          label: 'The attacker sends a different forged `X-Forwarded-For: <random-ip>` header on each request; the ALB appends the attacker’s true IP to the **end** (`<random-ip>, <real-attacker-ip>`), so naively trusting the leftmost entry treats every request as a brand-new client IP',
+          label: 'By sending a fresh forged `X-Forwarded-For` IP each attempt; the ALB appends the real IP on the right, fooling leftmost parsing',
           correct: true,
           explanation:
-            'Compliant reverse proxies append the peer socket IP they actually observed to the right of any pre-existing `X-Forwarded-For` header (unless configured to strip untrusted incoming headers at the outer edge). Applications must parse from the right across trusted proxy CIDRs only!',
-        },
-        {
-          id: 'opt-forward-proxy-rewrites-tls',
-          label: 'Any attacker can force your ALB to switch into Forward Proxy `CONNECT` mode by sending port `80`',
-          correct: false,
-          explanation:
-            'Reverse proxies/ALBs reject arbitrary outbound `HTTP CONNECT` requests and only forward to their configured backend target groups.',
-        },
-        {
-          id: 'opt-arp-spoof-across-internet',
-          label: 'The attacker sends gratuitous ARP replies across the public internet to overwrite the ALB’s MAC table',
-          correct: false,
-          explanation:
-            'ARP is strictly Layer 2 link-local and never crosses Layer 3 internet routers.',
-        },
-        {
-          id: 'opt-tcp-seq-number-spoof',
-          label: 'The attacker sets `TTL = 0` in the IPv4 header so the ALB skips rate limiting',
-          correct: false,
-          explanation:
-            'Any packet whose IPv4 `TTL` reaches `0` is immediately dropped by the first router with ICMP `Time Exceeded`.',
+            'Correct! Compliant reverse proxies append the peer IP they actually observed to the right of any pre-existing `X-Forwarded-For` header (`<forged-ip>, <real-attacker-ip>`). Applications must parse right-to-left skipping only trusted proxy CIDRs (`10.0.1.0/24`).',
         },
       ],
     },
@@ -573,28 +573,28 @@ const cdnsAndUrlSynthesisLesson: LessonBody = {
       options: [
         {
           id: 'opt-immutable-static-nostore-auth',
-          label: 'Serve `/assets/main.4b91e2.js` with `Cache-Control: public, max-age=31536000, immutable` (relying on new filename hashes on deploy) and serve `/api/account` with `Cache-Control: private, no-store` (plus CDN caching disabled on `/api/*`)',
+          label: 'Use `public, max-age=31536000, immutable` on `/assets/main.4b91e2.js` and `private, no-store` on `/api/account`',
           correct: true,
           explanation:
-            'Content-hashed filenames allow safe 1-year `immutable` caching at both browser and CDN PoPs, while `private, no-store` prevents shared CDN caches and disk caches from storing sensitive per-user responses.',
+            'Correct! Content-hashed filenames allow safe 1-year `immutable` caching at both browsers and CDN PoPs without purge races, while `private, no-store` (paired with CDN caching disabled on `/api/*`) forbids shared caches from storing sensitive per-user responses.',
         },
         {
           id: 'opt-public-immutable-everything',
-          label: 'Serve both `/assets/main.4b91e2.js` and `/api/account` with `Cache-Control: public, max-age=86400, immutable` to reduce database CPU',
+          label: 'Use `public, max-age=86400, immutable` on both `/assets/main.4b91e2.js` and `/api/account` to offload origin DB traffic',
           correct: false,
           explanation:
             'Marking `/api/account` `public` causes CDN PoPs to cache the first user’s private account payload and serve it to subsequent users!',
         },
         {
           id: 'opt-nostore-everything',
-          label: 'Serve every JS, CSS, image, and API response with `Cache-Control: no-store` so the CDN never stores anything',
+          label: 'Use `Cache-Control: no-store` across all JS bundles, images, and `/api/account` responses so CDN PoPs cache nothing',
           correct: false,
           explanation:
             'Disabling caching on static bundles defeats the primary latency and origin-offload benefits of a CDN, forcing every user page load to fetch megabytes from the origin.',
         },
         {
           id: 'opt-dns-ttl-replaces-http-cache',
-          label: 'Omit `Cache-Control` headers altogether because DNS `TTL` controls how long CDNs cache HTML and JSON bodies',
+          label: 'Omit `Cache-Control` headers entirely because the domain’s DNS `TTL` controls how long CDN PoPs cache HTTP responses',
           correct: false,
           explanation:
             'DNS `TTL` only governs how long resolvers cache `hostname → IP` mappings; HTTP object caching at browsers and CDNs is governed by HTTP `Cache-Control` / `Expires` / `ETag` headers.',
@@ -610,32 +610,32 @@ const cdnsAndUrlSynthesisLesson: LessonBody = {
         'When your laptop (`192.168.1.25`, MAC `aa:bb:cc:11:22:33`) sends the initial `TCP SYN` and `TLS 1.3 ClientHello` for `https://app.example.com` through your home NAT router (`192.168.1.1` / public WAN `198.51.100.84`) across 9 ISP routers to a CDN Edge PoP (`203.0.113.10:443`), which values actually arrive at the CDN Edge PoP?',
       options: [
         {
-          id: 'opt-hop-mac-nat-ip-sni',
-          label: 'Source MAC is the **last-hop IXP/ISP router’s MAC** (rewritten at every L3 hop), Source IP is your **home router’s public WAN IP `198.51.100.84`** (rewritten once by home PAT), Destination IP is **`203.0.113.10`**, and `ClientHello` carries **`SNI = app.example.com`**',
-          correct: true,
-          explanation:
-            'Layer 2 Ethernet MAC headers are link-local and replaced at every router hop; home PAT translates RFC 1918 `192.168.1.25` to the public WAN IP; Destination IP stays `203.0.113.10`; and TLS `SNI` identifies `app.example.com`.',
-        },
-        {
           id: 'opt-laptop-mac-preserved-end-to-end',
-          label: 'Your laptop’s Wi-Fi MAC `aa:bb:cc:11:22:33` and private IP `192.168.1.25` arrive unchanged inside the Ethernet frame at the CDN Edge PoP',
+          label: 'Source MAC stays `aa:bb:cc:11:22:33` and Source IP stays `192.168.1.25` end-to-end so the CDN Edge PoP knows which laptop connected',
           correct: false,
           explanation:
-            'Neither Layer 2 MAC addresses nor unroutable RFC 1918 private IPv4 addresses (`192.168.0.0/16`) traverse public internet routers.',
+            'Neither Layer 2 MAC addresses (replaced at every router hop) nor unroutable RFC 1918 private IPv4 addresses (`192.168.0.0/16`) traverse public internet routers.',
         },
         {
           id: 'opt-origin-private-ip-in-syn',
-          label: 'Destination IP in the laptop’s `TCP SYN` is already the private `10.0.2.11` IP of the backend container behind the cloud load balancer',
+          label: 'Destination IP is already the origin backend’s private `10.0.2.11` address because DNS `CNAME` chains resolve behind the load balancer',
           correct: false,
           explanation:
-            'Clients only resolve and connect to the public CDN VIP (`203.0.113.10`); internal origin and `10.x` backend IPs are completely hidden behind the CDN and L7 Reverse Proxy.',
+            'Clients only resolve and connect to the public CDN VIP (`203.0.113.10`); internal origin and `10.x` backend IPs stay hidden behind the CDN and L7 Reverse Proxy.',
         },
         {
-          id: 'opt-dns-resolver-terminates-tls',
-          label: 'The TLS 1.3 handshake for `app.example.com` terminates on recursive DNS server `1.1.1.1:53` before DNS forwards decrypted HTML to the browser',
+          id: 'opt-hop-mac-nat-ip-sni',
+          label: 'SrcMAC is the last ISP router MAC, SrcIP is WAN `198.51.100.84`, DstIP is `203.0.113.10`, and `SNI` is `app.example.com`',
+          correct: true,
+          explanation:
+            'Correct! Layer 2 Ethernet MAC headers are link-local and replaced at every router hop; home PAT translates RFC 1918 `192.168.1.25` to public WAN IP `198.51.100.84`; Destination IP stays `203.0.113.10`; and TLS `ClientHello` carries `SNI = app.example.com`.',
+        },
+        {
+          id: 'opt-home-router-terminates-tls',
+          label: 'Your home NAT router terminates `TLS 1.3` locally to rewrite `SNI` into `198.51.100.84` before forwarding packets to `203.0.113.10`',
           correct: false,
           explanation:
-            'Recursive DNS only returns the IP address (`203.0.113.10`); your browser then opens TCP + TLS 1.3 directly to `203.0.113.10:443`!',
+            'Consumer NAT/PAT routers rewrite only Layer 3/4 IP addresses and ports; they pass end-to-end TLS 1.3 `ClientHello` and `SNI` untouched to `203.0.113.10:443`.',
         },
       ],
     },

@@ -107,6 +107,10 @@ function EvaluationTable({
   );
 }
 
+function formatTupleEndpoint(protocol: string, ip: string, port: number): string {
+  return protocol === 'ICMP' ? ip : `${ip}:${port}`;
+}
+
 export function renderFirewallRuleEvaluatorState(state: FirewallEvaluatorState): ReactNode {
   const activeForwardRules =
     state.direction === 'inbound' ? state.inboundRules : state.outboundRules;
@@ -238,22 +242,45 @@ export function renderFirewallRuleEvaluatorState(state: FirewallEvaluatorState):
         <div className="grid gap-2.5 sm:grid-cols-2">
           <div className="rounded-md border border-border bg-surface p-3">
             <div className="text-[11px] font-semibold uppercase tracking-wide text-text-muted">
-              Initiating 5-Tuple ({state.forwardTuple.direction})
+              {state.forwardTuple.protocol === 'ICMP'
+                ? `Initiating L3 Header (${state.forwardTuple.direction})`
+                : `Initiating 5-Tuple (${state.forwardTuple.direction})`}
             </div>
             <div className="mt-1 font-mono text-[12px] text-text">
-              {state.forwardTuple.protocol} {state.forwardTuple.sourceIp}:
-              {state.forwardTuple.sourcePort} → {state.forwardTuple.destinationIp}:
-              {state.forwardTuple.destinationPort}
+              {state.forwardTuple.protocol}{' '}
+              {formatTupleEndpoint(
+                state.forwardTuple.protocol,
+                state.forwardTuple.sourceIp,
+                state.forwardTuple.sourcePort,
+              )}{' '}
+              →{' '}
+              {formatTupleEndpoint(
+                state.forwardTuple.protocol,
+                state.forwardTuple.destinationIp,
+                state.forwardTuple.destinationPort,
+              )}
             </div>
           </div>
 
           <div className="rounded-md border border-border bg-surface p-3">
             <div className="text-[11px] font-semibold uppercase tracking-wide text-text-muted">
-              Expected Return 5-Tuple ({state.replyTuple.direction})
+              {state.replyTuple.protocol === 'ICMP'
+                ? `Expected Return L3 Header (${state.replyTuple.direction})`
+                : `Expected Return 5-Tuple (${state.replyTuple.direction})`}
             </div>
             <div className="mt-1 font-mono text-[12px] text-text">
-              {state.replyTuple.protocol} {state.replyTuple.sourceIp}:{state.replyTuple.sourcePort}{' '}
-              → {state.replyTuple.destinationIp}:{state.replyTuple.destinationPort}
+              {state.replyTuple.protocol}{' '}
+              {formatTupleEndpoint(
+                state.replyTuple.protocol,
+                state.replyTuple.sourceIp,
+                state.replyTuple.sourcePort,
+              )}{' '}
+              →{' '}
+              {formatTupleEndpoint(
+                state.replyTuple.protocol,
+                state.replyTuple.destinationIp,
+                state.replyTuple.destinationPort,
+              )}
             </div>
           </div>
         </div>
@@ -281,16 +308,32 @@ export function renderFirewallRuleEvaluatorState(state: FirewallEvaluatorState):
                 {state.conntrackEntry.ttlSeconds}s
               </div>
               <div className="text-text-secondary">
-                ORIG: {state.conntrackEntry.originalTuple.sourceIp}:
-                {state.conntrackEntry.originalTuple.sourcePort} →{' '}
-                {state.conntrackEntry.originalTuple.destinationIp}:
-                {state.conntrackEntry.originalTuple.destinationPort}
+                ORIG:{' '}
+                {formatTupleEndpoint(
+                  state.conntrackEntry.originalTuple.protocol,
+                  state.conntrackEntry.originalTuple.sourceIp,
+                  state.conntrackEntry.originalTuple.sourcePort,
+                )}{' '}
+                →{' '}
+                {formatTupleEndpoint(
+                  state.conntrackEntry.originalTuple.protocol,
+                  state.conntrackEntry.originalTuple.destinationIp,
+                  state.conntrackEntry.originalTuple.destinationPort,
+                )}
               </div>
               <div className="text-text-secondary">
-                REPLY: {state.conntrackEntry.replyTuple.sourceIp}:
-                {state.conntrackEntry.replyTuple.sourcePort} →{' '}
-                {state.conntrackEntry.replyTuple.destinationIp}:
-                {state.conntrackEntry.replyTuple.destinationPort}
+                REPLY:{' '}
+                {formatTupleEndpoint(
+                  state.conntrackEntry.replyTuple.protocol,
+                  state.conntrackEntry.replyTuple.sourceIp,
+                  state.conntrackEntry.replyTuple.sourcePort,
+                )}{' '}
+                →{' '}
+                {formatTupleEndpoint(
+                  state.conntrackEntry.replyTuple.protocol,
+                  state.conntrackEntry.replyTuple.destinationIp,
+                  state.conntrackEntry.replyTuple.destinationPort,
+                )}
               </div>
             </div>
           ) : state.conntrackStatus === 'stateless-bypassed' ? (

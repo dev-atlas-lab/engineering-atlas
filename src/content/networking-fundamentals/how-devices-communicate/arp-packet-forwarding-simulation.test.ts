@@ -188,4 +188,31 @@ describe('arpPacketForwardingSimulation (net-sim-arp-packet-forwarding)', () => 
     })[6]!.state;
     expect(simLab.validationRules.every((rule) => rule.check(crossSubnetDelivered))).toBe(true);
   });
+
+  it('sets router-originated L3 header fields on ICMP Time Exceeded and preserves TTL=1 on same-LAN switched hops', () => {
+    const ttlExpiredHistory = computeHistory(arpPacketForwardingSimulation, {
+      destinationTarget: 'remote-subnet-host',
+      arpCacheWarm: false,
+      defaultGatewayConfigured: true,
+      initialTtl: 1,
+    });
+    const droppedStep = ttlExpiredHistory[4]!.state;
+    expect(droppedStep.packet.ttl).toBe(0);
+    expect(droppedStep.packet.dstIP).toBe('10.0.2.50');
+
+    const icmpStep = ttlExpiredHistory[5]!.state;
+    expect(icmpStep.packet.srcIP).toBe('10.0.1.1');
+    expect(icmpStep.packet.dstIP).toBe('10.0.1.10');
+    expect(icmpStep.packet.ttl).toBe(64);
+    expect(icmpStep.packet.protocol).toContain('ICMP Time Exceeded');
+
+    const sameLanTtl1 = computeHistory(arpPacketForwardingSimulation, {
+      destinationTarget: 'same-lan-host',
+      arpCacheWarm: true,
+      defaultGatewayConfigured: false,
+      initialTtl: 1,
+    })[5]!.state;
+    expect(sameLanTtl1.deliveryStatus).toBe('delivered');
+    expect(sameLanTtl1.packet.ttl).toBe(1);
+  });
 });

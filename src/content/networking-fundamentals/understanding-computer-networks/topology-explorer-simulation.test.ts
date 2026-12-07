@@ -243,4 +243,59 @@ describe('topologyExplorerSimulation (net-sim-topology-explorer)', () => {
     })[4]!.state;
     expect(simLab.validationRules.every((rule) => rule.check(resilientLeafSpine))).toBe(true);
   });
+
+  it('covers star aggregate capacity degradation, mesh central-switch resilience, ring loop hops, and bus contention scaling', () => {
+    const healthyStar = computeHistory(topologyExplorerSimulation, {
+      topology: 'star',
+      nodeCount: 6,
+      failedComponent: 'none',
+      linkBandwidthMbps: 1000,
+      distanceKm: 1,
+    })[4]!.state;
+    const faultedStar = computeHistory(topologyExplorerSimulation, {
+      topology: 'star',
+      nodeCount: 6,
+      failedComponent: 'single-link',
+      linkBandwidthMbps: 1000,
+      distanceKm: 1,
+    })[4]!.state;
+    expect(faultedStar.aggregateFabricMbps).toBeLessThan(healthyStar.aggregateFabricMbps);
+
+    const meshCentralFault = computeHistory(topologyExplorerSimulation, {
+      topology: 'mesh',
+      nodeCount: 6,
+      failedComponent: 'central-switch',
+      linkBandwidthMbps: 1000,
+      distanceKm: 1,
+    })[4]!.state;
+    expect(meshCentralFault.blastRadiusPercent).toBe(0);
+    expect(meshCentralFault.packetHops).toHaveLength(1);
+    expect(meshCentralFault.deliveryStatus).toBe('delivered');
+
+    const healthyRing = computeHistory(topologyExplorerSimulation, {
+      topology: 'ring',
+      nodeCount: 5,
+      failedComponent: 'none',
+      linkBandwidthMbps: 1000,
+      distanceKm: 1,
+    })[4]!.state;
+    expect(healthyRing.roundTripLinkHops).toBe(5);
+    expect(healthyRing.deliveryStatus).toBe('delivered');
+
+    const bus4 = computeHistory(topologyExplorerSimulation, {
+      topology: 'bus',
+      nodeCount: 4,
+      failedComponent: 'none',
+      linkBandwidthMbps: 100,
+      distanceKm: 1,
+    })[4]!.state;
+    const bus8 = computeHistory(topologyExplorerSimulation, {
+      topology: 'bus',
+      nodeCount: 8,
+      failedComponent: 'none',
+      linkBandwidthMbps: 100,
+      distanceKm: 1,
+    })[4]!.state;
+    expect(bus8.effectiveThroughputMbps).toBeLessThan(bus4.effectiveThroughputMbps);
+  });
 });

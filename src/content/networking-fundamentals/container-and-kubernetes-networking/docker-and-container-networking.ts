@@ -319,7 +319,7 @@ const dockerBridgeAndPortMappingLesson: LessonBody = {
       blocks: [
         {
           type: 'paragraph',
-          text: 'How does an isolated container `netns` talk to the outside world? You already learned Ethernet switches and ARP in Category 2 — Docker builds the **exact same Layer 2 topology entirely in Linux kernel software**:',
+          text: 'How does an isolated container `netns` talk to the outside world? Building on Ethernet switching and ARP, Docker constructs the **exact same Layer 2 topology entirely in Linux kernel software**:',
         },
         {
           type: 'list',
@@ -338,7 +338,7 @@ const dockerBridgeAndPortMappingLesson: LessonBody = {
       blocks: [
         {
           type: 'paragraph',
-          text: 'Because `172.17.0.0/16` exists only inside that single Linux host, external laptops on your Wi-Fi or VPC have no route to `172.17.0.2`. Docker bridges the gap using the exact **NAT/PAT** mechanisms you learned in Category 5:',
+          text: 'Because `172.17.0.0/16` exists only inside that single Linux host, external laptops on your Wi-Fi or VPC have no route to `172.17.0.2`. Docker bridges the gap using the exact **SNAT/PAT and DNAT** mechanisms from NAT, PAT & Network Segmentation:',
         },
         {
           type: 'comparisonTable',
@@ -379,29 +379,29 @@ const dockerBridgeAndPortMappingLesson: LessonBody = {
         'You containerize a Python FastAPI server (`uvicorn app:app --host 127.0.0.1 --port 8000`) and run `docker run -p 8000:8000 my-api`. Inside the container `docker exec my-api curl http://127.0.0.1:8000` returns `200 OK`, yet `curl http://localhost:8000` from your host terminal immediately fails with `Connection reset by peer` / `Empty reply from server`. Why?',
       options: [
         {
-          id: 'opt-container-127-vs-eth0-dnat',
-          label: 'Host `-p 8000:8000` DNAT forwards incoming packets onto the container’s `eth0` interface (`172.17.0.2:8000`), whereas binding `--host 127.0.0.1` inside the container’s isolated `netns` listens ONLY on the container’s internal `lo` interface — changing the server bind to `--host 0.0.0.0` fixes it',
-          correct: true,
-          explanation:
-            'Inside a container network namespace, `lo` (`127.0.0.1`) and `eth0` (`172.17.0.x`) are distinct interfaces. Port forwarding delivers packets via `veth` into `eth0`, requiring the process to listen on `0.0.0.0` (or `::`).',
-        },
-        {
           id: 'opt-dockerfile-missing-expose',
-          label: 'Kernel DNAT is disabled unless `EXPOSE 8000` is written in uppercase inside the `Dockerfile`',
+          label: 'Linux `iptables` DNAT skips forwarding host ports unless `EXPOSE 8000` is declared explicitly in uppercase inside the `Dockerfile`',
           correct: false,
           explanation:
             '`EXPOSE` in a `Dockerfile` is purely informational metadata; `-p 8000:8000` creates the DNAT rule regardless of `EXPOSE`.',
         },
         {
+          id: 'opt-container-127-vs-eth0-dnat',
+          label: 'Host `-p` DNAT sends traffic to container `eth0`, whereas `--host 127.0.0.1` binds only internal `lo` (`0.0.0.0` fixes)',
+          correct: true,
+          explanation:
+            'Inside a container network namespace, `lo` (`127.0.0.1`) and `eth0` (`172.17.0.x:8000`) are distinct interfaces. Port forwarding delivers packets via `veth` into `eth0`, requiring the process to listen on `0.0.0.0` (or `::`).',
+        },
+        {
           id: 'opt-uvicorn-uses-udp',
-          label: '`docker run -p 8000:8000` defaults to `UDP/8000` instead of `TCP/8000`',
+          label: 'Publishing `-p 8000:8000` exposes `UDP/8000` by default unless `/tcp` is specified on the `docker run` CLI flag',
           correct: false,
           explanation:
             'Docker `-p host:container` defaults to `TCP` unless `/udp` is explicitly suffixed (`-p 53:53/udp`).',
         },
         {
           id: 'opt-veth-blocks-http',
-          label: 'Linux `veth` interfaces drop plaintext HTTP unless TLS 1.3 is enabled',
+          label: 'Virtual Ethernet `veth` pairs terminate TLS at the host bridge and drop unencrypted HTTP (`http://`) container responses',
           correct: false,
           explanation:
             '`veth` pairs are Layer 2 virtual Ethernet pipes completely agnostic to upper-layer payloads.',
@@ -417,32 +417,32 @@ const dockerBridgeAndPortMappingLesson: LessonBody = {
         'On a Linux cloud VM with a public IP, you run an `api` container and a `postgres` container. What is the safest way to allow `api` to talk to `postgres:5432` (and optionally inspect `postgres` via SSH tunnel from `127.0.0.1` on the VM) without exposing port `5432` to the internet, even if `ufw` is enabled?',
       options: [
         {
-          id: 'opt-omit-p-or-bind-127',
-          label: 'Place `api` and `postgres` on a shared user-defined Docker bridge with **no `-p` flag** on `postgres` (or `-p 127.0.0.1:5432:5432` if local host CLI access is needed), because `-p 5432:5432` binds `0.0.0.0` via `PREROUTING` DNAT and bypasses `ufw` `INPUT` rules',
-          correct: true,
-          explanation:
-            'Containers on the same Docker bridge reach each other directly over Layer 2 (`172.18.0.x:5432`) without publishing any host port at all, and `-p 127.0.0.1:5432:5432` restricts host DNAT strictly to host loopback.',
-        },
-        {
           id: 'opt-publish-wildcard-trust-ufw',
-          label: 'Run `docker run -p 5432:5432 postgres` because `ufw default deny incoming` automatically blocks Docker `PREROUTING`/`FORWARD` chains',
+          label: 'Run `docker run -p 5432:5432 postgres` because Ubuntu `ufw default deny incoming` automatically blocks Docker NAT port forwarding',
           correct: false,
           explanation:
             'By default on Linux, Docker manipulates `iptables` `PREROUTING` and `FORWARD` chains directly, exposing `-p 5432:5432` past `ufw` `INPUT` rules!',
         },
         {
           id: 'opt-api-dial-localhost',
-          label: 'Run both containers on default `bridge` and configure `api` to dial `127.0.0.1:5432`',
+          label: 'Attach both containers to the default `docker0` bridge without `-p` and have `api` connect to `postgres` on `127.0.0.1:5432`',
           correct: false,
           explanation:
             'Separate containers on a bridge have separate `netns` instances; `127.0.0.1` inside `api` never reaches `postgres`.',
         },
         {
           id: 'opt-network-none-postgres',
-          label: 'Start `postgres` with `--network none` so only `api` can reach it',
+          label: 'Start `postgres` with `--network none` so host NICs cannot route external packets toward the isolated PostgreSQL instance',
           correct: false,
           explanation:
             '`--network none` removes all external interfaces (`eth0`), making `postgres` unreachable over TCP from `api` as well.',
+        },
+        {
+          id: 'opt-omit-p-or-bind-127',
+          label: 'Share a user-defined bridge with no `-p` flag (or `-p 127.0.0.1:5432:5432` locally) so `PREROUTING` skips `0.0.0.0`',
+          correct: true,
+          explanation:
+            'Containers on the same Docker bridge reach each other directly over Layer 2 (`172.18.0.x:5432`) without publishing any host port (`0.0.0.0` `PREROUTING` DNAT), and `-p 127.0.0.1:5432:5432` restricts host DNAT strictly to host loopback.',
         },
       ],
     },
@@ -563,28 +563,28 @@ networks:
       options: [
         {
           id: 'opt-user-defined-bridge-127-0-0-11',
-          label: 'Plain `docker run` attaches containers to the legacy default `docker0` bridge (which disables automatic name DNS), whereas `docker compose` creates a **user-defined bridge network** that wires `/etc/resolv.conf` to Docker’s embedded DNS server at `127.0.0.11:53`',
+          label: '`docker run` defaults to `docker0` (no name DNS), whereas Compose uses a user-defined bridge with `127.0.0.11` DNS',
           correct: true,
           explanation:
-            'Creating a user-defined network (`docker network create my-net` and passing `--network my-net`, or using Compose) enables `127.0.0.11` automatic container/service DNS resolution.',
+            'Creating a user-defined network (`docker network create my-net` + `--network my-net`, or Docker Compose) configures `/etc/resolv.conf` to use Docker’s embedded `127.0.0.11:53` DNS for automatic container/service name resolution.',
         },
         {
           id: 'opt-redis-requires-host-mode',
-          label: 'Redis only answers DNS queries when started with `--network host`',
+          label: 'Official Redis images only register container hostnames in Docker DNS when launched with `--network host` and `-p 6379`',
           correct: false,
           explanation:
             'Redis is a TCP `:6379` data store; Docker’s daemon (`127.0.0.11`), not Redis, answers container DNS queries.',
         },
         {
           id: 'opt-compose-edits-public-root-dns',
-          label: 'Docker Compose registers temporary `A` records on the `.com` TLD internet nameservers',
+          label: 'Docker Compose automatically injects external `.com` authoritative DNS records when resolving internal service hostnames',
           correct: false,
           explanation:
             'Compose service names (`redis`, `postgres`) are strictly private to Docker’s local embedded DNS (`127.0.0.11`) on that host bridge.',
         },
         {
           id: 'opt-missing-p-6379',
-          label: 'Container-to-container DNS only works if `-p 6379:6379` is published on `0.0.0.0`',
+          label: 'Container-to-container name resolution requires `-p 6379:6379` so the host `docker-proxy` exposes internal bridge DNS',
           correct: false,
           explanation:
             'Publishing host ports (`-p`) has zero effect on internal DNS or east-west bridge connectivity.',
@@ -600,29 +600,29 @@ networks:
         'A minimal `gcr.io/distroless` production container (`payments-api`) has no `/bin/sh`, `curl`, `ss`, or `tcpdump` binaries installed inside its image, and you need to inspect its live `ESTABLISHED` TCP sockets and capture packets on its `eth0` interface without restarting it. Which Docker networking feature makes this possible?',
       options: [
         {
-          id: 'opt-shared-container-netns-netshoot',
-          label: 'Attach an ephemeral diagnostic container directly into `payments-api`’s Linux network namespace using `docker run --rm -it --network container:payments-api nicolaka/netshoot` (the exact shared-`netns` mechanism behind Kubernetes Pods and `kubectl debug`)',
-          correct: true,
-          explanation:
-            '`--network container:payments-api` keeps the distroless filesystem untouched while sharing the target’s exact `lo`, `eth0`, socket table, and packet stream!',
-        },
-        {
           id: 'opt-network-none-debug',
-          label: 'Run `nicolaka/netshoot` with `--network none` so it can read all containers on the host',
+          label: 'Launch `nicolaka/netshoot` with `--network none` so privileged `CAP_NET_ADMIN` probes capture every container interface',
           correct: false,
           explanation:
             '`--network none` isolates the debug container into an empty `netns` with no visibility into `payments-api`.',
         },
         {
           id: 'opt-publish-port-22',
-          label: 'Add `-p 22:22` to a second container on default `docker0` to view `payments-api`’s `127.0.0.1` loopback sockets',
+          label: 'Publish `-p 22:22` on a sibling container attached to `docker0` to inspect `payments-api`’s loopback `127.0.0.1` socket state',
           correct: false,
           explanation:
             'A separate container on `docker0` has its own isolated `netns` and cannot see `payments-api`’s socket table or `lo` interface.',
         },
         {
+          id: 'opt-shared-container-netns-netshoot',
+          label: 'Join `payments-api`’s `netns` via `--network container:payments-api` (the exact shared-`netns` model behind K8s Pods)',
+          correct: true,
+          explanation:
+            '`docker run --rm -it --network container:payments-api nicolaka/netshoot` keeps the distroless filesystem untouched while sharing the target’s exact `lo`, `eth0`, socket table, and packet stream — just like Kubernetes Pods and `kubectl debug`.',
+        },
+        {
           id: 'opt-arp-ping-from-wan',
-          label: 'Send `ARP` requests from an external internet laptop to `127.0.0.11`',
+          label: 'Send `arping` frames from an external host toward Docker’s `127.0.0.11` address to inspect live `netns` `conntrack` state',
           correct: false,
           explanation:
             'Neither ARP nor `127.0.0.11` (netns loopback embedded DNS) is reachable from outside the container namespace.',

@@ -221,17 +221,17 @@ const subnetMasksAndCidrLesson: LessonBody = {
         'Determine network address, directed broadcast address, and usable host counts directly from host-bit states (all-0s vs all-1s)',
       options: [
         {
-          id: 'opt-24-mistake',
-          label: 'Network 192.168.1.0, broadcast 192.168.1.255, 254 usable hosts',
+          id: 'opt-25-mistake',
+          label: 'Network 192.168.1.128, broadcast 192.168.1.255, 126 usable hosts',
           correct: false,
-          explanation: 'Those are the boundaries of a /24 (8 host bits), ignoring the extra 2 network bits in /26.',
+          explanation: 'Those are the boundaries of the upper /25 subnet (7 host bits), ignoring the extra network bit in /26.',
         },
         {
-          id: 'opt-correct-26',
-          label: 'Network 192.168.1.128, broadcast 192.168.1.191, 62 usable hosts (192.168.1.129 – 192.168.1.190)',
+          id: 'opt-128-to-191-62-hosts',
+          label: 'Network 192.168.1.128, broadcast 192.168.1.191, 62 usable hosts',
           correct: true,
           explanation:
-            'A /26 leaves 32 − 26 = 6 host bits (2^6 = 64 addresses per block: 0–63, 64–127, 128–191, 192–255). 130 falls inside 128–191, leaving 64 − 2 = 62 usable hosts.',
+            'A /26 leaves 32 − 26 = 6 host bits (2^6 = 64 addresses per block: 0–63, 64–127, 128–191, 192–255). 130 falls inside 128–191, leaving 64 − 2 = 62 usable hosts (192.168.1.129 – 192.168.1.190).',
         },
         {
           id: 'opt-wrong-block',
@@ -256,29 +256,29 @@ const subnetMasksAndCidrLesson: LessonBody = {
         'Reason through concrete binary boundaries for 192.168.1.10 in 192.168.1.0/24, 10.0.0.0/16, 172.16.0.0/12, /26 splits, 127.0.0.1, and 0.0.0.0',
       options: [
         {
-          id: 'opt-binary-nibble',
-          label: 'Because /12 fixes the entire first octet (172) plus the top 4 bits of the second octet (0001), while the lower 4 bits of the second octet vary from 0000 (16) to 1111 (16 + 15 = 31).',
-          correct: true,
-          explanation:
-            '12 fixed bits = 8 bits in octet 1 + 4 bits in octet 2 (mask 255.240.0.0). Holding 0001 fixed in the upper nibble of octet 2 spans decimal 16 through 31.',
-        },
-        {
           id: 'opt-iana-arbitrary',
-          label: 'IANA arbitrarily picked 16 separate /16 blocks that cannot be represented by a single subnet mask.',
+          label: 'IANA reserved 16 separate Class B networks that routers must list individually instead of one mask.',
           correct: false,
           explanation: '16 contiguous /16 blocks aligned on a multiple of 16 aggregate into one exact 32-bit mask: 255.240.0.0 (/12).',
         },
         {
           id: 'opt-12-hosts',
-          label: 'Because /12 means 12 subnets of 256 hosts each.',
+          label: 'Because /12 defines 12 fixed subnets inside 172.16.0.0, capping the block at 172.31.255.255.',
           correct: false,
           explanation: '/12 specifies 12 network prefix bits (leaving 20 host bits = 1,048,576 addresses), not 12 subnets.',
         },
         {
-          id: 'opt-signed-int',
-          label: 'Because signed 8-bit integers wrap around after 31.',
+          id: 'opt-class-boundary',
+          label: 'Because CIDR /12 stops at octet 31 so private space will not collide with Class C networks starting at 32.',
           correct: false,
-          explanation: 'IPv4 octets are unsigned 8-bit values (0–255); 31 comes strictly from flipping the lower 4 bits (0..15) above 16.',
+          explanation: 'Class C networks begin at 192 in the first octet, not 32 in the second octet; 31 comes strictly from flipping the lower 4 bits (0..15) above 16.',
+        },
+        {
+          id: 'opt-binary-nibble',
+          label: '/12 fixes 12 leading bits (172 and upper nibble 0001), leaving 4 variable bits in octet 2 (16–31).',
+          correct: true,
+          explanation:
+            '12 fixed bits = 8 bits in octet 1 + 4 bits in octet 2 (mask 255.240.0.0). Holding 0001 fixed in the upper nibble of octet 2 lets the lower 4 bits vary from 0000 (16) to 1111 (16 + 15 = 31).',
         },
       ],
     },
@@ -360,10 +360,14 @@ const gatewaysEdgePrefixesAndCloudLesson: LessonBody = {
           items: [
             '`10.0.1.0` (`+0`): Network address.',
             '`10.0.1.1` (`+1`): Intrinsic VPC / VNet router (every instance’s default gateway).',
-            '`10.0.1.2` (`+2`): Cloud DNS server mapping.',
-            '`10.0.1.3` (`+3`): Reserved by AWS / Azure for future platform features.',
+            '`10.0.1.2` (`+2`): Cloud DNS server mapping (Amazon-provided DNS or primary Azure DNS mapping).',
+            '`10.0.1.3` (`+3`): Reserved by AWS for future use, and by Azure for secondary Azure DNS IP mapping.',
             '`10.0.1.255` (`last`): Network broadcast slot (reserved even though cloud SDN fabrics do not forward Layer 2 broadcast frames).',
           ],
+        },
+        {
+          type: 'paragraph',
+          text: 'When designing multi-tier **Variable Length Subnet Masking (VLSM)** layouts (for example, slicing `10.20.0.0/16` into `/24` app tiers and `/27` bastion tiers), allocate blocks from largest to smallest along natural binary boundaries so ranges never overlap. In **IPv6**, standard LAN and cloud subnets almost always use a fixed **`/64`** prefix (64 network bits, 64 interface-ID bits) because **SLAAC (`RFC 4862`)** stateless autoconfiguration requires 64 interface-ID bits.',
         },
         {
           type: 'callout',
@@ -385,27 +389,27 @@ const gatewaysEdgePrefixesAndCloudLesson: LessonBody = {
         'Calculate real usable subnet capacity in AWS VPC and Azure VNet after subtracting their 5 reserved IPv4 addresses',
       options: [
         {
+          id: 'opt-no-11',
+          label: 'No — AWS VPC reserves 5 IPs per /28 subnet, leaving 11 assignable IPs so scaling fails at 12.',
+          correct: true,
+          explanation:
+            'AWS VPC reserves 5 IPs per subnet (+0 network, +1 router, +2 DNS, +3 future use, and .15 broadcast), leaving only 11 usable IPs (10.10.4.4 – 10.10.4.14) out of 2^(32 − 28) = 16. Launching the 12th instance fails with InsufficientFreeAddressesInSubnet; you need at least a /27 (32 − 5 = 27 usable IPs).',
+        },
+        {
           id: 'opt-yes-14',
-          label: 'Yes — a /28 has 16 total addresses and 14 usable IPs (16 − 2), leaving 1 IP to spare.',
+          label: 'Yes — a /28 subnet provides 16 addresses with 14 usable host IPs (16 − 2), leaving 1 spare IP.',
           correct: false,
           explanation: '16 − 2 = 14 applies to traditional on-premises LANs, not AWS VPC or Azure VNet subnets.',
         },
         {
-          id: 'opt-no-11',
-          label: 'No — AWS VPC reserves 5 IPs per subnet (+0, +1, +2, +3, and .15 broadcast), leaving only 11 usable IPs (10.10.4.4 – 10.10.4.14), so launching the 12th instance fails with InsufficientFreeAddressesInSubnet.',
-          correct: true,
-          explanation:
-            '2^(32 − 28) = 16 total addresses minus 5 cloud-reserved addresses leaves 11 assignable IPs; you need at least a /27 (32 − 5 = 27 usable IPs).',
-        },
-        {
           id: 'opt-rfc3021',
-          label: 'Yes — enabling RFC 3021 on the VPC subnet reclaims all 16 addresses.',
+          label: 'Yes — enabling RFC 3021 on the VPC subnet reclaims the reserved network and broadcast addresses.',
           correct: false,
           explanation: 'RFC 3021 applies only to /31 point-to-point router links, and cloud providers enforce the 5-IP reservation across all VPC/VNet subnets.',
         },
         {
           id: 'opt-aws-min-24',
-          label: 'No — AWS VPC rejects any subnet smaller than /24 at creation time.',
+          label: 'No — AWS VPC enforces /24 as the smallest allowed subnet CIDR, rejecting /28 at creation time.',
           correct: false,
           explanation: 'AWS VPC allows subnets from /16 down to /28; creation of /28 succeeds, and IP exhaustion occurs when assigning the 12th ENI.',
         },
@@ -420,27 +424,27 @@ const gatewaysEdgePrefixesAndCloudLesson: LessonBody = {
         'Explain RFC 3021 /31 point-to-point router links and /32 single-host routes without misapplying the standard "minus 2" rule',
       options: [
         {
-          id: 'opt-exact-vs-any',
-          label: '`203.0.113.45/32` locks all 32 bits to match ONLY that single IPv4 address, whereas `0.0.0.0/0` fixes 0 bits and matches ANY IPv4 source on the internet.',
-          correct: true,
-          explanation:
-            'Prefix length N sets how many bits must match: N = 32 requires all 32 bits to equal 203.0.113.45 (1 IP), while N = 0 requires zero bits to match (all 4.29B IPv4 addresses).',
-        },
-        {
           id: 'opt-32-hosts',
-          label: '`203.0.113.45/32` allows 32 consecutive hosts starting at .45.',
+          label: '`/32` permits 32 consecutive hosts from `.45`, whereas `0.0.0.0/0` permits only local subnet hosts.',
           correct: false,
-          explanation: '32 consecutive addresses is a /27 (2^5 = 32); /32 means 32 fixed network bits and 0 host bits (2^0 = 1 address).',
+          explanation: '32 consecutive addresses is a /27 (2^5 = 32); /32 means 32 fixed network bits and 0 host bits (1 IP), whereas 0.0.0.0/0 matches all IPv4 addresses.',
         },
         {
           id: 'opt-unusable',
-          label: '`203.0.113.45/32` matches zero hosts because 2^0 − 2 is negative.',
+          label: '`/32` matches zero hosts because `2^0 − 2` is negative, whereas `0.0.0.0/0` matches only the gateway.',
           correct: false,
-          explanation: 'The −2 network/broadcast subtraction applies only to multi-host broadcast subnets (/0–/30); a /32 specifies one exact host address.',
+          explanation: 'The −2 network/broadcast subtraction applies only to multi-host broadcast subnets (/0–/30); a /32 specifies one exact host address, while 0.0.0.0/0 matches all IPv4 addresses.',
+        },
+        {
+          id: 'opt-exact-vs-any',
+          label: '`/32` matches only `203.0.113.45` (all 32 bits), whereas `0.0.0.0/0` matches every IPv4 address.',
+          correct: true,
+          explanation:
+            'Prefix length N sets how many bits must match: N = 32 locks all 32 bits to equal 203.0.113.45 (1 exact IP), while N = 0 fixes zero bits and matches ANY IPv4 source on the internet (all 4.29B IPv4 addresses).',
         },
         {
           id: 'opt-port-32',
-          label: '`203.0.113.45/32` restricts traffic from 203.0.113.45 to TCP port 32.',
+          label: '`/32` restricts `203.0.113.45` to TCP port 32, whereas `0.0.0.0/0` opens all Layer 4 ports globally.',
           correct: false,
           explanation: 'The slash suffix in CIDR is always a Layer 3 bit-prefix length (0–32 for IPv4), never a Layer 4 TCP/UDP port number.',
         },

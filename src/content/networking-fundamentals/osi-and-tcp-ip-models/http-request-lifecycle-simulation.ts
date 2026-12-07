@@ -176,7 +176,7 @@ function buildSteps(params: SimulationParams): SimulationStep<HttpRequestLifecyc
               l4Summary: 'UDP 55120 → 53 (3 attempts, 0 replies)',
               upperPayloadSummary: 'DNS Query ID 0x8b12: A? api.atlas.example → TIMEOUT',
               wireVisibilityNote:
-                'In pcap: three outbound Standard Query packets spaced by retry backoff (e.g. 1s, 2s) with zero matching response packets.',
+                'In pcap: three outbound Standard Query packets spaced by retry backoff (e.g. 1s, 2s) with zero matching response packets. (Note: when ARP is cold for an off-subnet resolver like 192.0.2.53, gateway ARP fires before the first DNS frame; Stage 2 isolates gateway ARP for inspection.)',
             },
             timelineNotes: [
               ...state.timelineNotes,
@@ -222,7 +222,7 @@ function buildSteps(params: SimulationParams): SimulationStep<HttpRequestLifecyc
             l4Summary: 'UDP 53 → 55120 (Len=68 B)',
             upperPayloadSummary: `DNS Response ID 0x8b12: NOERROR, A ${SERVER_IP} (TTL=300)`,
             wireVisibilityNote:
-              'In pcap: modern Linux clients often fire A (IPv4) and AAAA (IPv6) queries in parallel over UDP/53.',
+              'In pcap: modern Linux clients often fire A (IPv4) and AAAA (IPv6) queries in parallel over UDP/53. (If gateway ARP is cold when querying off-subnet resolver 192.0.2.53, ARP resolves 10.0.1.1 first; Stage 2 isolates gateway ARP cleanly.)',
           },
           timelineNotes: [
             ...state.timelineNotes,
@@ -475,7 +475,7 @@ function buildSteps(params: SimulationParams): SimulationStep<HttpRequestLifecyc
                 : 'L7 HTTP · L4 TCP · L3 IPv4 · L2 Ethernet · L1 Bits',
             l2Summary: `SrcMAC ${CLIENT_MAC} → DstMAC ${GATEWAY_MAC} (LAN Gateway)`,
             l3Summary: `SrcIP ${CLIENT_IP} → DstIP ${SERVER_IP} (TTL=64, DF=1)`,
-            l4Summary: `TCP 52410 → ${dstPort} [PSH, ACK] Seq=184 Len=${cfg.protocolScheme === 'https' ? 238 : 216}`,
+            l4Summary: `TCP 52410 → ${dstPort} [PSH, ACK] Seq=${cfg.protocolScheme === 'https' ? 184 : 1} Len=${cfg.protocolScheme === 'https' ? 238 : 216}`,
             upperPayloadSummary:
               cfg.protocolScheme === 'https'
                 ? 'TLS 0x17 Ciphertext wrapping: GET /v1/deployments HTTP/1.1 | Host: api.atlas.example | Authorization: Bearer ***'
@@ -643,7 +643,7 @@ function buildSteps(params: SimulationParams): SimulationStep<HttpRequestLifecyc
                   ? 'L7 HTTP 502 · L6 TLS 1.3 · L4 TCP · L3 IPv4 · L2 Ethernet'
                   : 'L7 HTTP 502 · L4 TCP · L3 IPv4 · L2 Ethernet',
               l2Summary: `${GATEWAY_MAC} → ${CLIENT_MAC} (delivered on client LAN)`,
-              l3Summary: `${SERVER_IP} → ${CLIENT_IP} (TTL=59)`,
+              l3Summary: `${SERVER_IP} → ${CLIENT_IP} (TTL=62)`,
               l4Summary: `TCP ${dstPort} → 52410 [PSH, ACK] + Client [ACK]`,
               upperPayloadSummary:
                 'HTTP/1.1 502 Bad Gateway | Content-Type: application/json | {"error":"upstream_connect_refused"}',
@@ -670,7 +670,7 @@ function buildSteps(params: SimulationParams): SimulationStep<HttpRequestLifecyc
                 ? 'L7 HTTP 200 · L6 TLS 1.3 · L4 TCP · L3 IPv4 · L2 Ethernet'
                 : 'L7 HTTP 200 · L4 TCP · L3 IPv4 · L2 Ethernet',
             l2Summary: `${GATEWAY_MAC} → ${CLIENT_MAC} (final hop onto client NIC)`,
-            l3Summary: `${SERVER_IP} → ${CLIENT_IP} (TTL=59)`,
+            l3Summary: `${SERVER_IP} → ${CLIENT_IP} (TTL=62)`,
             l4Summary: `TCP ${dstPort} → 52410 [PSH, ACK] + Client [ACK] (connection kept warm via keep-alive)`,
             upperPayloadSummary:
               'HTTP/1.1 200 OK | Content-Type: application/json | {"status":"healthy","deployments":3}',

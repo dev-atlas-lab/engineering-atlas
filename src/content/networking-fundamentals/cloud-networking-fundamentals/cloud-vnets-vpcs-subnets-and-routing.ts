@@ -330,7 +330,7 @@ const vnetsVpcsAndAzScopeLesson: LessonBody = {
       blocks: [
         {
           type: 'paragraph',
-          text: 'An Azure Virtual Network (VNet) or AWS Virtual Private Cloud (VPC) is a logically isolated, software-defined Layer 3 network scoped to a single cloud region. It exists so thousands of customers can reuse familiar RFC 1918 private address ranges (such as 10.0.0.0/16) on shared physical hypervisors with cryptographic isolation and zero packet leakage.',
+          text: 'An Azure Virtual Network (VNet) or AWS Virtual Private Cloud (VPC) is a logically isolated, software-defined Layer 3 network scoped to a single cloud region. Logical tenant isolation is enforced by SDN encapsulation and the hypervisor mapping plane so thousands of customers can reuse identical RFC 1918 ranges (such as 10.0.0.0/16) with zero cross-tenant packet leakage.',
         },
         {
           type: 'paragraph',
@@ -344,31 +344,16 @@ const vnetsVpcsAndAzScopeLesson: LessonBody = {
       ],
     },
     {
-      heading: 'CIDR Planning and the Five Reserved IPs per Subnet',
+      heading: 'CIDR Planning and Provider-Specific Reserved IPs',
       blocks: [
         {
           type: 'paragraph',
-          text: 'Every VNet or VPC starts with one or more regional CIDR blocks (commonly /16, such as 10.20.0.0/16 = 65,536 addresses) subdivided into smaller subnet CIDRs (/24 for general workloads, /26 or /27 for gateway/endpoint subnets). If two VNets or VPCs ever need peering or VPN connectivity to on-premises networks, their CIDRs must never overlap — making upfront CIDR allocation one of the hardest mistakes to undo later.',
-        },
-        {
-          type: 'paragraph',
-          text: 'Unlike classical on-premises Ethernet where only 2 addresses (.0 network and .255 broadcast) are unusable, both AWS VPC and Azure VNet reserve 5 IPv4 addresses in every subnet (`2^(32 - prefix) - 5` usable IPs):',
-        },
-        {
-          type: 'comparisonTable',
-          headers: ['Offset (in 10.20.1.0/24)', 'AWS VPC Purpose', 'Azure VNet Purpose'],
-          rows: [
-            ['10.20.1.0 (First)', 'Network address', 'Network address'],
-            ['10.20.1.1 (+1)', 'Intrinsic VPC router', 'Default gateway'],
-            ['10.20.1.2 (+2)', 'VPC DNS (Route 53 Resolver)', 'Azure DNS IP mapping'],
-            ['10.20.1.3 (+3)', 'Reserved by AWS for future use', 'Azure DNS IP mapping'],
-            ['10.20.1.255 (Last)', 'Network broadcast (unsupported, reserved)', 'Network broadcast (reserved)'],
-          ],
+          text: 'Every VNet or VPC starts with one or more regional CIDR blocks (commonly /16 = 65,536 addresses) subdivided into tier subnets (/24 for general workloads, /26 or /27 for gateways). As covered in Subnets, CIDR & Default Gateways, both clouds reserve **5 IPs per subnet** (`usable = 2^(32 - prefix) - 5`, starting assignments at `.4`), with only one subtle provider difference at `+3`: **AWS reserves `+3` for future platform use** (`InsufficientFreeAddressesInSubnet` when exhausted), whereas **Azure uses both `+2` and `+3` for Azure DNS IP mapping** (`SubnetIsFull` when exhausted). Never allocate overlapping CIDRs across VPCs/VNets that may ever be peered or connected via VPN.',
         },
         {
           type: 'callout',
           tone: 'warning',
-          text: 'DevOps Engineer Perspective: In both clouds, the first IP assigned to a VM or Pod ENI in 10.20.1.0/24 is 10.20.1.4! A tiny /28 subnet (16 raw IPs) yields only 11 usable IPs — autoscaling a node pool or rolling a blue/green deployment in an undersized /28 frequently fails mid-rollout with SubnetOutOfIPAddresses.',
+          text: 'DevOps Engineer Perspective: In Kubernetes clusters running AWS VPC CNI or Azure CNI, every Pod consumes a real subnet ENI/IP from that `-5` pool — an undersized `/28` (11 usable IPs in AWS) quickly triggers `InsufficientFreeAddressesInSubnet` (AWS) or `SubnetIsFull` (Azure) during rolling updates.',
         },
       ],
     },
@@ -391,7 +376,7 @@ const vnetsVpcsAndAzScopeLesson: LessonBody = {
         },
         {
           type: 'paragraph',
-          text: 'Never assume a 1-to-1 subnet translation when porting architectures between AWS and Azure. An AWS Application Load Balancer refuses to deploy unless you give it at least two subnets in distinct AZs; an Azure Standard Load Balancer or Application Gateway deploys cleanly into a single regional subnet while distributing backends across Zones 1, 2, and 3.',
+          text: 'Never assume a 1-to-1 subnet translation when porting architectures between AWS and Azure. An AWS Application Load Balancer refuses to deploy unless given at least two subnets in distinct AZs; by contrast, an Azure Standard Load Balancer has no subnet placement at all (its frontend IP distributes across zone-redundant backend NICs in a single regional VNet), whereas Azure Application Gateway requires its own dedicated subnet.',
         },
       ],
     },
@@ -423,17 +408,17 @@ const vnetsVpcsAndAzScopeLesson: LessonBody = {
         },
         {
           id: 'b',
-          label: '27 usable addresses; first assignable IP is 10.40.8.4',
-          correct: true,
-          explanation:
-            'Correct — a /27 contains 2^5 = 32 addresses, minus 5 cloud-reserved addresses (.0, .1, .2, .3, and .31 broadcast), leaving 27 usable IPs starting at 10.40.8.4.',
-        },
-        {
-          id: 'c',
           label: '29 usable addresses; first assignable IP is 10.40.8.2',
           correct: false,
           explanation:
             'Both AWS and Azure reserve offsets +2 and +3 for platform DNS/future use, so .2 and .3 cannot be assigned to workloads.',
+        },
+        {
+          id: 'c',
+          label: '27 usable addresses; first assignable IP is 10.40.8.4',
+          correct: true,
+          explanation:
+            'Correct — a /27 contains 2^5 = 32 addresses, minus 5 cloud-reserved addresses (.0, .1, .2, .3, and .31 broadcast), leaving 27 usable IPs starting at 10.40.8.4.',
         },
       ],
     },
@@ -448,21 +433,21 @@ const vnetsVpcsAndAzScopeLesson: LessonBody = {
       options: [
         {
           id: 'a',
-          label: 'Azure subnets are regional and span Availability Zones automatically, so 3 tier subnets (web, app, db) can host VMs pinned across Zones 1, 2, and 3 without per-AZ subnet splits',
+          label: 'Azure subnets span all AZs regionally, so 3 tier subnets can host VMs pinned across Zones 1–3 without per-AZ splits',
           correct: true,
           explanation:
-            'Correct — Azure subnets are regional constructs; zone redundancy is chosen on the VM, VMSS, Load Balancer, or NAT Gateway resource rather than by creating separate per-AZ subnets.',
+            'Correct — Azure subnets are regional constructs; zone redundancy is chosen on the VM, VMSS, Load Balancer, or NAT Gateway resource rather than creating separate per-AZ subnets.',
         },
         {
           id: 'b',
-          label: 'Azure VNets are scoped to a single Availability Zone, so the team must create two separate VNets and peer them',
+          label: 'Azure VNets are locked to a single physical Availability Zone, requiring separate regional VNet peering across each tier zone',
           correct: false,
           explanation:
             'Both Azure VNets and AWS VPCs are regional constructs that span all Availability Zones in their region.',
         },
         {
           id: 'c',
-          label: 'Azure requires 1 subnet per VM regardless of Availability Zone',
+          label: 'Azure enforces dedicated single-VM subnet partitions per Availability Zone so each zone gets an isolated virtual switch',
           correct: false,
           explanation:
             'Multiple VMs across different Availability Zones share the same regional subnet in Azure.',
@@ -530,7 +515,7 @@ const routeTablesIgwAndNatLesson: LessonBody = {
         {
           type: 'list',
           items: [
-            'AWS NAT Gateway placed in a private subnet: A classic outage! If you create an AWS NAT Gateway inside `subnet-private` (whose `0.0.0.0/0` points to that same NAT Gateway), outbound packets loop/drop immediately. An AWS NAT Gateway must live in a public subnet whose route table points `0.0.0.0/0` to an Internet Gateway.',
+            'AWS Public NAT Gateway placed in a private subnet: A classic outage! If you create an AWS Public NAT Gateway (`connectivityType: public`) inside `subnet-private` (whose `0.0.0.0/0` points to that same NAT Gateway), outbound Internet packets loop/drop immediately because a Public NAT Gateway needs an Elastic IP and a `0.0.0.0/0 -> IGW` route. (By contrast, AWS Private NAT Gateways live in private subnets solely for private-to-private overlapping-CIDR translation with Transit Gateway or Direct Connect.)',
             'Single-AZ AWS NAT Gateway cross-AZ blast radius: Sharing one NAT Gateway in `us-east-1a` across private subnets in `1a`, `1b`, and `1c` saves hourly cost, but if `us-east-1a` goes down, workloads in `1b` and `1c` simultaneously lose all outbound internet access (and incur cross-AZ data transfer charges).',
             'SNAT port exhaustion under connection bursts: A single public IP on a NAT Gateway provides ~55,000–64,512 concurrent SNAT ports per destination tuple. Opening a new TCP connection per HTTP request without connection pooling (`Keep-Alive`) exhausts SNAT ports and triggers intermittent `SYN` drops.',
             'Misconception — “Giving a VM a Public IP puts it on the internet automatically”: In AWS, a Public IP without an attached Internet Gateway and `0.0.0.0/0 → igw` route does nothing; in both clouds, a stateful Security Group / NSG still blocks inbound ports unless explicitly allowed.',
@@ -564,21 +549,21 @@ const routeTablesIgwAndNatLesson: LessonBody = {
       options: [
         {
           id: 'a',
-          label: 'An AWS NAT Gateway must reside in a public subnet whose route table sends `0.0.0.0/0` to an attached Internet Gateway; placing it in the private subnet gives the NAT Gateway no upstream path to the internet',
-          correct: true,
-          explanation:
-            'Correct — in AWS, NAT Gateway translates private source IPs to its Elastic IP and then relies on its own subnet’s route table (`0.0.0.0/0 → igw`) to reach the internet.',
-        },
-        {
-          id: 'b',
-          label: 'EC2 instances in private subnets still need individual Elastic IPs to use a NAT Gateway',
+          label: 'EC2 instances inside private subnets still require individual Elastic IP associations before NAT Gateways rewrite packets',
           correct: false,
           explanation:
             'Private instances use only private IPs; the NAT Gateway supplies the shared Elastic IP for outbound SNAT.',
         },
         {
+          id: 'b',
+          label: 'AWS Public NAT Gateways must reside in a public subnet whose route table points `0.0.0.0/0` to an Internet Gateway',
+          correct: true,
+          explanation:
+            'Correct — in AWS, a Public NAT Gateway translates private source IPs to its Elastic IP and relies on its own subnet route table (`0.0.0.0/0 → igw`) to reach the internet.',
+        },
+        {
           id: 'c',
-          label: 'NAT Gateways only forward HTTP port 80 and drop HTTPS port 443',
+          label: 'AWS NAT Gateways proxy outbound plaintext HTTP (`TCP/80`) streams only and drop TLS `TCP/443` traffic unless peered',
           correct: false,
           explanation:
             'NAT Gateways operate at Layer 3/Layer 4 (TCP, UDP, ICMP) and forward encrypted TCP 443 transparently.',
@@ -596,24 +581,24 @@ const routeTablesIgwAndNatLesson: LessonBody = {
       options: [
         {
           id: 'a',
-          label: 'Yes, unless a port-22 deny rule is added to the NAT Gateway itself',
+          label: 'Yes — attaching a NAT Gateway allocates a transparent public SNAT mapping unless an inbound port-22 deny rule is added',
           correct: false,
           explanation:
             'NAT Gateways do not expose inbound port-forwarding rules; they only translate private-initiated outbound connections.',
         },
         {
           id: 'b',
-          label: 'No — NAT Gateway performs stateful outbound-only SNAT; unsolicited inbound packets have no session entry in the NAT table and are dropped at the gateway',
-          correct: true,
-          explanation:
-            'Correct — return traffic is forwarded only when it matches an active 5-tuple entry opened from inside the private subnet.',
-        },
-        {
-          id: 'c',
-          label: 'Yes, if the attacker guesses the ephemeral port number within 60 seconds',
+          label: 'Yes — external scanners can hijack open ephemeral destination ports inside `1024–65535` while outbound flows remain idle',
           correct: false,
           explanation:
             'Stateful SNAT matches the full 5-tuple (including the remote server IP and port the private VM contacted), so arbitrary third-party source IPs are rejected.',
+        },
+        {
+          id: 'c',
+          label: 'No — outbound SNAT only allows return traffic matching an active stateful 5-tuple entry opened from private VMs',
+          correct: true,
+          explanation:
+            'Correct — NAT Gateway performs stateful outbound-only SNAT; unsolicited inbound packets have no session entry and are dropped at the gateway.',
         },
       ],
     },

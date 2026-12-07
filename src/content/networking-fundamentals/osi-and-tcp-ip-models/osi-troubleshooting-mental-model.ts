@@ -318,28 +318,28 @@ const osiDiagnosticMapLesson: LessonBody = {
       options: [
         {
           id: 'a',
-          label: 'The VPC route table between the client subnet and `10.20.4.0/24` is missing; add a static route first',
+          label: 'The VPC route table toward `10.20.4.0/24` is missing a gateway route; inspect subnet route propagation first',
           correct: false,
           explanation:
             'If routing were missing, no packet could reach `10.20.4.15` and return a `TCP RST` in 2 ms — you would see `ENETUNREACH` or a multi-second timeout.',
         },
         {
           id: 'b',
-          label: 'L1 physical links, L2 switching/ARP, and L3 bidirectional IP routing to `10.20.4.15` are ALL working; check `ss -tlpn` on `10.20.4.15` to see if the app crashed, listens on a different port, or bound only to `127.0.0.1`',
-          correct: true,
+          label: 'The OS stub resolver cached a stale reverse DNS entry for `10.20.4.15`; flush `systemd-resolved` caches first',
+          correct: false,
           explanation:
-            'Correct! An immediate `Connection refused` (`TCP RST`) from the target host proves packets traveled all the way there and back at L1–L3; no socket is accepting connections on `0.0.0.0:8080` (or a host firewall rule explicitly sent `REJECT`).',
+            '`10.20.4.15` is already an IPv4 literal, so forward DNS resolution was skipped and reverse DNS does not block TCP `connect()`.',
         },
         {
           id: 'c',
-          label: 'DNS failed to resolve `10.20.4.15`; flush `systemd-resolved` caches',
-          correct: false,
+          label: 'L1–L3 reachability works; run `ss -tlpn` on `10.20.4.15` to verify a socket listens on `:8080`',
+          correct: true,
           explanation:
-            '`10.20.4.15` is already an IPv4 literal, so forward DNS resolution was not even used.',
+            'Correct! An immediate `Connection refused` (`TCP RST`) proves packets traveled all the way there and back at L1–L3; no socket is accepting connections on `0.0.0.0:8080` (the app crashed, listens on another port, bound `127.0.0.1`, or a host firewall issued `REJECT`).',
         },
         {
           id: 'd',
-          label: 'An AWS Security Group is blocking inbound port 8080',
+          label: 'A stateful AWS Security Group on `10.20.4.15` is silently dropping inbound TCP `SYN` packets on port `8080`',
           correct: false,
           explanation:
             'AWS Security Groups silently `DROP` disallowed `SYN` packets (causing `Connection timed out`), never returning `TCP RST` (`Connection refused`).',
@@ -357,31 +357,31 @@ const osiDiagnosticMapLesson: LessonBody = {
       options: [
         {
           id: 'a',
-          label: 'Layer 1 physical failure — the fiber optic patch cable is unplugged',
+          label: 'Layer 1 physical failure — the optical transceiver has no carrier signal on the fiber link',
           correct: false,
           explanation:
-            '`LOWER_UP` confirms Layer 1 optical/electrical carrier link pulses are up between the NIC and the switch port.',
+            '`LOWER_UP` confirms Layer 1 optical or electrical carrier link pulses are active between the NIC and the switch port.',
         },
         {
           id: 'b',
-          label: 'Layer 2 Data Link / VLAN failure — the host transmitted broadcast ARP Requests for `10.0.1.1` over an active physical link but received zero ARP Replies (commonly an 802.1Q access VLAN mismatch on the switch port)',
+          label: 'Layer 2 Data Link failure — ARP Requests left over an active link with zero replies (e.g., VLAN mismatch)',
           correct: true,
           explanation:
-            'Correct! `LOWER_UP` proves L1 carrier is healthy, while `INCOMPLETE` in the neighbor table proves outbound ARP Requests went unanswered on that Layer 2 broadcast domain.',
+            'Correct! `LOWER_UP` proves L1 carrier is healthy, while `INCOMPLETE` in the neighbor table proves outbound ARP Requests went unanswered on that Layer 2 broadcast domain (commonly an 802.1Q access VLAN mismatch on the switch port).',
         },
         {
           id: 'c',
-          label: 'Layer 6 TLS handshake failure due to clock skew on the host',
+          label: 'Layer 6 TLS failure — system clock skew caused X.509 verification to reject gateway neighbor packets',
           correct: false,
           explanation:
-            'TLS does not participate in local IPv4 gateway ARP resolution.',
+            'TLS operates in user space over established TCP sockets and never participates in local IPv4 gateway ARP resolution.',
         },
         {
           id: 'd',
-          label: 'Layer 7 DNS failure because `/etc/resolv.conf` is empty',
+          label: 'Layer 7 DNS failure — empty `/etc/resolv.conf` prevented resolving `10.0.1.1` to a local interface MAC',
           correct: false,
           explanation:
-            'Reaching `10.0.1.1` by IP address uses Layer 2 ARP directly without DNS.',
+            'Reaching `10.0.1.1` by IPv4 address uses Layer 2 ARP directly without querying DNS.',
         },
       ],
     },
@@ -396,31 +396,31 @@ const osiDiagnosticMapLesson: LessonBody = {
       options: [
         {
           id: 'a',
-          label: 'Layer 6 TLS configuration issue on the server: it is serving only its leaf X.509 certificate without bundling the required intermediate CA certificate chain (which desktop browsers often work around via AIA caching, while strict CLI/SDK trust stores reject)',
-          correct: true,
-          explanation:
-            'Correct! Missing intermediate certificates are a textbook TLS pitfall where browsers mask the misconfiguration via cached intermediates or Authority Information Access (AIA) fetching while `curl`/Python/Go/JVM clients fail.',
-        },
-        {
-          id: 'b',
-          label: 'Layer 3 BGP blackhole dropping port 443 traffic from cloud datacenters',
+          label: 'Layer 3 BGP blackhole dropping outbound port `443` packets between the backend VPC and partner edge',
           correct: false,
           explanation:
             'Receiving an SSL certificate verification error proves TCP `:443` and `ServerHello` already arrived over a working L3 path.',
         },
         {
-          id: 'c',
-          label: 'Layer 4 ephemeral port exhaustion on the Python microservice host',
+          id: 'b',
+          label: 'Layer 4 ephemeral port exhaustion on the Python client host preventing new outbound TLS connections',
           correct: false,
           explanation:
-            'Ephemeral port exhaustion fails `connect()` locally (`EADDRNOTAVAIL`) before any TLS handshake can begin.',
+            'Ephemeral port exhaustion fails `connect()` locally (`EADDRNOTAVAIL`) before any TCP handshake or TLS handshake can begin.',
+        },
+        {
+          id: 'c',
+          label: 'Layer 2 duplicate MAC conflict on the partner LAN corrupting TLS frames before Python reads headers',
+          correct: false,
+          explanation:
+            'A Layer 2 MAC conflict causes packet loss or ARP flapping, never a deterministic missing-intermediate X.509 verification error.',
         },
         {
           id: 'd',
-          label: 'Layer 2 duplicate MAC address conflict on the partner’s LAN',
-          correct: false,
+          label: 'Layer 6 TLS chain issue: the server serves only its leaf cert without the intermediate CA',
+          correct: true,
           explanation:
-            'A Layer 2 MAC conflict causes packet loss or ARP flapping, not a deterministic missing-intermediate X.509 error.',
+            'Correct! Missing intermediate certificates are a textbook TLS pitfall where desktop browsers mask the misconfiguration via cached intermediates or Authority Information Access (AIA) fetching while strict `curl`/Python/Go/JVM trust stores reject the incomplete chain.',
         },
       ],
     },
@@ -529,28 +529,28 @@ $ curl -svo /dev/null -w "dns:%{time_namelookup}s tcp:%{time_connect}s tls:%{tim
       options: [
         {
           id: 'a',
-          label: 'Rule out L5–L7; focus exclusively on replacing NIC patch cables and checking local ARP tables',
+          label: 'Rule out L1–L4 port reachability; focus upward on L6 TLS (SNI, cert validity) and L7 HTTP responses',
+          correct: true,
+          explanation:
+            'Correct! `nc -vz` bisected the stack at Layer 4 and proved TCP `:443` opens cleanly. Calling `https://198.51.100.42` by IP literal commonly fails TLS certificate SAN/SNI verification at L6 (missing `-servername`), HTTP `Host` routing at L7, or L3 PMTUD when large certificate records hit an MTU drop.',
+        },
+        {
+          id: 'b',
+          label: 'Rule out L5–L7 entirely; inspect local NIC optics, VLAN tags, and gateway ARP tables for link loss',
           correct: false,
           explanation:
             'A successful TCP 3-way handshake on port 443 proves L1 physical links, L2 ARP/switching, L3 routing, and L4 port reachability are already working!',
         },
         {
-          id: 'b',
-          label: 'Basic L1–L4 reachability is proven open; focus upward on L6 TLS (e.g., missing SNI `-servername` when connecting to an IP literal, expired cert, or Path MTU stall on large cert records) and L7 HTTP (`Host` header / upstream health)',
-          correct: true,
-          explanation:
-            'Correct! `nc -vz` bisected the stack at Layer 4 and proved TCP `:443` opens cleanly. Calling `https://198.51.100.42` by raw IP commonly fails TLS certificate hostname/SNI verification at L6 (or L3 PMTUD if large TLS flights hang).',
-        },
-        {
           id: 'c',
-          label: 'Rule out TLS and HTTP; focus on fixing the local default gateway IP address',
+          label: 'Rule out TLS and HTTP; adjust the host’s Layer 3 default gateway and subnet mask configuration first',
           correct: false,
           explanation:
             'Your packets already crossed the local default gateway to complete the TCP handshake with `198.51.100.42`.',
         },
         {
           id: 'd',
-          label: '`nc -vz` uses ICMP instead of TCP, so nothing about Layer 4 was tested',
+          label: 'Rule out nothing at Layer 4 yet; `nc -vz` tests reachability via ICMP Echo rather than a real TCP `connect()`',
           correct: false,
           explanation:
             '`nc -vz` (without `-u`) performs a real kernel TCP `connect()` 3-way handshake on the specified port.',
@@ -568,31 +568,31 @@ $ curl -svo /dev/null -w "dns:%{time_namelookup}s tcp:%{time_connect}s tls:%{tim
       options: [
         {
           id: 'a',
-          label: 'A firewall or security group allows `UDP/53` but blocks **`TCP/53`** — when the oversized DNS reply sets the `TC=1` (Truncated) flag over UDP, the client’s mandatory fallback query over `TCP/53` gets dropped',
-          correct: true,
+          label: 'Authoritative DNS zones cap round-robin `A` record sets at 16 entries, forcing resolvers to drop larger responses',
+          correct: false,
           explanation:
-            'Correct! DNS uses UDP/53 by default for speed, but RFC 5966 mandates TCP/53 fallback whenever responses exceed the negotiated UDP/EDNS0 payload size (`TC=1`). Blocking TCP/53 breaks only large DNS responses!',
+            'DNS zone files routinely serve dozens of `A` records; transport truncation between `UDP/53` and `TCP/53` is what differentiates large responses from small ones.',
         },
         {
           id: 'b',
-          label: 'DNS servers cannot store more than 4 `A` records in zone files',
+          label: 'The VPC subnet router drops any `UDP/53` reply above `512 bytes` unless IPv4 `DF=1` is cleared on the resolver',
           correct: false,
           explanation:
-            'DNS zone files routinely hold dozens of records; transport truncation between UDP/53 and TCP/53 is what differentiates large responses from small ones.',
+            'EDNS0 allows UDP DNS responses up to ~1,232–1,500 B within standard MTU; here `1,800 B` exceeds safe UDP payload sizing so the server sets `TC=1` for `TCP/53` fallback.',
         },
         {
           id: 'c',
-          label: 'Layer 2 switches block Ethernet frames carrying uppercase DNS hostnames',
-          correct: false,
+          label: 'A firewall permits `UDP/53` but drops `TCP/53`, breaking mandatory TCP retries after `TC=1` truncation',
+          correct: true,
           explanation:
-            'Layer 2 switches inspect only Ethernet MAC headers and never parse DNS payloads.',
+            'Correct! DNS uses `UDP/53` by default for speed, but RFC 5966 mandates `TCP/53` fallback whenever responses exceed the negotiated UDP/EDNS0 payload size (`TC=1`). Blocking `TCP/53` breaks only large DNSSEC or multi-record responses!',
         },
         {
           id: 'd',
-          label: 'TLS 1.3 rejected the DNS `A` record’s X.509 certificate',
+          label: 'DNSSEC verification upgrades oversized `dig` queries to DNS over TLS (`TCP/853`), which lacks an X.509 trust chain',
           correct: false,
           explanation:
-            'Standard port-53 DNS queries do not use TLS X.509 certificates.',
+            'DNSSEC signs DNS resource records inside standard `UDP/53` and `TCP/53` messages; it does not automatically switch `dig` onto DoT port `853`.',
         },
       ],
     },
@@ -607,31 +607,31 @@ $ curl -svo /dev/null -w "dns:%{time_namelookup}s tcp:%{time_connect}s tls:%{tim
       options: [
         {
           id: 'a',
-          label: 'Public DNS `A` records and the users’ ISP routing toward the ALB’s public IP',
+          label: 'Public DNS `A` records and external ISP BGP routing paths carrying user traffic toward the ALB public VIP',
           correct: false,
           explanation:
             'Because users received a valid TLS-encrypted `HTTP 502` generated by the ALB itself, public DNS, Internet routing, TCP `:443`, and edge TLS termination all succeeded!',
         },
         {
           id: 'b',
-          label: 'The internal connection between the ALB and its backend target Pods/VMs — checking whether backend processes crashed (`TCP RST`), rejected TLS/HTTP syntax, or blocked the ALB subnet in backend Security Groups',
+          label: 'The internal ALB-to-backend leg: crashed target processes, HTTP parse errors, or backend Security Groups',
           correct: true,
           explanation:
-            'Correct! An L7 load balancer splits the network into two TCP connections; `502 Bad Gateway` specifically reports that the ALB reached an error (`TCP RST`, premature close, or malformed HTTP header) on its *internal* upstream leg.',
+            'Correct! An L7 load balancer splits the network into two TCP connections; `502 Bad Gateway` specifically reports that the ALB hit an error (`TCP RST`, premature close, or malformed HTTP header) on its internal upstream leg.',
         },
         {
           id: 'c',
-          label: 'Ask users to clear their laptop ARP caches with `ip neigh flush all`',
+          label: 'Client-side browser HTTP/2 connection pools and user LAN MTU settings causing truncated TLS gateway frames',
           correct: false,
           explanation:
-            'A client’s local LAN ARP cache has nothing to do with an internal datacenter upstream failure behind the cloud load balancer.',
+            'Receiving a formatted HTTP `502` response proves client-side LAN framing, MTU, and TLS termination at the ALB succeeded cleanly.',
         },
         {
           id: 'd',
-          label: 'Renew the public X.509 certificate attached to the ALB listener',
+          label: 'The public X.509 certificate chain and SNI listener configuration attached to the ALB frontend port `:443`',
           correct: false,
           explanation:
-            'An expired public ALB certificate would trigger a client-side TLS fatal alert before any HTTP `502` status page could be received.',
+            'An expired public ALB listener certificate triggers a client-side TLS fatal alert before any HTTP `502` status page can be received.',
         },
       ],
     },

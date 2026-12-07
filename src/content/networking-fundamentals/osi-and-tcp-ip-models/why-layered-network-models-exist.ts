@@ -248,31 +248,31 @@ const whyLayeredModelsExistLesson: LessonBody = {
       options: [
         {
           id: 'a',
-          label: 'Upper layers depend only on the abstract packet/socket contract, not on lower-layer physical signaling or framing',
-          correct: true,
+          label: 'Modern enterprise switches automatically translate HTTP and TLS payload formats to match upgraded physical media at Layer 7',
+          correct: false,
           explanation:
-            'Correct. Layering isolates L1/L2 physical and link technologies behind a clean interface so IP, TCP, TLS, and HTTP remain completely unchanged when media upgrades occur.',
+            'Access switches forward Layer 2 frames and routers forward Layer 3 packets; neither inspects or rewrites Layer 7 HTTP semantics when physical media change.',
         },
         {
           id: 'b',
-          label: 'Wi-Fi 6E and 10G fiber routers automatically recompile HTTP headers into optical pulses at Layer 7',
+          label: 'Ethernet and Wi-Fi chips embed identical Layer 2 frame headers and radio timings so upper stacks see one shared wire format',
           correct: false,
           explanation:
-            'Access points and switches/routers operate at L1–L2 (and L3 for routers); they never recompile or rewrite HTTP headers.',
+            'Wi-Fi (802.11) and Ethernet (802.3) use completely different Layer 2 headers and physical signaling; NIC drivers abstract those differences beneath IP.',
         },
         {
           id: 'c',
-          label: 'TCP/IP requires every hop along a path to run the exact same Layer 2 framing protocol',
+          label: 'The OS kernel compiles separate vendor-specific microservice binaries whenever a new optical or wireless NIC driver is loaded',
           correct: false,
           explanation:
-            'The opposite is true: each hop can use a completely different L1/L2 technology (Wi-Fi, Ethernet, DWDM fiber) while carrying the same IP packet.',
+            'Applications bind standard OS sockets once and never recompile when hardware changes; the socket and IP interface isolates them from driver internals.',
         },
         {
           id: 'd',
-          label: 'The OSI model runs seven isolated virtual machines inside every NIC hardware chip',
-          correct: false,
+          label: 'Upper layers rely only on abstract socket and packet interfaces, isolating IP, TCP, and HTTP from L1/L2 changes',
+          correct: true,
           explanation:
-            'OSI is a conceptual reference model, not seven hardware VMs inside a NIC.',
+            'Correct. Layering isolates L1/L2 physical signaling and link framing behind narrow service contracts so IP, TCP, TLS, and HTTP remain completely unchanged when media upgrades occur.',
         },
       ],
     },
@@ -287,31 +287,31 @@ const whyLayeredModelsExistLesson: LessonBody = {
       options: [
         {
           id: 'a',
-          label: 'Separating L1 (physical carrier/optics/cabling) from L2 (VLAN tags, ARP, STP, MAC framing) immediately points to different root causes and tools',
+          label: 'Splitting L1 (optics, cabling, carrier) from L2 (VLANs, STP, MAC framing) isolates distinct root causes and tools',
           correct: true,
           explanation:
-            'Correct. An L1 failure (`NO-CARRIER`, unplugged cable, bad SFP) requires physical/optical remediation, whereas an L2 failure (link up, wrong VLAN ID or blocked STP port) requires switch/interface configuration fixes.',
+            'Correct. An L1 failure (`NO-CARRIER`, unplugged cable, bad SFP) requires physical or optical remediation, whereas an L2 failure (link up, wrong VLAN ID, ARP failure, or blocked STP port) requires switch or interface configuration fixes.',
         },
         {
           id: 'b',
-          label: 'Linux secretly runs the ISO CLNP protocol at Layer 3 whenever `ethtool` is executed',
+          label: 'The Linux kernel actually ships separate ISO OSI reference daemons that override TCP/IP Link drivers during diagnostic checks',
           correct: false,
           explanation:
-            'Linux runs standard IPv4/IPv6; engineers borrow OSI numbering strictly because its finer granularity at L1/L2 and L5–L7 sharpens troubleshooting.',
+            'Linux runs the TCP/IP stack in kernel space and NIC drivers, not separate ISO OSI daemons; engineers borrow OSI numbering strictly because its finer granularity sharpens troubleshooting.',
         },
         {
           id: 'c',
-          label: 'TCP/IP does not support Ethernet switches or fiber-optic cables without an OSI translation gateway',
+          label: 'TCP/IP defines Layer 1 optical transceivers inside the Internet layer, so Link-layer metrics only inspect Ethernet switching',
           correct: false,
           explanation:
-            'TCP/IP natively runs over Ethernet and fiber via its Link layer; no "OSI translation gateway" exists.',
+            'In the 4-layer TCP/IP model, both Physical signaling and Data Link framing belong to the Link (Network Access) layer, not the Internet layer.',
         },
         {
           id: 'd',
-          label: 'Cloud providers charge per OSI layer traversed, so billing requires seven numbers',
+          label: 'RFC 1122 forbids querying physical transceiver power or link CRC errors unless the interface is configured in OSI 7-layer mode',
           correct: false,
           explanation:
-            'Cloud billing is based on bandwidth, hours, or load-balancer capacity units, not OSI layer counts.',
+            'Standard Linux tools like `ethtool` and `ip link` expose physical carrier, optical DOM power, and Layer 2 frame counters natively without any special OS mode.',
         },
       ],
     },
@@ -433,31 +433,31 @@ const tcpIpComparisonLesson: LessonBody = {
       options: [
         {
           id: 'a',
+          label: 'The Transport layer — PDU: Encrypted Session Frame',
+          correct: false,
+          explanation:
+            'Transport corresponds to OSI Layer 4 (PDU: Segment for TCP or Datagram for UDP), whereas Frame is the Layer 2 Data Link PDU.',
+        },
+        {
+          id: 'b',
+          label: 'The Internet layer — PDU: Session-Encoded Packet',
+          correct: false,
+          explanation:
+            'The Internet layer corresponds to OSI Layer 3 (Network), responsible for IP addressing and routing of Packets.',
+        },
+        {
+          id: 'c',
           label: 'The Application layer — PDU: Data (or Message)',
           correct: true,
           explanation:
             'Correct. TCP/IP RFC 1122 intentionally groups session management, encoding/encryption (such as TLS), and application protocols (such as HTTP and DNS) into the Application layer, whose PDU is Data/Message.',
         },
         {
-          id: 'b',
-          label: 'The Transport layer — PDU: Frame',
-          correct: false,
-          explanation:
-            'Transport corresponds to OSI Layer 4 (PDU: Segment for TCP or Datagram for UDP), whereas Frame is the Layer 2 Data Link PDU.',
-        },
-        {
-          id: 'c',
-          label: 'The Internet layer — PDU: Packet',
-          correct: false,
-          explanation:
-            'The Internet layer corresponds to OSI Layer 3 (Network), responsible for IP addressing and routing of Packets.',
-        },
-        {
           id: 'd',
-          label: 'The Link layer — PDU: Bits',
+          label: 'The Network Access (Link) layer — PDU: Wire Bits',
           correct: false,
           explanation:
-            'The Link layer consolidates OSI Layers 1 and 2 (Physical and Data Link), not Layers 5–7.',
+            'The Link (Network Access) layer consolidates OSI Layers 1 and 2 (Physical and Data Link, whose PDUs are Bits and Frames), not Layers 5–7.',
         },
       ],
     },
@@ -472,28 +472,28 @@ const tcpIpComparisonLesson: LessonBody = {
       options: [
         {
           id: 'a',
-          label: 'ARP is carried directly inside Ethernet frames without an IP header, acting as glue between Layer 3 IPv4 routing and Layer 2 MAC addressing',
+          label: 'ARP rides directly inside Ethernet frames without an IP header to bridge Layer 3 IPv4 and Layer 2 MACs',
           correct: true,
           explanation:
-            'Correct. ARP uses EtherType 0x0806 directly inside L2 Ethernet frames to map an L3 IPv4 next-hop address to a hardware MAC address.',
+            'Correct. ARP uses EtherType 0x0806 directly inside L2 Ethernet frames without an IP header to map an L3 IPv4 next-hop address to a hardware MAC address.',
         },
         {
           id: 'b',
-          label: 'Overlay protocols like VXLAN encapsulate an entire inner L2/L3 packet inside an outer L4 UDP datagram, nesting one stack inside another',
+          label: 'Overlay protocols like VXLAN wrap an inner L2/L3 packet inside outer L4 UDP, nesting one stack inside another',
           correct: true,
           explanation:
-            'Correct. Cloud VPCs and Kubernetes CNIs regularly tunnel L2/L3 traffic inside UDP, showing that layers are composable abstractions rather than a single fixed sequence.',
+            'Correct. Cloud VPCs and Kubernetes CNIs regularly tunnel L2/L3 traffic inside UDP datagrams, showing that layers are composable abstractions rather than a single fixed sequence.',
         },
         {
           id: 'c',
-          label: 'Linux kernels enforce seven separate process context switches for Layers 1 through 7 on every packet',
+          label: 'Linux kernels enforce seven separate process context switches—one per OSI layer—whenever a NIC receives an incoming packet',
           correct: false,
           explanation:
             'Linux processes L1–L2 in the NIC/driver, L3–L4 inside kernel softirq context, and L5–L7 inside the user-space process — never seven separate process switches.',
         },
         {
           id: 'd',
-          label: 'Every IETF RFC is rejected unless the protocol fits strictly inside a single OSI layer number',
+          label: 'Every IETF RFC requires protocols to fit exclusively within one numbered OSI layer before deployment on the public Internet',
           correct: false,
           explanation:
             'IETF designs protocols around practical interoperability and security (e.g., QUIC combining transport and TLS 1.3), not strict OSI box purity.',

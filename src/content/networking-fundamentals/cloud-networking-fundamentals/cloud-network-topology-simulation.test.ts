@@ -180,4 +180,31 @@ describe('cloudNetworkTopologySimulation (net-sim-cloud-network-topology)', () =
       }
     }
   });
+
+  it('keeps routeEntries unmatched when igwAttached is false on 3-tier ingress and flags unscoped DB rules on direct attack', () => {
+    for (const providerView of ['aws-vpc', 'azure-vnet'] as const) {
+      const noIgwIngress = computeHistory(cloudNetworkTopologySimulation, {
+        providerView,
+        trafficFlow: 'user-https-to-web-app-db',
+        igwAttached: false,
+        natGatewayConfigured: true,
+        dbSecurityGroupScoped: true,
+      });
+      const step2 = noIgwIngress[2]!.state;
+      expect(step2.selectedNextHop).toBeNull();
+      expect(step2.routeEntries.every((r) => !r.matched)).toBe(true);
+      expect(noIgwIngress[5]!.state.finalOutcome).toBe('dropped-routing');
+    }
+
+    const unscopedDirectAttack = computeHistory(cloudNetworkTopologySimulation, {
+      providerView: 'aws-vpc',
+      trafficFlow: 'internet-direct-to-private-db',
+      igwAttached: true,
+      natGatewayConfigured: true,
+      dbSecurityGroupScoped: false,
+    })[5]!.state;
+    expect(unscopedDirectAttack.finalOutcome).toBe('blocked-unroutable-private');
+    expect(unscopedDirectAttack.securityPosture).toBe('overpermissive-db-rule');
+    expect(hasScopedDatabaseSecurity(unscopedDirectAttack)).toBe(false);
+  });
 });

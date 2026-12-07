@@ -20,7 +20,7 @@ const httpAndWebSocketScene: SceneDefinition = {
       type: 'server',
       label: 'API & Realtime Gateway (:443)',
       position: { x: 0, y: 0 },
-      data: { Protocols: 'HTTP/2 + WebSocket', State: 'Listening' },
+      data: { Protocols: 'HTTP/2 (h2) · HTTP/1.1 Upgrade / RFC 8441', State: 'Listening' },
     },
   ],
   edges: [
@@ -29,7 +29,7 @@ const httpAndWebSocketScene: SceneDefinition = {
       source: 'browser',
       target: 'api-server',
       edgeType: 'request',
-      label: '1. GET /v1/orders HTTP/2 (Host, Authorization, Accept)',
+      label: '1. GET /v1/orders HTTP/2 (over h2 connection)',
       flow: 'allow',
     },
     {
@@ -45,7 +45,7 @@ const httpAndWebSocketScene: SceneDefinition = {
       source: 'browser',
       target: 'api-server',
       edgeType: 'request',
-      label: '3. GET /realtime HTTP/1.1 (Connection: Upgrade, Upgrade: websocket)',
+      label: '3. New HTTP/1.1 Socket: GET /realtime (Upgrade: websocket)',
       flow: 'allow',
     },
     {
@@ -385,29 +385,29 @@ Cache-Control: no-store
         'A mobile app multiplexes 40 small API requests over a single `HTTP/2` connection on lossy subway Wi-Fi (`2%` packet loss). Latency spikes across all 40 requests simultaneously whenever a single packet drops, yet migrating the endpoint to `HTTP/3` eliminates those cross-request stalls. Why?',
       options: [
         {
-          id: 'opt-tcp-hol-vs-quic-streams',
-          label: 'In `HTTP/2`, the OS TCP stack treats all 40 multiplexed streams as one strictly ordered byte stream and withholds subsequent bytes from the app until a lost TCP segment is retransmitted; `HTTP/3` runs over `QUIC` (`UDP/443`), which tracks stream offsets independently so a lost packet stalls only the affected stream',
-          correct: true,
-          explanation:
-            'TCP guarantees strict in-order byte delivery across the entire connection without knowing anything about HTTP/2 stream boundaries. QUIC moves stream awareness into the transport layer over UDP/443.',
-        },
-        {
           id: 'opt-http3-disables-encryption',
-          label: '`HTTP/3` disables TLS encryption on mobile networks to avoid retransmission overhead',
+          label: 'Migrating to `HTTP/3` skips mandatory TLS record authentication on lossy wireless links so partial streams pass unblocked',
           correct: false,
           explanation:
             'Mandatory TLS 1.3 encryption is built directly into QUIC and cannot be disabled in `HTTP/3`.',
         },
         {
+          id: 'opt-tcp-hol-vs-quic-streams',
+          label: '`HTTP/2` serializes all streams in one TCP byte buffer, whereas `HTTP/3` QUIC recovers packet loss per stream',
+          correct: true,
+          explanation:
+            'TCP guarantees strict in-order byte delivery across the entire connection without knowing HTTP/2 stream boundaries, withholding later streams until lost segments arrive; QUIC runs over `UDP/443` with independent per-stream recovery.',
+        },
+        {
           id: 'opt-http2-six-connections',
-          label: '`HTTP/2` opens 40 separate TCP 3-way handshakes, whereas `HTTP/3` uses sequential keep-alive text framing',
+          label: '`HTTP/2` opens up to 40 parallel TCP 3-way handshakes that congest Wi-Fi queues, while `HTTP/3` pipelines text keep-alive',
           correct: false,
           explanation:
             '`HTTP/2` uses a single multiplexed binary TCP connection; sequential text keep-alive is `HTTP/1.1`.',
         },
         {
           id: 'opt-udp-never-retransmits',
-          label: 'Because `HTTP/3` uses `UDP/443`, lost packets are simply ignored and never retransmitted',
+          label: 'Because `HTTP/3` runs atop `UDP/443`, lost datagrams are never retransmitted and partial payloads continue unblocked',
           correct: false,
           explanation:
             'Raw UDP does not retransmit, which is why **QUIC** implements full loss detection, acknowledgments, retransmission, and congestion control in user space on top of UDP!',
@@ -423,32 +423,32 @@ Cache-Control: no-store
         'Your frontend establishes a `wss://api.example.com/live` WebSocket through an NGINX Ingress controller, receives `HTTP/1.1 101 Switching Protocols`, exchanges messages for a few seconds, and then gets disconnected every time a user sits idle reading the screen for `60 seconds`. Why did the initial connection pass corporate `:443` firewalls cleanly, and why does it drop at 60 seconds?',
       options: [
         {
-          id: 'opt-ws-443-upgrade-idle-timeout',
-          label: '`wss://` bootstraps over standard `TCP/443` TLS using an HTTP `Upgrade: websocket` handshake (`101 Switching Protocols`), and drops after 60 seconds of silence because intermediate reverse proxies/NAT tables close idle connections unless either `proxy_read_timeout` is extended or periodic WebSocket `Ping`/`Pong` keepalive frames are sent',
-          correct: true,
-          explanation:
-            'Reusing port 443 with an HTTP 101 upgrade traverses standard HTTPS firewalls, while application/protocol `Ping`/`Pong` heartbeats prevent proxy/NAT idle reaper timeouts.',
-        },
-        {
           id: 'opt-ws-switches-to-udp-8080',
-          label: 'After `101 Switching Protocols`, WebSockets switch to `UDP/8080`, which corporate firewalls block after 60 seconds',
+          label: 'After `101 Switching Protocols`, WebSocket traffic switches from `TCP/443` onto `UDP/8080`, which expires in firewall NAT tables',
           correct: false,
           explanation:
             'A classic RFC 6455 WebSocket stays on the exact same underlying TCP (and TLS) 5-tuple socket that carried the initial HTTP upgrade.',
         },
         {
           id: 'opt-ws-tls-cert-expires-60s',
-          label: 'TLS 1.3 certificates expire every 60 seconds on WebSocket sockets',
+          label: 'Ephemeral TLS 1.3 leaf session certificates for upgraded `wss://` sockets rotate every 60 seconds unless pinned manually',
           correct: false,
           explanation:
             'X.509 certificate validity is measured in days (e.g., 47–90 days) and checked during handshake establishment.',
         },
         {
           id: 'opt-ws-requires-post',
-          label: 'WebSocket upgrades fail after 60 seconds whenever initiated with `GET` instead of `POST`',
+          label: 'Reverse proxies drop long-lived WebSocket tunnels at 60 seconds when the initial upgrade used HTTP `GET` instead of `POST`',
           correct: false,
           explanation:
             'RFC 6455 mandates that the HTTP WebSocket opening handshake always uses `GET`.',
+        },
+        {
+          id: 'opt-ws-443-upgrade-idle-timeout',
+          label: '`wss://` reuses `TCP/443` via HTTP `101` upgrade, and drops after 60s of silence without keepalive `Ping`/`Pong` frames',
+          correct: true,
+          explanation:
+            'Reusing port 443 with an HTTP 101 upgrade traverses standard HTTPS firewalls, while reverse proxies/NAT tables close idle sockets (e.g., NGINX default `proxy_read_timeout 60s`) unless extended or refreshed with `Ping`/`Pong` heartbeats.',
         },
       ],
     },
@@ -572,31 +572,31 @@ const tlsHandshakeAndPkiLesson: LessonBody = {
       options: [
         {
           id: 'opt-missing-intermediate-fullchain',
-          label: 'NGINX was configured with only the Leaf certificate (`cert.pem`) instead of the full bundle (`Leaf + Intermediate CA`, `fullchain.pem`); Chrome worked around the gap via cached intermediates/AIA fetching, whereas strict non-browser TLS clients require the server handshake to supply every Intermediate CA up to a local Root anchor',
+          label: 'NGINX served only the Leaf (`cert.pem`) instead of `fullchain.pem`; browsers cache intermediates while `curl` rejects gaps',
           correct: true,
           explanation:
-            'TLS servers must present the ordered chain `Leaf → Intermediate CA(s)` during the handshake (`fullchain.pem`). Omitting the Intermediate CA is the #1 cause of "works in my browser, fails in curl/microservices" TLS bugs.',
+            'TLS servers must present the ordered chain `Leaf → Intermediate CA(s)` during the handshake (`fullchain.pem`). Omitting the Intermediate CA is the #1 cause of "works in my browser, fails in curl/microservices" TLS bugs (desktop browsers cache intermediates or fetch them via AIA URLs).',
         },
         {
           id: 'opt-root-ca-must-be-in-nginx',
-          label: 'TLS 1.3 requires the server to transmit the Root CA’s private key in `ServerHello`',
+          label: 'TLS 1.3 strict validation requires NGINX to append the self-signed Root CA certificate and trust anchor in `ServerHello`',
           correct: false,
           explanation:
-            'Root CA private keys never leave air-gapped HSMs, and even public Root certificates are trusted solely from the client’s own local trust store.',
+            'Root CA private keys stay offline, and Root certificates are trusted solely from the client’s own local trust store rather than being required on the wire.',
         },
         {
           id: 'opt-curl-does-not-support-tls13',
-          label: '`curl`, Go, and Python only support `HTTP/1.0` and cannot negotiate `TLS 1.3`',
+          label: 'Standard CLI tools like `curl` and Go `net/http` default to `TLS 1.1` ciphers that Chrome accepts only via fallback downgrade',
           correct: false,
           explanation:
             'Modern `curl`, Go (`crypto/tls`), and Python (`ssl` / OpenSSL) all support TLS 1.3 and HTTP/2 natively.',
         },
         {
-          id: 'opt-https-uses-udp-only',
-          label: '`curl` attempted HTTPS over `TCP/80` instead of `UDP/443`',
+          id: 'opt-curl-strict-alpn-san',
+          label: 'Strict non-browser CLI clients fail whenever `ALPN` selects `h2` over `http/1.1` before validating the leaf SAN wildcard entry',
           correct: false,
           explanation:
-            '`https://` defaults to port `443`, and the certificate verification error proves TCP + `ServerHello` already succeeded.',
+            '`ALPN` protocol selection (`h2` vs `http/1.1`) happens during handshake extensions and does not reject certificate SANs; the error explicitly points to a missing Intermediate issuer certificate.',
         },
       ],
     },
@@ -609,29 +609,29 @@ const tlsHandshakeAndPkiLesson: LessonBody = {
         'A single cloud Application Load Balancer with one public IPv4 address (`203.0.113.50`) terminates HTTPS for 40 different customer domains (`shop-a.com`, `portal-b.org`, `api-c.io`), each with its own separate X.509 certificate. How does the load balancer know which certificate to send during the TLS 1.3 handshake *before* decrypting the HTTP `Host` header?',
       options: [
         {
-          id: 'opt-sni-extension-clienthello',
-          label: 'The client includes the target hostname in the TLS **`SNI` (`Server Name Indication`)** extension inside `ClientHello` at the very start of the TLS handshake, allowing the load balancer to select the matching certificate before HTTP bytes are ever decrypted',
-          correct: true,
-          explanation:
-            'Because the HTTP `Host` / `:authority` header sits inside encrypted TLS application data, multi-tenant HTTPS hosting depends on the TLS `SNI` extension in `ClientHello` to choose the right X.509 certificate.',
-        },
-        {
           id: 'opt-reverse-dns-client-ip',
-          label: 'The load balancer runs a reverse DNS lookup on the client’s home router IP address to guess which website the user typed',
+          label: 'The load balancer runs an async PTR reverse-DNS lookup on the client’s ISP NAT IP to infer which domain certificate to load',
           correct: false,
           explanation:
             'The client’s source IP identifies the user’s ISP/NAT gateway, telling the server nothing about which of the 40 hosted domains the client wants.',
         },
         {
           id: 'opt-sends-all-40-private-keys',
-          label: 'The load balancer sends all 40 private keys to the browser so the browser can decrypt whichever one matches',
+          label: 'The load balancer transmits all 40 domain certificates and public session hashes so the browser picks the matching domain',
           correct: false,
           explanation:
-            'Servers NEVER transmit private keys over the network; TLS certificates contain public keys, and private keys stay strictly secret on the server.',
+            'Servers send a single leaf + intermediate chain matched to the client’s target domain (and never transmit private keys).',
+        },
+        {
+          id: 'opt-sni-extension-clienthello',
+          label: 'The client places the hostname in the TLS `SNI` extension inside `ClientHello` before HTTP headers are decrypted',
+          correct: true,
+          explanation:
+            'Because the HTTP `Host` / `:authority` header sits inside encrypted TLS application data, multi-tenant HTTPS hosting depends on the TLS `SNI` (`Server Name Indication`) extension in `ClientHello` to choose the right X.509 certificate.',
         },
         {
           id: 'opt-arp-mac-domain-tag',
-          label: 'The browser embeds `portal-b.org` inside the Layer 2 Ethernet MAC header all the way across the internet',
+          label: 'The browser encodes the requested hostname inside Layer 2 Ethernet option frames preserved across transit Internet routers',
           correct: false,
           explanation:
             'Layer 2 Ethernet headers carry 48-bit hardware MAC addresses and are stripped and rewritten at every Layer 3 router hop.',
@@ -749,7 +749,7 @@ const dnsAndCurlTlsLab: LabBody = {
             command:
               'curl -s -o /dev/null -w "DNS Lookup:    %{time_namelookup}s\\nTCP Connect:   %{time_connect}s\\nTLS Handshake: %{time_appconnect}s\\nFirst Byte:    %{time_starttransfer}s\\nTotal Time:    %{time_total}s\\nHTTP Status:   %{http_code} (HTTP/%{http_version})\\n" https://example.com',
             platform: 'bash',
-            description: 'Print cumulative cumulative connection milestones in seconds from DNS lookup through TLS `appconnect` and HTTP first byte.',
+            description: 'Print cumulative connection milestones in seconds from DNS lookup through TLS `appconnect` and HTTP first byte.',
             platformVariants: {
               bash: 'curl -s -o /dev/null -w "DNS Lookup:    %{time_namelookup}s\\nTCP Connect:   %{time_connect}s\\nTLS Handshake: %{time_appconnect}s\\nFirst Byte:    %{time_starttransfer}s\\nTotal Time:    %{time_total}s\\nHTTP Status:   %{http_code} (HTTP/%{http_version})\\n" https://example.com',
               powershell:
@@ -797,7 +797,7 @@ const dnsAndCurlTlsLab: LabBody = {
           'Check `env | grep -iE "proxy|ssl_cert"` (Bash) or `netsh winhttp show proxy` (PowerShell).',
         ],
         resolution:
-          'On Windows/macOS corporate machines where `curl` lacks the OS enterprise Root store, pass `--ssl-no-revoke` / native OS backend or inspect the certificate chain in `openssl s_client -connect example.com:443 -servername example.com </dev/null` while never using `-k` (`--insecure`) in production code!',
+          'Never pass `-k` (`--insecure`) in production code; instead pass `--cacert <corp-ca.pem>` (or set `SSL_CERT_FILE` / install the enterprise Root CA into the OS trust store so native verification works without disabling revocation checks), or inspect the chain with `openssl s_client -connect example.com:443 -servername example.com </dev/null`.',
       },
     ],
     cleanupInstructions:

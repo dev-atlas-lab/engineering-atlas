@@ -24,6 +24,7 @@ export type ForwardingOutcome =
   | 'invalid-destination'
   | 'loopback-kernel'
   | 'same-host-local'
+  | 'limited-broadcast-lan'
   | 'direct-layer2-lan'
   | 'default-gateway-routed';
 
@@ -78,8 +79,8 @@ function readParams(params: SimulationParams): ParsedParams {
 }
 
 /**
- * Finds the longest (most specific) prefix length in `[0, 32]` that can accommodate `requiredHosts`
- * under `mode`. Returns `null` if `requiredHosts` exceeds IPv4 `/0` capacity.
+ * Finds the longest (most specific) legal prefix length in `mode` that can accommodate
+ * `requiredHosts`. Returns `null` if `requiredHosts` exceeds the mode's permitted subnet range.
  */
 export function findRecommendedPrefix(
   requiredHosts: number,
@@ -88,7 +89,9 @@ export function findRecommendedPrefix(
   if (!Number.isFinite(requiredHosts) || requiredHosts < 1) {
     return null;
   }
-  for (let prefix = 32; prefix >= 0; prefix -= 1) {
+  const maxPrefix = mode === 'aws-vpc' ? 28 : mode === 'azure-vnet' ? 29 : 32;
+  const minPrefix = mode === 'aws-vpc' ? 16 : mode === 'azure-vnet' ? 2 : 0;
+  for (let prefix = maxPrefix; prefix >= minPrefix; prefix -= 1) {
     const sample = calculateCidr('0.0.0.0', prefix, mode);
     if (sample.usableHostCount >= requiredHosts) {
       return prefix;
@@ -136,7 +139,7 @@ function computeCapacityAudit(
 }
 
 function deriveDefaultGateway(calc: CidrCalculationResult): string | null {
-  if (calc.prefixLength === 32) {
+  if (calc.prefixLength === 0 || calc.prefixLength === 32) {
     return null;
   }
   if (calc.prefixLength === 31) {
@@ -197,6 +200,24 @@ function computeForwardingCheck(
       outcome: 'invalid-destination',
       explanation:
         '0.0.0.0 can bind local listening sockets or represent 0.0.0.0/0 in a route table, but packets cannot target 0.0.0.0 as a remote host.',
+    };
+  }
+
+  // RFC 919 / RFC 1122 limited broadcast (255.255.255.255) never leaves the local broadcast domain
+  if (destUint32 === 0xffffffff) {
+    return {
+      destinationInput: destinationIpInput,
+      validDestination: true,
+      error: null,
+      destinationCanonical: destCanonical,
+      destinationBinary: destBinary,
+      destinationMaskedNetwork: destMaskedNetwork,
+      destinationMaskedBinary: destMaskedBinary,
+      sameSubnet: true,
+      defaultGatewayIp,
+      outcome: 'limited-broadcast-lan',
+      explanation:
+        '255.255.255.255 is the limited broadcast address (used by protocols such as DHCP Discover). Routers never forward it beyond the local link; standard Ethernet maps it to FF:FF:FF:FF:FF:FF, while AWS VPC and Azure VNet block L2 broadcast.',
     };
   }
 
@@ -367,6 +388,7 @@ export const cidrSubnetCalculatorSimulation: SimulationDefinition<CidrSubnetCalc
         const { calc, error } = validateConfig(parsed);
         return {
           ...state,
+          ...parsed,
           stage: 1,
           inputError: error,
           hostBitsNonZero: calc !== null ? calc.inputUint32 !== calc.networkUint32 : false,
@@ -384,6 +406,7 @@ export const cidrSubnetCalculatorSimulation: SimulationDefinition<CidrSubnetCalc
         const { calc, error } = validateConfig(parsed);
         return {
           ...state,
+          ...parsed,
           stage: 2,
           inputError: error,
           hostBitsNonZero: calc !== null ? calc.inputUint32 !== calc.networkUint32 : false,
@@ -401,6 +424,7 @@ export const cidrSubnetCalculatorSimulation: SimulationDefinition<CidrSubnetCalc
         const { calc, error } = validateConfig(parsed);
         return {
           ...state,
+          ...parsed,
           stage: 3,
           inputError: error,
           hostBitsNonZero: calc !== null ? calc.inputUint32 !== calc.networkUint32 : false,
@@ -419,6 +443,7 @@ export const cidrSubnetCalculatorSimulation: SimulationDefinition<CidrSubnetCalc
         const { calc, error } = validateConfig(parsed);
         return {
           ...state,
+          ...parsed,
           stage: 4,
           inputError: error,
           hostBitsNonZero: calc !== null ? calc.inputUint32 !== calc.networkUint32 : false,
@@ -432,26 +457,29 @@ export const cidrSubnetCalculatorSimulation: SimulationDefinition<CidrSubnetCalc
 };
 
 export function hasValidCidrBoundaries(state: unknown): boolean {
-  const s = state as CidrSubnetCalculatorState;
-  return s.stage >= 2 && s.inputError === null && s.calculation !== null;
+  if (!state || typeof state !== 'object') return false;
+  const s = state as Partial<CidrSubnetCalculatorState>;
+  return (s.stage ?? 0) >= 2 && s.inputError === null && s.calculation !== null;
 }
 
 export function meetsRequiredHostCapacity(state: unknown): boolean {
-  const s = state as CidrSubnetCalculatorState;
+  if (!state || typeof state !== 'object') return false;
+  const s = state as Partial<CidrSubnetCalculatorState>;
   return (
-    s.stage >= 3 &&
+    (s.stage ?? 0) >= 3 &&
     s.inputError === null &&
     s.capacityAudit !== null &&
-    s.capacityAudit.meetsRequirement
+    Boolean(s.capacityAudit?.meetsRequirement)
   );
 }
 
 export function hasCompletedValidForwardingCheck(state: unknown): boolean {
-  const s = state as CidrSubnetCalculatorState;
+  if (!state || typeof state !== 'object') return false;
+  const s = state as Partial<CidrSubnetCalculatorState>;
   return (
-    s.stage >= 4 &&
+    (s.stage ?? 0) >= 4 &&
     s.inputError === null &&
     s.forwardingCheck !== null &&
-    s.forwardingCheck.validDestination
+    Boolean(s.forwardingCheck?.validDestination)
   );
 }

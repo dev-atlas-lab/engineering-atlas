@@ -675,32 +675,32 @@ traceroute -n -m 15 example.com || tracepath -n -m 15 example.com
         'A developer reports that their local Node.js service fails to connect to `staging-db.internal.example.com` with `ECONNREFUSED 127.0.0.1:5432`. Yet when they run `dig staging-db.internal.example.com` and `nslookup staging-db.internal.example.com`, both return `10.30.12.50` cleanly. Why did `dig` and `nslookup` miss the bug?',
       options: [
         {
-          id: 'opt-hosts-bypass',
-          label: 'Both `dig` and `nslookup` send raw DNS packets directly to port 53 resolvers and completely bypass `/etc/hosts` and OS NSS (`getaddrinfo`), where a forgotten `127.0.0.1 staging-db.internal.example.com` override exists',
-          correct: true,
-          explanation:
-            '`dig` and `nslookup` implement their own DNS clients rather than calling the OS C library resolver (`getaddrinfo`). Checking `/etc/hosts` (or `getent ahosts staging-db.internal.example.com`) immediately exposes local host-file overrides.',
-        },
-        {
           id: 'opt-tcp-vs-udp53',
-          label: 'Node.js uses TCP port 53 for DNS whereas `dig` and `nslookup` use ICMP port 53',
+          label: 'Node.js sends DNS lookups over `TCP/53` only, whereas `dig` and `nslookup` default to querying local caches over `UDP/53`',
           correct: false,
           explanation:
-            'ICMP has no ports, and standard OS stub resolvers use UDP port 53 (falling back to TCP/53 only for truncated responses or zone transfers) AFTER checking `/etc/hosts` per `nsswitch.conf`.',
+            'Standard OS stub resolvers (`getaddrinfo`) used by Node.js check `/etc/hosts` per `nsswitch.conf` before sending `UDP/53` queries (falling back to `TCP/53` only on `TC=1` truncation), whereas `dig` and `nslookup` bypass `/etc/hosts`.',
         },
         {
           id: 'opt-non-auth',
-          label: 'Because `nslookup` returned a `Non-authoritative answer`, Node.js rejected it and defaulted to `127.0.0.1`',
+          label: 'Because `nslookup` reported a `Non-authoritative answer`, Node.js `getaddrinfo()` rejected the answer and tried `127.0.0.1`',
           correct: false,
           explanation:
             'Every cached answer from a recursive resolver is labeled `Non-authoritative answer`; applications never reject recursive DNS answers or fall back to `127.0.0.1` because of it.',
         },
         {
           id: 'opt-ttl-zero',
-          label: 'PostgreSQL port 5432 automatically rewrites DNS `A` records to `127.0.0.1` when TLS is disabled',
+          label: 'PostgreSQL client drivers cache stale `:5432` endpoints as `127.0.0.1` until server SSL certificates rotate cleanly',
           correct: false,
           explanation:
             'Database protocols operate after name resolution and TCP connection establishment; they cannot rewrite client-side DNS lookups.',
+        },
+        {
+          id: 'opt-hosts-bypass',
+          label: '`dig`/`nslookup` query port 53 directly, bypassing `/etc/hosts` and NSS (`getaddrinfo`) where a local override sits',
+          correct: true,
+          explanation:
+            '`dig` and `nslookup` implement their own DNS clients rather than calling the OS C library resolver (`getaddrinfo`). Checking `/etc/hosts` (or `getent ahosts staging-db.internal.example.com`) immediately exposes a forgotten `127.0.0.1` override.',
         },
       ],
     },
@@ -714,28 +714,28 @@ traceroute -n -m 15 example.com || tracepath -n -m 15 example.com
       options: [
         {
           id: 'opt-copp-normal',
-          label: 'Hop 4 deprioritizes or drops expired-TTL `ICMP Time Exceeded` generation on its control-plane CPU (CoPP), while its hardware forwarding plane passes transit traffic to Hops 5–8 without loss',
+          label: 'Hop 4 drops/rate-limits expired `ICMP Time Exceeded` replies (CoPP) while forwarding transit traffic cleanly',
           correct: true,
           explanation:
             'Always read `traceroute` from the destination upward: if downstream hops and the final target show `0%` packet loss and steady RTT, middle-hop `* * *` only reflects control-plane ICMP rate limiting on that transit router, NOT transit packet loss.',
         },
         {
           id: 'opt-33-loss',
-          label: 'Hop 4 has a failing optic dropping 100% of production TCP traffic, and Hops 5–8 are cached replies from your local NIC',
+          label: 'Hop 4’s router interface dropped 100% of forwarded packets, and Hops 5–8 reflect cached stale replies from the host NIC',
           correct: false,
           explanation:
             'Local NICs never fabricate ICMP replies from upstream routers; Hops 5–8 could only reply because your probe packets physically traversed Hop 4 cleanly.',
         },
         {
           id: 'opt-routing-loop',
-          label: 'A Layer 3 routing loop exists between Hop 2 and Hop 5',
+          label: 'A Layer 3 BGP routing loop exists between Hop 2 and Hop 5 that triggers silent probe timeouts on every fourth transit hop',
           correct: false,
           explanation:
             'A routing loop appears in `traceroute` as repeating router IP addresses (`A -> B -> A -> B`) until max hops expire without ever reaching the destination IP.',
         },
         {
           id: 'opt-mtu-drop',
-          label: 'The Path MTU shrank below 60 bytes at Hop 4',
+          label: 'The Path MTU collapsed below 60 bytes at Hop 4 before recovering inside downstream jumbo-frame MPLS core router tunnels',
           correct: false,
           explanation:
             'Minimum IPv4 MTU is 68 bytes (576 reassembly minimum, 1280 for IPv6); if Hop 4 dropped frames for MTU, Hops 5–8 would never receive the probes either.',
@@ -751,29 +751,29 @@ traceroute -n -m 15 example.com || tracepath -n -m 15 example.com
         'Which statement accurately describes what `ping api.example.com` proves and cannot prove during an HTTPS outage?',
       options: [
         {
-          id: 'opt-icmp-boundary',
-          label: '`ping` tests only ICMP Echo (IP Protocol 1): `100% loss` can occur on a healthy HTTPS server whose Security Group blocks ICMP, and `0% loss` can occur when the OS kernel is up even though Nginx on TCP `:443` has crashed',
-          correct: true,
-          explanation:
-            'ICMP has no ports and is answered by the OS kernel network stack, whereas HTTPS uses TCP port 443 handled by a user-space listener subject to completely separate firewall rules.',
-        },
-        {
           id: 'opt-ping-tests-443',
-          label: '`ping` automatically probes TCP port 80 and port 443 when given a domain name',
+          label: 'Passing a DNS hostname to `ping` triggers fallback `TCP/80` and `TCP/443` port checks alongside ICMP Echo datagrams',
           correct: false,
           explanation:
             '`ping` resolves the hostname to an IP address and sends portless Layer 3 ICMP Echo Request datagrams; use `curl -Iv` or `nc -vz` to test TCP ports.',
         },
         {
           id: 'opt-ping-proves-tls',
-          label: 'A `0% packet loss` `ping` response proves both the TCP 3-way handshake and TLS certificate chain are valid',
+          label: 'A `0% packet loss` `ping` check guarantees both the TCP 3-way handshake and X.509 certificate verification succeeded',
           correct: false,
           explanation:
             'Neither TCP handshakes nor TLS certificates are touched by ICMP Echo Replies.',
         },
         {
+          id: 'opt-icmp-boundary',
+          label: '`ping` tests only kernel ICMP Echo (`0% loss` works when `:443` crashed; `100% loss` occurs when SGs drop ICMP)',
+          correct: true,
+          explanation:
+            'ICMP (IP Protocol 1) has no ports and is answered by the OS kernel network stack, whereas HTTPS uses TCP port 443 handled by a user-space listener subject to completely separate firewall rules.',
+        },
+        {
           id: 'opt-ping-fails-means-dns-broken',
-          label: 'Whenever `ping` prints `PING api.example.com (198.51.100.42)` followed by `100% packet loss`, DNS resolution failed',
+          label: 'Printing `PING api.example.com (198.51.100.42)` with `100% packet loss` means stub DNS failed to resolve the host',
           correct: false,
           explanation:
             'Printing `(198.51.100.42)` proves OS name resolution succeeded; only the subsequent ICMP Echo exchange went unanswered.',
@@ -990,29 +990,29 @@ SSLKEYLOGFILE=/tmp/tls-keys.log curl -s https://example.com > /dev/null
         'An API service deployed on VM `10.20.4.38` responds `200 OK` when you SSH in and run `curl http://127.0.0.1:8080/health`, but another VM in the same subnet gets an immediate `Connection refused` (`< 2 ms`) on `curl http://10.20.4.38:8080/health`. Running `sudo ss -tulnp` on `10.20.4.38` prints `tcp LISTEN 0 128 127.0.0.1:8080 0.0.0.0:* users:(("uvicorn",pid=4102,fd=7))`. What proved the root cause?',
       options: [
         {
-          id: 'opt-loopback-bind',
-          label: '`ss -tulnp` proved `uvicorn` bound exclusively to `127.0.0.1:8080` (loopback) rather than `0.0.0.0:8080`, so the Linux kernel immediately replies `TCP RST` to packets arriving on `eth0` (`10.20.4.38:8080`)',
-          correct: true,
-          explanation:
-            'An immediate `Connection refused` proves packets reached the target kernel (routing and firewalls allowed the `SYN`), and `127.0.0.1:8080` in `ss -tulnp` proves no socket is bound to `10.20.4.38:8080` (`eth0`).',
-        },
-        {
           id: 'opt-sendq-128',
-          label: '`Send-Q` being `128` on a `LISTEN` socket means 128 outbound responses are stuck in the NIC transmit ring',
+          label: '`Send-Q = 128` on a `LISTEN` socket means 128 outbound HTTP response packets remain stuck queued inside the NIC ring',
           correct: false,
           explanation:
             'On a `LISTEN` socket in `ss`, `Send-Q` displays the configured maximum listen backlog (`128`), while `Recv-Q` (`0`) shows currently queued unaccepted connections.',
         },
         {
+          id: 'opt-loopback-bind',
+          label: '`ss -tulnp` proved `uvicorn` bound `127.0.0.1:8080`, so the kernel rejects `eth0` (`10.20.4.38:8080`) with `RST`',
+          correct: true,
+          explanation:
+            'An immediate `Connection refused` proves packets reached the target kernel (routing and firewalls allowed the `SYN`), and `127.0.0.1:8080` in `ss -tulnp` proves no socket is bound to `0.0.0.0:8080` or `10.20.4.38:8080`.',
+        },
+        {
           id: 'opt-sg-silent-drop',
-          label: 'A stateful cloud Security Group silently dropped the inbound `SYN` packet',
+          label: 'A stateful cloud Security Group intercepted the incoming `SYN` probe and emitted a spoofed `< 2 ms` `TCP RST` reply',
           correct: false,
           explanation:
             'A silent Security Group drop causes `Connection timed out` after multiple `SYN` retransmissions, never an immediate `< 2 ms` `Connection refused` (`RST`).',
         },
         {
           id: 'opt-peer-zero',
-          label: '`Peer Address:Port` showing `0.0.0.0:*` means external peers are blocked by `iptables`',
+          label: '`Peer Address:Port` displaying `0.0.0.0:*` indicates local `iptables` blocked all external source IP subnets from `:8080`',
           correct: false,
           explanation:
             'Every `LISTEN` socket shows `Peer Address:Port` as `0.0.0.0:*` because a passive listener is not connected to a single remote 5-tuple peer.',
@@ -1028,32 +1028,32 @@ SSLKEYLOGFILE=/tmp/tls-keys.log curl -s https://example.com > /dev/null
         'During an incident between two microservices communicating over HTTPS (TLS 1.3 with `ECDHE`), you capture `/tmp/traffic.pcap` using `sudo tcpdump -i eth0 -s 0 -w /tmp/traffic.pcap tcp port 443` and copy the server’s static X.509 private key (`server.key`) into Wireshark on your laptop. Which details CAN and CANNOT be read from that `.pcap`?',
       options: [
         {
-          id: 'opt-tls13-forward-secrecy',
-          label: 'Wireshark CAN show TCP 3-way handshake timing, retransmissions, `RST`/`FIN` flags, and TLS `ClientHello` (`SNI`), but CANNOT decrypt HTTP/2 headers, status codes, or JSON payloads using `server.key` because TLS 1.3 `ECDHE` ephemeral session keys are never derived from the static RSA/ECDSA private key',
-          correct: true,
-          explanation:
-            'TLS 1.3 enforces forward secrecy via ephemeral Diffie-Hellman (`ECDHE`). Static server private keys only sign the handshake transcript; decrypting application records in Wireshark requires per-session secrets exported at runtime via `SSLKEYLOGFILE` (used only in controlled dev/test).',
-        },
-        {
           id: 'opt-server-key-decrypts-tls13',
-          label: 'Loading `server.key` into Wireshark automatically decrypts all TLS 1.3 HTTP/2 headers and JSON bodies retroactively',
+          label: 'Importing `server.key` into Wireshark retroactively decrypts all captured TLS 1.3 HTTP/2 headers and JSON API bodies cleanly',
           correct: false,
           explanation:
             'Retroactive private-key decryption only worked for legacy non-PFS RSA key exchange in TLS 1.2 and older — TLS 1.3 removed static RSA key exchange completely.',
         },
         {
           id: 'opt-tcpdump-sees-nothing',
-          label: 'Because TLS encrypts Layer 4, `tcpdump` and Wireshark cannot see TCP ports, sequence numbers, or `SYN`/`RST` flags',
+          label: 'Because TLS 1.3 encrypts Layer 4 segments, `tcpdump` captures cannot inspect TCP ports, sequence offsets, or `RST` flags',
           correct: false,
           explanation:
             'TLS runs *above* Layer 4 TCP: IP addresses, TCP ports, sequence/acknowledgment numbers, window sizes, and `SYN`/`ACK`/`FIN`/`RST` flags are always in cleartext on the wire.',
         },
         {
           id: 'opt-s0-decrypts',
-          label: 'Passing `-s 0` to `tcpdump` captures kernel plaintext buffers before TLS encryption occurs',
+          label: 'Passing `-s 0` to `tcpdump` captures plaintext kernel socket buffers directly before OpenSSL encrypts outbound frames',
           correct: false,
           explanation:
             '`-s 0` sets snapshot length to full packet size so frames are not truncated at 262 KB/96 bytes; `libpcap` still taps encrypted TLS frames at the network interface layer after user-space OpenSSL/BoringSSL encryption.',
+        },
+        {
+          id: 'opt-tls13-forward-secrecy',
+          label: 'Wireshark shows L4 flags and TLS `SNI`, but `server.key` cannot decrypt `ECDHE` TLS 1.3 HTTP payloads without session keys',
+          correct: true,
+          explanation:
+            'TLS 1.3 enforces forward secrecy via ephemeral Diffie-Hellman (`ECDHE`). Static server private keys only sign the handshake transcript; decrypting application records in Wireshark requires per-session secrets exported at runtime via `SSLKEYLOGFILE` (used only in controlled dev/test).',
         },
       ],
     },
@@ -1067,28 +1067,28 @@ SSLKEYLOGFILE=/tmp/tls-keys.log curl -s https://example.com > /dev/null
       options: [
         {
           id: 'opt-backend-ttfb',
-          label: 'Inside server-side request processing or an upstream dependency (such as an unindexed database query) AFTER DNS (`3 ms`), TCP (`12 ms`), and TLS (`23 ms`) completed in `38 ms` total',
+          label: 'Delay sits in backend processing/DB queries *after* DNS (`3 ms`), TCP (`12 ms`), and TLS (`23 ms`) finished',
           correct: true,
           explanation:
             '`time_appconnect` (`0.038s`) marks completion of DNS + TCP + TLS handshake. The `4.782s` gap between `time_appconnect` (`0.038s`) and `time_starttransfer` (`4.820s`, first HTTP response byte) proves the network and TLS handshake were fast while the backend waited before emitting its response.',
         },
         {
           id: 'opt-dns-slow',
-          label: 'Recursive DNS servers are timing out and falling back to secondary resolvers',
+          label: 'Recursive DNS resolvers timed out querying upstream authoritative servers and switched to secondary resolvers cleanly',
           correct: false,
           explanation:
             '`time_namelookup=0.003s` (`3 ms`) proves name resolution completed almost instantaneously.',
         },
         {
           id: 'opt-tcp-syn-retransmit',
-          label: 'Packet loss is causing multiple `TCP SYN` retransmissions during connection setup',
+          label: 'Network packet loss forced multiple `TCP SYN` retransmission backoffs before completing the 3-way connection handshake',
           correct: false,
           explanation:
             'Even a single `TCP SYN` retransmission adds `>= 1.0s` to `time_connect`; here `time_connect` finished at `0.015s` (`15 ms`).',
         },
         {
           id: 'opt-tls-ocsp-timeout',
-          label: 'The TLS handshake stalled waiting for certificate revocation checks',
+          label: 'The TLS 1.3 handshake stalled for 4.8 seconds waiting on external OCSP certificate revocation checks from edge proxies',
           correct: false,
           explanation:
             'The entire TLS handshake completed by `time_appconnect=0.038s` (`38 ms`).',
@@ -1134,7 +1134,7 @@ const tracerouteAndDiagnosticsLab: LabBody = {
         id: 'task-1-inspect-default-route',
         title: '1. Inspect your local default gateway route and exact egress path',
         instructions:
-          'Before sending a single probe onto the network, inspect your OS kernel routing table (`RIB`) to confirm you have a valid `default` (`0.0.0.0/0`) route, identify your `<DEFAULT_GATEWAY_IP>` and `<INTERFACE>`, and verify how your OS routes packets toward `93.184.215.14` (`example.com`).',
+          'Before sending a single probe onto the network, inspect your OS kernel routing table (`RIB`) to confirm you have a valid `default` (`0.0.0.0/0`) route, identify your `<DEFAULT_GATEWAY_IP>` and `<INTERFACE>`, and verify how your OS selects a next hop toward a public IP such as illustrative `93.184.215.14` (or substitute a live IP returned by `dig +short example.com | head -n1` since Anycast CDNs rotate `example.com` IPs).',
         commands: [
           {
             command: 'ip route show default && ip route get 93.184.215.14 || netstat -rn | head -n 12',

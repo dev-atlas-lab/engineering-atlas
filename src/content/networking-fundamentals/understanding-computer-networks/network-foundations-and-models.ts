@@ -401,7 +401,7 @@ const networkScalesAndModelsScene: SceneDefinition = {
       id: 'enterprise-wan-failover',
       label: '3. Enterprise resiliency vs. home single-box blast radius',
       description:
-        'If the IXP primary WAN circuit goes down, the enterprise edge routers withdraw the dead BGP path and shift traffic onto their secondary WAN peering without dropping internal VLAN switching — whereas rebooting the home gateway severes Wi-Fi, wired LAN switching, NAT, and internet simultaneously.',
+        'If the IXP primary WAN circuit goes down, the enterprise edge routers withdraw the dead BGP path and shift traffic onto their secondary WAN peering without dropping internal VLAN switching — whereas rebooting the home gateway severs Wi-Fi, wired LAN switching, NAT, and internet simultaneously.',
       nodeOverrides: {
         transitIxp: { status: 'error' },
       },
@@ -550,15 +550,15 @@ const foundationsLesson: LessonBody = {
         {
           id: 'a',
           label:
-            'The outer Layer 2 frame header (source/destination MAC) is rewritten at every router hop and IP TTL is decremented, while the source and destination IP addresses remain 192.168.10.25 and 10.40.2.80.',
+            'Layer 2 MAC addresses are rewritten and IP TTL decrements at every router hop, while source and destination IP addresses remain unchanged.',
           correct: true,
           explanation:
-            'Correct. Link-layer (MAC) addressing only has local-link significance between adjacent interfaces, whereas the IP header carries end-to-end source and destination network identity (with TTL decremented at each router to guard against routing loops).',
+            'Correct. Link-layer (MAC) addressing only has local-link significance between adjacent interfaces, whereas the IP header carries end-to-end source and destination identity (192.168.10.25 and 10.40.2.80), with TTL decremented at each router to guard against routing loops.',
         },
         {
           id: 'b',
           label:
-            'Each router replaces the destination IP address with the next router’s IP address while keeping the original client and server MAC addresses end-to-end.',
+            'Each router replaces the destination IP address with the next router’s interface IP while keeping the original client and server MAC addresses end-to-end.',
           correct: false,
           explanation:
             'This reverses Layer 2 and Layer 3 roles. If routers overwrote the destination IP with the next router IP, the final destination identity (10.40.2.80) would be lost at the very first hop.',
@@ -566,7 +566,7 @@ const foundationsLesson: LessonBody = {
         {
           id: 'c',
           label:
-            'Access switches rewrite the destination IP address, whereas routers forward frames purely by MAC address without modifying any headers.',
+            'Access switches rewrite the destination IP address for local delivery, whereas routers forward frames purely by MAC address without modifying headers.',
           correct: false,
           explanation:
             'Standard Layer 2 switches forward frames based on destination MAC addresses without modifying IP headers; routers perform Layer 3 IP forwarding and rewrite Layer 2 headers for the egress link.',
@@ -574,7 +574,7 @@ const foundationsLesson: LessonBody = {
         {
           id: 'd',
           label:
-            'Routers reserve a dedicated physical fiber channel between 192.168.10.25 and 10.40.2.80 before any payload bits leave the client NIC.',
+            'Routers reserve a dedicated physical fiber circuit between 192.168.10.25 and 10.40.2.80 before payload bits depart, keeping headers fixed end-to-end.',
           correct: false,
           explanation:
             'IP networks use packet switching, not circuit switching; packets are forwarded hop-by-hop over statistically shared links without pre-reserving physical circuits.',
@@ -593,34 +593,34 @@ const foundationsLesson: LessonBody = {
         {
           id: 'a',
           label:
-            'Statistical multiplexing allows bursty traffic from many independent hosts to share physical link capacity rather than holding idle reserved circuits between bursts.',
+            'Statistical multiplexing lets bursty traffic from many hosts share physical links dynamically instead of holding idle reserved circuits.',
           correct: true,
           explanation:
-            'Correct. Most application traffic is bursty; sharing links dynamically per packet achieves vastly higher aggregate link utilization than dedicated circuits.',
+            'Correct. Most application traffic is bursty; sharing links dynamically per packet achieves vastly higher aggregate link utilization than dedicated circuits without leaving capacity idle between bursts.',
         },
         {
           id: 'b',
           label:
-            'Because each packet carries self-contained addressing headers, routers can reroute subsequent packets around a failed intermediate trunk without requiring new physical wiring.',
+            'Self-contained packet headers let transit routers steer subsequent packets around a failed link mid-session without tearing down the connection.',
           correct: true,
           explanation:
-            'Correct. Hop-by-hop routing tables allow transit routers to converge onto surviving paths when a link fails.',
+            'Correct. Hop-by-hop routing tables allow transit routers to converge onto surviving paths when an intermediate trunk fails, without requiring new physical wiring.',
         },
         {
           id: 'c',
           label:
-            'Packet switching guarantees zero queuing delay and zero packet loss regardless of how many hosts transmit simultaneously.',
+            'Routers pre-allocate dedicated bandwidth slots per TCP socket at setup, guaranteeing zero queuing delay and zero packet drops under load.',
           correct: false,
           explanation:
-            'The trade-off of statistical multiplexing is contention: when simultaneous bursts exceed link capacity, router queues fill up, introducing variable queuing delay and potential tail-drop packet loss.',
+            'The trade-off of statistical multiplexing is contention: packet switching does not reserve per-flow bandwidth, so simultaneous bursts can fill router queues, introducing variable queuing delay and potential tail-drop packet loss.',
         },
         {
           id: 'd',
           label:
-            'Packet switching eliminates the need for network interface cards (NICs) or framing headers on local links.',
+            'Every transit router buffers and reassembles an entire multi-megabyte application message before forwarding the complete stream to the next hop.',
           correct: false,
           explanation:
-            'Every packet still requires link-layer framing and NIC serialization to traverse physical copper, fiber, or wireless media.',
+            'Packet switching breaks messages into bounded packets (typically up to a 1,500-byte MTU) and forwards each packet independently rather than buffering whole multi-megabyte files at every intermediate router.',
         },
       ],
     },
@@ -636,15 +636,15 @@ const foundationsLesson: LessonBody = {
         {
           id: 'a',
           label:
-            'The socket write succeeded locally because bytes entered the host OS kernel send buffer, and the transport layer (such as TCP) must detect the missing acknowledgments and retransmit the dropped segments.',
+            'The write succeeded locally into the OS kernel send buffer, leaving transport protocols like TCP to detect and retransmit the dropped segments.',
           correct: true,
           explanation:
-            'Correct. A local socket write returns once the local kernel buffers the data; packet loss further down the network happens asynchronously and requires transport retransmission (and application-level timeouts if the path stays broken).',
+            'Correct. A local socket write returns once the host OS kernel buffers the data; packet loss further down the WAN happens asynchronously and requires transport retransmission (and application-level timeouts if the path stays broken).',
         },
         {
           id: 'b',
           label:
-            'The write() system call automatically blocked until the remote application process read all 2,048 bytes from its user-space socket.',
+            'The write() system call blocked until the remote kernel acknowledged receipt of all 2,048 bytes into the destination server’s application socket.',
           correct: false,
           explanation:
             'Standard socket writes return as soon as bytes fit into the local kernel send buffer — long before packets finish traversing switches and routers.',
@@ -652,10 +652,10 @@ const foundationsLesson: LessonBody = {
         {
           id: 'c',
           label:
-            'The local Layer 2 access switch caches all application payloads and replays the HTTP request directly to the remote API server.',
+            'The local Layer 2 access switch detects the downstream WAN drop and replays the missing 2,048-byte Ethernet frames from its hardware buffer.',
           correct: false,
           explanation:
-            'Layer 2 switches forward individual frames in microseconds and immediately free buffer memory; end-to-end reliability lives in host transport/application layers, not access switches.',
+            'Layer 2 switches forward individual frames in microseconds and immediately free buffer memory; end-to-end reliability and retransmission live in host transport/application layers, not access switches.',
         },
       ],
     },
@@ -815,26 +815,26 @@ const scalesAndModelsLesson: LessonBody = {
         {
           id: 'a',
           label:
-            'The local wireless and Layer 2 LAN are healthy; the failure lies at or beyond the default gateway / WAN uplink / perimeter firewall connecting the LAN to external networks.',
-          correct: true,
+            'The Wi-Fi Access Point radio or local office switch has failed, blocking frames from reaching IP destinations.',
+          correct: false,
           explanation:
-            'Correct. Successful communication with 10.10.4.50 proves the laptop NIC, Wi-Fi Access Point, and local LAN switching work; the fault isolates to inter-network routing, NAT/firewall policy, or the ISP WAN circuit.',
+            'If the Wi-Fi radio or local switch had failed, Layer 2 frames could not reach the local printer at 10.10.4.50 either.',
         },
         {
           id: 'b',
           label:
-            'The Wi-Fi Access Point radio has failed and must be replaced.',
-          correct: false,
+            'Inter-network routing or policy at or beyond the default gateway, perimeter firewall, or ISP WAN uplink.',
+          correct: true,
           explanation:
-            'If the Wi-Fi radio had failed, Layer 2 frames could not reach the local printer at 10.10.4.50 either.',
+            'Correct. Successful communication with 10.10.4.50 proves the laptop NIC, Wi-Fi Access Point, and local Layer 2 LAN work; the fault isolates to inter-network routing, NAT/firewall policy, or the ISP WAN circuit.',
         },
         {
           id: 'c',
           label:
-            'The laptop’s Network Interface Card (NIC) DMA buffer is completely disabled.',
+            'The laptop’s wireless NIC DMA ring buffer is disabled, allowing local printer traffic while dropping external routes.',
           correct: false,
           explanation:
-            'A disabled NIC would block all local and remote network communication alike.',
+            'A disabled NIC or DMA ring buffer would block all local and remote network communication alike.',
         },
       ],
     },
@@ -850,26 +850,26 @@ const scalesAndModelsLesson: LessonBody = {
         {
           id: 'a',
           label:
-            'Each home gateway performs stateful NAT and firewalling, dropping unsolicited inbound packets that do not match an existing outbound translation mapping or explicit port-forwarding rule.',
-          correct: true,
-          explanation:
-            'Correct. In client-server traffic, the home client initiates outbound to a public server IP, creating a return NAT state entry. When two NATed peers both lack a public listener mapping, unsolicited inbound packets have no private target mapping and are dropped.',
-        },
-        {
-          id: 'b',
-          label:
-            'ISP Autonomous Systems strip all UDP and TCP payloads unless the destination port is 80 or 443.',
+            'Residential ISPs block peer-to-peer protocols at their IXP borders, dropping arbitrary UDP and TCP packets unless the port is 80 or 443.',
           correct: false,
           explanation:
             'Residential ISPs carry arbitrary ephemeral ports every day (gaming, VPNs, VoIP, DNS); the barrier is stateful NAT/firewall translation at the customer edge (or CGNAT).',
         },
         {
-          id: 'c',
+          id: 'b',
           label:
-            'Home Wi-Fi Access Points can only transmit frames downstream from server to client, never upstream.',
+            'Because residential LANs use private RFC 1918 addresses, home hosts cannot open outbound UDP sockets to external peers without a TURN proxy.',
           correct: false,
           explanation:
-            'Wi-Fi and Ethernet links are bidirectional; clients upload requests, files, and media streams continuously.',
+            'Home gateways use outbound NAT specifically so RFC 1918 clients can initiate outbound UDP and TCP connections; the failure happens when unsolicited inbound packets arrive without a pre-existing NAT state mapping.',
+        },
+        {
+          id: 'c',
+          label:
+            'Each home gateway’s stateful NAT and firewall drops unsolicited inbound packets that lack an active outbound mapping or port-forward rule.',
+          correct: true,
+          explanation:
+            'Correct. In client-server traffic, the home client initiates outbound to a public server IP, creating a return NAT state entry. When two NATed peers both lack a public listener mapping, unsolicited inbound packets have no private target mapping and are dropped.',
         },
       ],
     },
@@ -885,7 +885,7 @@ const scalesAndModelsLesson: LessonBody = {
         {
           id: 'a',
           label:
-            'Fault-domain isolation and independent redundancy — patching a perimeter firewall or losing one WAN router does not drop internal rack-to-rack switching or office Wi-Fi.',
+            'Fault-domain isolation and redundancy — rebooting a firewall or losing one WAN router does not drop internal switching or Wi-Fi.',
           correct: true,
           explanation:
             'Correct. Disaggregating roles with redundant uplinks prevents a single hardware failure or maintenance reboot from taking down the entire organization.',
@@ -893,7 +893,7 @@ const scalesAndModelsLesson: LessonBody = {
         {
           id: 'b',
           label:
-            'Physical scaling and security segmentation — hundreds of distributed access ports and APs can feed segmented VLANs (guest, employee, server) enforced by dedicated firewall policies.',
+            'Port scaling and security zoning — distributed access switches and APs feed isolated VLANs enforced by dedicated perimeter firewalls.',
           correct: true,
           explanation:
             'Correct. Physical port density across floors and strict lateral-movement boundaries between trust zones require distributed access switching and dedicated policy enforcement.',
@@ -901,18 +901,18 @@ const scalesAndModelsLesson: LessonBody = {
         {
           id: 'c',
           label:
-            'Eliminating IP addressing inside the building so enterprise servers communicate globally using MAC addresses across the Internet.',
+            'Flattening all corporate floors and datacenter racks into a single Layer 2 broadcast domain so devices reach servers without routers.',
           correct: false,
           explanation:
-            'MAC addresses are never routed across the Internet; enterprise networks rely heavily on structured IP subnetting and internal routing protocols.',
+            'Enterprise networks intentionally segment users, IoT, and servers into separate subnets and VLANs bounded by routers and firewalls to limit broadcast traffic and lateral movement.',
         },
         {
           id: 'd',
           label:
-            'Bypassing Autonomous Systems so WAN links exceed the speed of light in optical fiber.',
+            'Replacing IP routing protocols with switch MAC tables so internal access switches can forward frames directly over ISP WAN circuits.',
           correct: false,
           explanation:
-            'Disaggregating hardware improves resilience and throughput, not the physical speed of light in silica glass.',
+            'MAC addresses are strictly link-local and cannot route across WAN Autonomous Systems; enterprise networks rely on structured IP subnetting and internal routing protocols like OSPF and BGP.',
         },
       ],
     },

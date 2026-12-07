@@ -469,24 +469,24 @@ default via 203.0.113.1 dev wan0 proto static metric 100
         },
         {
           id: 'b',
-          label: '`10.0.0.6`, because `10.40.12.0/23` spans `10.40.12.0–10.40.13.255` and `/23` is the longest matching prefix',
-          correct: true,
-          explanation:
-            'Correct! `10.40.14.0/24` does not match `.13.75`. Among the three matching prefixes (`/0`, `/16`, and `/23`), `/23` matches 23 leading bits and wins via Longest-Prefix Match regardless of route protocol.',
-        },
-        {
-          id: 'c',
-          label: '`10.0.0.10`, because `/24` is the longest prefix length in the table',
+          label: '`10.0.0.10`, because `/24` is the longest prefix length with AD 0 in the routing table',
           correct: false,
           explanation:
             'A route must actually match the destination IP before its prefix length matters: `10.40.14.0/24` covers `10.40.14.0–10.40.14.255`, which does not match `10.40.13.75`.',
         },
         {
-          id: 'd',
-          label: '`198.51.100.1`, because default routes override dynamic routes unless BGP is configured',
+          id: 'c',
+          label: '`198.51.100.1`, because static default routes override OSPF unless BGP is configured',
           correct: false,
           explanation:
             'The default route `0.0.0.0/0` has prefix length `/0` — the shortest possible match — so it is used only when no more specific route matches.',
+        },
+        {
+          id: 'd',
+          label: '`10.0.0.6`, because `10.40.12.0/23` is the longest prefix matching `10.40.13.75`',
+          correct: true,
+          explanation:
+            'Correct! `10.40.14.0/24` does not match `.13.75`. Because `10.40.12.0/23` spans `10.40.12.0–10.40.13.255`, `/23` matches 23 leading bits — beating `/16` and `/0` via Longest-Prefix Match regardless of route protocol.',
         },
       ],
     },
@@ -501,17 +501,17 @@ default via 203.0.113.1 dev wan0 proto static metric 100
       options: [
         {
           id: 'a',
-          label: '`60`, because all four intermediate network devices decrement TTL by 1',
-          correct: false,
-          explanation:
-            'Layer 2 Ethernet switches inspect only Ethernet MAC headers and never read or decrement the Layer 3 IPv4 TTL field.',
-        },
-        {
-          id: 'b',
           label: '`63`, because only the single Layer 3 router decrements TTL by 1',
           correct: true,
           explanation:
             'Correct. Only Layer 3 routers forwarding the packet across subnets decrement TTL (and recompute the IPv4 header checksum). All three Layer 2 switches leave TTL untouched.',
+        },
+        {
+          id: 'b',
+          label: '`60`, because all four intermediate network devices decrement TTL by 1',
+          correct: false,
+          explanation:
+            'Layer 2 Ethernet switches inspect only Ethernet MAC headers and never read or decrement the Layer 3 IPv4 TTL field.',
         },
         {
           id: 'c',
@@ -540,28 +540,28 @@ default via 203.0.113.1 dev wan0 proto static metric 100
       options: [
         {
           id: 'a',
-          label: 'A Layer 2 spanning-tree broadcast storm between two switches',
+          label: 'A Layer 2 spanning-tree broadcast storm cycling across access switches',
           correct: false,
           explanation:
             'Layer 2 switches have no IP stack along the forwarding path to decrement TTL or send ICMP Time Exceeded replies from alternating router IPs.',
         },
         {
           id: 'b',
-          label: 'A Layer 3 routing loop between `10.99.0.1` and `10.99.0.2`, where each router considers the other the next hop toward `203.0.113.25`',
-          correct: true,
-          explanation:
-            'Correct! Each router forwards the packet back to its peer while decrementing TTL on every bounce until TTL hits 0 and generates ICMP Time Exceeded at alternating hop counts.',
-        },
-        {
-          id: 'c',
           label: 'Normal ECMP load balancing across two healthy parallel spine switches',
           correct: false,
           explanation:
             'Healthy ECMP advances toward the destination in a bounded hop count rather than bouncing back and forth between the same two routers for 30 hops.',
         },
         {
+          id: 'c',
+          label: 'A Layer 3 routing loop between routers `10.99.0.1` and `10.99.0.2`',
+          correct: true,
+          explanation:
+            'Correct! Each router considers the other the next hop toward `203.0.113.25` and forwards the packet back while decrementing TTL on every bounce until TTL hits 0 and generates ICMP Time Exceeded at alternating hop counts.',
+        },
+        {
           id: 'd',
-          label: 'The destination web server `203.0.113.25` has closed TCP port 443',
+          label: 'A closed TCP port 443 on destination web server `203.0.113.25` causing retries',
           correct: false,
           explanation:
             'A closed port at the destination would still reach `203.0.113.25` in a normal number of hops rather than ping-ponging between two transit routers.',
@@ -703,10 +703,10 @@ const sameVsCrossSubnetWalkthroughLesson: LessonBody = {
         },
         {
           id: 'b',
-          label: '`dstMAC = 00:11:22:AA:AA:01` (Router R1 `eth0`), `dstIP = 10.0.2.50` (Server D)',
+          label: '`dstMAC = 00:11:22:AA:AA:01`, `dstIP = 10.0.2.50`',
           correct: true,
           explanation:
-            'Correct! Layer 2 `dstMAC` targets the immediate on-link next-hop router (`10.0.1.1`), while Layer 3 `dstIP` targets the end-to-end destination (`10.0.2.50`).',
+            'Correct! Layer 2 `dstMAC` targets the immediate on-link next-hop router (`10.0.1.1` / Router R1 `eth0`), while Layer 3 `dstIP` targets the end-to-end destination (`10.0.2.50` / Server D).',
         },
         {
           id: 'c',
@@ -742,24 +742,24 @@ const sameVsCrossSubnetWalkthroughLesson: LessonBody = {
         },
         {
           id: 'b',
-          label: 'Pinging `10.0.1.20` succeeds directly over Layer 2, while pinging `10.0.2.50` fails locally on Host A with `Network is unreachable` (`ENETUNREACH`) and zero frames sent',
-          correct: true,
-          explanation:
-            'Correct! `10.0.1.20` matches `10.0.1.0/24` (on-link), whereas `10.0.2.50` matches no route in Host A’s routing table, causing an immediate kernel drop before ARP or Ethernet framing.',
-        },
-        {
-          id: 'c',
           label: 'Host A broadcasts an ARP Request for `10.0.2.50` and Switch SW1 forwards it to Router R1 automatically',
           correct: false,
           explanation:
             'Hosts do not ARP for off-subnet IPs unless a misconfigured subnet mask tricks them into believing the target is on-link, and routers do not forward ARP broadcasts across subnets.',
         },
         {
-          id: 'd',
-          label: 'Both pings succeed as long as Switch SW1 has a management default gateway configured',
+          id: 'c',
+          label: 'Both pings succeed as long as Switch SW1 has a management default gateway configured on VLAN 10',
           correct: false,
           explanation:
             'A Layer 2 switch’s management IP/gateway is only for SSH/SNMP access to the switch itself; it never routes end-host traffic.',
+        },
+        {
+          id: 'd',
+          label: '`10.0.1.20` succeeds over Layer 2, while `10.0.2.50` fails locally with `Network is unreachable`',
+          correct: true,
+          explanation:
+            'Correct! `10.0.1.20` matches `10.0.1.0/24` (on-link), whereas `10.0.2.50` matches no route in Host A’s routing table, causing an immediate kernel `ENETUNREACH` drop with zero ARP or Ethernet frames sent.',
         },
       ],
     },
@@ -774,21 +774,21 @@ const sameVsCrossSubnetWalkthroughLesson: LessonBody = {
       options: [
         {
           id: 'a',
-          label: 'The Ethernet II `srcMAC`, `dstMAC`, and 4-byte CRC-32 `FCS` trailer',
+          label: 'The Ethernet II `srcMAC`, `dstMAC`, and 4-byte `FCS` checksum trailer',
           correct: true,
           explanation:
-            'Correct. The router strips the Subnet A Ethernet header/FCS and constructs a brand-new Subnet B Ethernet header (`srcMAC = eth1`, `dstMAC = next-hop MAC`) with a newly calculated FCS.',
+            'Correct. The router strips the Subnet A Ethernet header/FCS and constructs a brand-new Subnet B Ethernet header (`srcMAC = eth1`, `dstMAC = next-hop MAC`) with a newly calculated CRC-32 FCS.',
         },
         {
           id: 'b',
-          label: 'The IPv4 `TTL` field (decremented by 1) and IPv4 `Header Checksum`',
+          label: 'The IPv4 `TTL` hop-limit byte and 16-bit IPv4 `Header Checksum`',
           correct: true,
           explanation:
             'Correct. Decrementing IPv4 TTL by 1 changes a byte inside the IPv4 header, requiring the router to incrementally update the 16-bit IPv4 Header Checksum.',
         },
         {
           id: 'c',
-          label: 'The IPv4 `srcIP` and `dstIP` addresses',
+          label: 'The IPv4 `srcIP` and `dstIP` addresses in the network-layer header',
           correct: false,
           explanation:
             'Pure Layer 3 routing preserves `srcIP` and `dstIP` end-to-end; only NAT or load-balancing proxies rewrite IP addresses.',

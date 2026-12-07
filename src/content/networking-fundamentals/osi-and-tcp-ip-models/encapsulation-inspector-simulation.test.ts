@@ -127,4 +127,62 @@ describe('encapsulationInspectorSimulation (net-sim-encapsulation-inspector)', (
     expect(highHistory[0]!.state.payloadBytes).toBe(1480);
     expect(highHistory[7]!.state.deliveredToApplication).toBe(true);
   });
+
+  it('enforces exact MTU boundaries for HTTP and HTTPS and reports per-fragment Total Length bounds when DF=0', () => {
+    // Plaintext HTTP: payload 1460 + 20 TCP + 20 IP = 1500 B (passes 1500 MTU) vs 1461 -> 1501 B (drops)
+    const httpExactFit = computeHistory(encapsulationInspectorSimulation, {
+      modelView: 'osi',
+      appProtocol: 'http',
+      payloadBytes: 1460,
+      linkMtu: 1500,
+      dontFragment: true,
+    });
+    expect(httpExactFit[5]!.state.mtu.ipPacketBytes).toBe(1500);
+    expect(httpExactFit[5]!.state.mtu.exceedsMtu).toBe(false);
+    expect(httpExactFit[7]!.state.deliveredToApplication).toBe(true);
+
+    const httpOverBy1 = computeHistory(encapsulationInspectorSimulation, {
+      modelView: 'osi',
+      appProtocol: 'http',
+      payloadBytes: 1461,
+      linkMtu: 1500,
+      dontFragment: true,
+    });
+    expect(httpOverBy1[5]!.state.mtu.ipPacketBytes).toBe(1501);
+    expect(httpOverBy1[5]!.state.mtu.droppedByMtu).toBe(true);
+    expect(httpOverBy1[7]!.state.deliveredToApplication).toBe(false);
+
+    // HTTPS: payload 1438 + 22 TLS + 20 TCP + 20 IP = 1500 B vs 1439 -> 1501 B
+    const httpsExactFit = computeHistory(encapsulationInspectorSimulation, {
+      modelView: 'osi',
+      appProtocol: 'https',
+      payloadBytes: 1438,
+      linkMtu: 1500,
+      dontFragment: true,
+    });
+    expect(httpsExactFit[5]!.state.mtu.ipPacketBytes).toBe(1500);
+    expect(httpsExactFit[7]!.state.deliveredToApplication).toBe(true);
+
+    const httpsOverBy1 = computeHistory(encapsulationInspectorSimulation, {
+      modelView: 'osi',
+      appProtocol: 'https',
+      payloadBytes: 1439,
+      linkMtu: 1500,
+      dontFragment: true,
+    });
+    expect(httpsOverBy1[5]!.state.mtu.droppedByMtu).toBe(true);
+
+    // Fragmented DF=0 reports per-fragment bounds <= linkMtu with changedAtRouter: true
+    const fragState = computeHistory(encapsulationInspectorSimulation, {
+      modelView: 'osi',
+      appProtocol: 'http',
+      payloadBytes: 1480,
+      linkMtu: 1500,
+      dontFragment: false,
+    })[5]!.state;
+    const ipUnit = fragState.unitsOnStack.find((u) => u.id === 'ip-header');
+    const totalLenField = ipUnit?.fields.find((f) => f.name === 'Total Length');
+    expect(totalLenField?.changedAtRouter).toBe(true);
+    expect(totalLenField?.value).toContain('Frag 1: 1500 B, Last: 40 B');
+  });
 });

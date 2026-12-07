@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest';
+import { render, screen } from '@testing-library/react';
 import { computeHistory } from '../../../engines/simulation/use-simulation';
 import {
   httpRequestLifecycleSimulation,
   isFailureAccuratelyAttributed,
   isHealthyEncryptedResponse,
 } from './http-request-lifecycle-simulation';
+import { renderHttpRequestLifecycleState } from './http-request-lifecycle-view';
 
 describe('httpRequestLifecycleSimulation (net-sim-http-request-lifecycle)', () => {
   it('exposes the expected simulation id and 3 user-controllable parameters', () => {
@@ -128,5 +130,35 @@ describe('httpRequestLifecycleSimulation (net-sim-http-request-lifecycle)', () =
     expect(finalState.failure?.code).toBe('http-502-upstream');
     expect(isHealthyEncryptedResponse(finalState)).toBe(false);
     expect(isFailureAccuratelyAttributed(finalState)).toBe(true);
+  });
+
+  it('uses relative Seq=1 on plaintext HTTP, ignores tls-cert-expired on HTTP, aligns TTL=62 on return, and styles passed stages before a failure', () => {
+    const httpsReq = computeHistory(httpRequestLifecycleSimulation, {
+      protocolScheme: 'https',
+      failureInjection: 'none',
+      arpAndDnsWarm: false,
+    });
+    expect(httpsReq[5]!.state.currentExchange.l4Summary).toContain('Seq=184');
+    expect(httpsReq[8]!.state.currentExchange.l3Summary).toContain('TTL=62');
+
+    const httpWithTlsFault = computeHistory(httpRequestLifecycleSimulation, {
+      protocolScheme: 'http',
+      failureInjection: 'tls-cert-expired',
+      arpAndDnsWarm: false,
+    });
+    expect(httpWithTlsFault[5]!.state.currentExchange.l4Summary).toContain('Seq=1 ');
+    const finalHttp = httpWithTlsFault[8]!.state;
+    expect(finalHttp.completedHealthy200).toBe(true);
+    expect(isFailureAccuratelyAttributed(finalHttp)).toBe(true);
+
+    const tlsFailFinal = computeHistory(httpRequestLifecycleSimulation, {
+      protocolScheme: 'https',
+      failureInjection: 'tls-cert-expired',
+      arpAndDnsWarm: true,
+    })[8]!.state;
+    render(renderHttpRequestLifecycleState(tlsFailFinal));
+    expect(screen.getByText('1. DNS').className).toContain('border-success/40');
+    expect(screen.getByText('3. TCP').className).toContain('border-success/40');
+    expect(screen.getByText('4. TLS').className).toContain('border-error');
   });
 });

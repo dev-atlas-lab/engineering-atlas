@@ -630,6 +630,12 @@ export const arpPacketForwardingSimulation: SimulationDefinition<ArpPacketForwar
               etherType: '0x0800 (IPv4)',
               fcsStatus: 'valid-crc32',
             },
+            packet: {
+              srcIP: TOPOLOGY_CONSTANTS.routerEth0.ip,
+              dstIP: TOPOLOGY_CONSTANTS.hostA.ip,
+              ttl: 64,
+              protocol: 'ICMP Time Exceeded (Type 11, Code 0)',
+            },
             icmpErrorGenerated: 'ICMP Time Exceeded (Type 11, Code 0) from 10.0.1.1 → 10.0.1.10',
           }),
         },

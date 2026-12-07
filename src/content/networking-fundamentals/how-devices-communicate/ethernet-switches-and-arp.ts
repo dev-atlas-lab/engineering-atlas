@@ -545,28 +545,28 @@ const ethernetFramesAndDomains: LessonBody = {
       options: [
         {
           id: 'a',
-          label: '2 broadcast domains (bounded by the router) and 20 separate per-link collision domains (11 on Switch 1 + 9 on Switch 2)',
-          correct: true,
-          explanation:
-            'Correct — each active switch port link (10 workstations + 1 router link on Switch 1, plus 8 servers + 1 router link on Switch 2 = 20 links) is an isolated collision domain, while the router splits the two /24 subnets into 2 distinct broadcast domains.',
-        },
-        {
-          id: 'b',
-          label: '20 broadcast domains and 2 collision domains',
+          label: '20 broadcast domains and 2 collision domains across the switches',
           correct: false,
           explanation:
             'This reverses the roles of switches and routers: switches isolate collision domains per port, while routers isolate broadcast domains per subnet/VLAN.',
         },
         {
+          id: 'b',
+          label: '2 broadcast domains and 20 separate per-link collision domains',
+          correct: true,
+          explanation:
+            'Correct — the router splits the two /24 subnets into 2 distinct broadcast domains, while each active switch port link (10 workstations + 1 router link on Switch 1, plus 8 servers + 1 router link on Switch 2 = 20 links) is an isolated per-link collision domain.',
+        },
+        {
           id: 'c',
-          label: '1 broadcast domain because Ethernet switches forward frames transparently across routers',
+          label: '1 broadcast domain because switches bridge frames across routers',
           correct: false,
           explanation:
             'Routers terminate Layer 2 frames and never forward FF:FF:FF:FF:FF:FF broadcasts onto other subnets by default.',
         },
         {
           id: 'd',
-          label: '2 broadcast domains and 0 collision domains because full-duplex links have no collision domain',
+          label: '2 broadcast domains and 0 collision domains on full-duplex links',
           correct: false,
           explanation:
             'Each full-duplex point-to-point link is still counted architecturally as a 2-node collision domain where collisions are prevented by dedicated TX/RX paths.',
@@ -584,21 +584,21 @@ const ethernetFramesAndDomains: LessonBody = {
       options: [
         {
           id: 'a',
-          label: 'The NIC drops the corrupted frame in hardware and increments an RX CRC error counter without sending any Layer 2 retransmission request',
+          label: 'The NIC drops the frame in hardware and increments an RX CRC error counter with no Layer 2 retry',
           correct: true,
           explanation:
-            'Correct — Ethernet provides error detection via FCS, not Layer 2 acknowledgment or retransmission. Higher-layer protocols such as TCP detect the missing data and retransmit.',
+            'Correct — Ethernet provides error detection via FCS, not Layer 2 acknowledgment or retransmission. The NIC silently discards the damaged frame without notifying the sender; higher-layer protocols such as TCP detect the missing data and retransmit.',
         },
         {
           id: 'b',
-          label: 'The NIC sends an Ethernet NAK frame back to the Source MAC requesting immediate retransmission',
+          label: 'The NIC sends an Ethernet NAK control frame back to the Source MAC requesting immediate retry',
           correct: false,
           explanation:
             'Standard IEEE 802.3 Ethernet is connectionless and unacknowledged; there is no NAK control frame.',
         },
         {
           id: 'c',
-          label: 'The NIC passes the damaged payload to the OS kernel with an EtherType error flag set',
+          label: 'The NIC passes the damaged payload up to the OS kernel with an EtherType error flag requesting retry',
           correct: false,
           explanation:
             'Delivering corrupted headers or payloads to the IP stack would risk misrouting or memory corruption; NICs discard bad-FCS frames in silicon.',
@@ -697,21 +697,21 @@ const layer2SwitchingAndMacTables: LessonBody = {
       options: [
         {
           id: 'a',
-          label: 'Learns AA..0A → Gi0/1, treats BB..0B as an unknown unicast, and floods the frame out Gi0/2 and Gi0/3 (where Host C’s NIC discards it)',
-          correct: true,
-          explanation:
-            'Correct — even though dstMAC BB..0B is a unicast address, SW1 does not have BB..0B in its CAM table yet, so it must flood out all ports in the VLAN except ingress port Gi0/1.',
-        },
-        {
-          id: 'b',
-          label: 'Drops the frame and sends an ARP Request on Host A’s behalf to find BB..0B',
+          label: 'Drops the frame and originates an ARP Request on Host A’s behalf to locate BB..0B',
           correct: false,
           explanation:
             'A Layer 2 switch does not originate ARP requests for transit frames and never drops unknown unicasts — it floods them so they still reach the destination.',
         },
         {
+          id: 'b',
+          label: 'Learns AA..0A → Gi0/1 and floods the unknown-unicast frame out Gi0/2 and Gi0/3',
+          correct: true,
+          explanation:
+            'Correct — even though dstMAC BB..0B is a unicast address, SW1 does not have BB..0B in its CAM table yet, so it floods out all ports in the VLAN except ingress port Gi0/1 (where Host C’s NIC silently discards it).',
+        },
+        {
           id: 'c',
-          label: 'Learns both AA..0A → Gi0/1 and BB..0B → Gi0/2 immediately and forwards only out Gi0/2',
+          label: 'Learns both AA..0A → Gi0/1 and BB..0B → Gi0/2 from the header and forwards out Gi0/2',
           correct: false,
           explanation:
             'SW1 has no way to know BB..0B is on Gi0/2 until Host B transmits a frame with BB..0B as the Source MAC.',
@@ -728,24 +728,24 @@ const layer2SwitchingAndMacTables: LessonBody = {
       options: [
         {
           id: 'a',
-          label: 'Ethernet frames have no TTL/Hop Limit field and switches flood broadcasts out multiple ports, causing frames to multiply infinitely at wire speed',
-          correct: true,
+          label: 'Switches rewrite MAC addresses on every loop pass, exhausting CAM entries and causing FCS overflows',
+          correct: false,
           explanation:
-            'Correct — IPv4 packets have a TTL that routers decrement to zero, whereas Ethernet II frames lack any hop counter and replicate across every trunk/access link in a looped topology.',
+            'Layer 2 switches never rewrite source or destination MAC addresses or modify payloads when bridging Ethernet frames.',
         },
         {
           id: 'b',
-          label: 'Switches rewrite MAC addresses on every hop until the FCS checksum overflows',
+          label: 'Switches forward loops without TCP congestion control, whereas routers pause looped flows via ICMP',
           correct: false,
           explanation:
-            'Layer 2 switches never rewrite source or destination MAC addresses when bridging frames.',
+            'Neither switches nor routers terminate end-to-end TCP congestion control for transit traffic; Layer 3 loops terminate because routers decrement IP TTL.',
         },
         {
           id: 'c',
-          label: 'Routers operate in half-duplex while switches operate in full-duplex',
-          correct: false,
+          label: 'Ethernet has no TTL field, so switches endlessly replicate and flood looped broadcasts at wire speed',
+          correct: true,
           explanation:
-            'Both modern routers and switches run full-duplex links; the missing hop counter and broadcast replication cause L2 storms.',
+            'Correct — IPv4 packets have a TTL (Hop Limit in IPv6) that routers decrement to zero, whereas Ethernet II frames lack any hop counter and replicate across every trunk/access link in a looped topology.',
         },
       ],
     },
@@ -862,21 +862,21 @@ const arpAndIpv6NeighborDiscovery: LessonBody = {
       options: [
         {
           id: 'a',
-          label: 'The requester does not yet know the target’s MAC address, whereas the ARP Request carries the requester’s MAC and IP so the target can reply directly without disturbing other hosts',
+          label: 'The target MAC is initially unknown, while the request includes the sender’s MAC for a direct reply',
           correct: true,
           explanation:
-            'Correct — broadcasting is necessary only to locate the unknown target MAC; the target learns the requester’s MAC from the request itself and answers via unicast.',
+            'Correct — broadcasting is necessary only to locate the unknown target MAC; the ARP Request carries the requester’s MAC and IP so the target can reply directly via unicast without disturbing other hosts.',
         },
         {
           id: 'b',
-          label: 'Ethernet switches drop broadcast ARP Replies by protocol rule',
+          label: 'Ethernet switches drop broadcast ARP Replies in CAM hardware so only the original sender port receives them',
           correct: false,
           explanation:
             'Switches forward any broadcast frame (in fact, Gratuitous ARP uses broadcast); normal ARP Replies are unicast to avoid wasting bandwidth and waking every host.',
         },
         {
           id: 'c',
-          label: 'Routers convert broadcast ARP Requests into unicast ARP Replies',
+          label: 'Local subnet routers intercept broadcast ARP Requests and translate them directly into unicast ARP Replies',
           correct: false,
           explanation:
             'In normal operation on a single subnet, the target host itself sends the unicast ARP Reply — no router is involved.',
@@ -894,28 +894,28 @@ const arpAndIpv6NeighborDiscovery: LessonBody = {
       options: [
         {
           id: 'a',
-          label: 'NDP eliminates Layer 2 broadcast, sending Neighbor Solicitations to a solicited-node multicast address (ff02::1:ffXX:XXXX / MAC 33:33:FF:XX:XX:XX)',
+          label: 'NDP eliminates Layer 2 broadcast by sending Neighbor Solicitations to a solicited-node multicast address',
           correct: true,
           explanation:
-            'Correct — NIC hardware filters 33:33:FF:XX:XX:XX so almost all unrelated hosts on the link ignore the solicitation in silicon.',
+            'Correct — NDP sends Neighbor Solicitations to ff02::1:ffXX:XXXX (MAC 33:33:FF:XX:XX:XX), which NIC hardware filters in silicon so almost all unrelated hosts on the link ignore the solicitation.',
         },
         {
           id: 'b',
-          label: 'NDP uses standard ICMPv6 messages (Types 135 and 136) inside IPv6 packets rather than a separate non-IP EtherType',
+          label: 'NDP uses ICMPv6 messages (Types 135 and 136) inside IPv6 packets instead of a separate EtherType',
           correct: true,
           explanation:
             'Correct — NDP runs over IPv6 (EtherType 0x86DD, ICMPv6) rather than ARP’s dedicated EtherType 0x0806.',
         },
         {
           id: 'c',
-          label: 'NDP Neighbor Solicitations cross Layer 3 routers across the internet to discover remote servers’ MAC addresses',
+          label: 'NDP Neighbor Solicitations traverse Layer 3 routers globally to resolve remote servers’ MAC addresses',
           correct: false,
           explanation:
             'Like ARP, NDP Neighbor Solicitation is strictly link-local (Hop Limit = 255 enforced to reject off-link spoofing) and never resolves remote-subnet MAC addresses.',
         },
         {
           id: 'd',
-          label: 'Blocking all ICMPv6 on a host firewall has no effect on IPv6 neighbor discovery because NDP runs at Layer 2',
+          label: 'Blocking all ICMPv6 in a host firewall leaves IPv6 neighbor discovery working because NDP runs at Layer 2',
           correct: false,
           explanation:
             'Blocking ICMPv6 Types 135/136 breaks IPv6 address resolution and neighbor reachability on the local link.',

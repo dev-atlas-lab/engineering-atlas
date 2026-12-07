@@ -240,31 +240,31 @@ const lowerLayersLesson: LessonBody = {
       options: [
         {
           id: 'a',
-          label: 'The MAC address of the local L3 default gateway router interface, while the IPv4 header holds `198.51.100.20`',
-          correct: true,
+          label: 'The remote web server MAC address for `198.51.100.20`, learned by sending an ARP broadcast through the router',
+          correct: false,
           explanation:
-            'Correct. Layer 2 MAC addresses only identify the next hop on the local broadcast domain (the gateway router), whereas the Layer 3 destination IP identifies the final remote host.',
+            'ARP broadcasts stay confined to the local Layer 2 broadcast domain and never cross Layer 3 routers; the client neither knows nor needs the remote server’s hardware MAC address.',
         },
         {
           id: 'b',
-          label: 'The MAC address of the remote web server `198.51.100.20`, discovered via global Internet ARP',
+          label: 'The MAC address of the L2 access switch port, because L2 switches terminate and rewrite every frame’s MAC header',
           correct: false,
           explanation:
-            'ARP broadcasts never cross L3 routers; the client has no way (and no need) to know the remote web server’s hardware MAC address.',
+            'Transparent Layer 2 switches forward frames by CAM-table lookup without rewriting source or destination MAC addresses; only Layer 3 routers strip and rewrite L2 frame headers.',
         },
         {
           id: 'c',
-          label: 'The MAC address of the L2 access switch port, because every L2 switch rewrites SrcMAC and DstMAC',
-          correct: false,
+          label: 'The MAC address of the local L3 gateway router interface, while the IP header holds `198.51.100.20`',
+          correct: true,
           explanation:
-            'Transparent L2 switches forward frames without rewriting source or destination MAC addresses; only L3 routers rewrite L2 frame headers.',
+            'Correct. Layer 2 MAC addresses target the immediate next hop on the local subnet (the L3 default gateway router), while the Layer 3 IPv4 destination address stays set to the final remote server (`198.51.100.20`).',
         },
         {
           id: 'd',
-          label: 'Destination port `443`, because Ethernet II frames use TCP port numbers instead of MAC addresses for HTTPS',
+          label: 'The Layer 2 broadcast MAC (`ff:ff:ff:ff:ff:ff`), instructing the access switch to flood the frame toward any router',
           correct: false,
           explanation:
-            'Port `443` sits inside the Layer 4 TCP header; Layer 2 Ethernet frames always address 48-bit MAC addresses.',
+            'Only discovery protocols like ARP or DHCP use the broadcast MAC; normal unicast HTTPS traffic addresses the specific gateway MAC resolved via ARP.',
         },
       ],
     },
@@ -279,31 +279,31 @@ const lowerLayersLesson: LessonBody = {
       options: [
         {
           id: 'a',
-          label: 'Layer 1 (Physical) — no optical signal is reaching the SFP receiver (unplugged/cut fiber or dead peer transceiver)',
-          correct: true,
+          label: 'Layer 2 (Data Link) — an 802.1Q VLAN tag mismatch or STP-blocked switch port dropped Ethernet frames',
+          correct: false,
           explanation:
-            'Correct. `NO-CARRIER` combined with `-40 dBm` optical receive power proves no light is arriving on the physical fiber medium — a textbook Layer 1 fault.',
+            'VLAN mismatches or STP blocks occur at Layer 2 when the physical carrier is already `LOWER_UP`; they do not extinguish incoming laser power (`-40 dBm`).',
         },
         {
           id: 'b',
-          label: 'Layer 2 (Data Link) — the neighbor ARP entry has expired',
-          correct: false,
+          label: 'Layer 1 (Physical) — no optical light signal is reaching the SFP receiver (cut fiber or dead optics)',
+          correct: true,
           explanation:
-            'ARP cannot even attempt to run when Layer 1 has no physical carrier.',
+            'Correct. `NO-CARRIER` combined with `-40 dBm` optical receive power proves no light is arriving on the physical fiber medium — a textbook Layer 1 fault (unplugged/broken patch fiber, dirty connector, or failed peer SFP).',
         },
         {
           id: 'c',
-          label: 'Layer 3 (Network) — the default route is missing from the kernel routing table',
+          label: 'Layer 3 (Network) — the default gateway route is missing or ICMP unreachable dropped outbound packets',
           correct: false,
           explanation:
-            'A missing route causes `Network is unreachable` at L3, never `NO-CARRIER` or `-40 dBm` optical loss on the physical transceiver.',
+            'A missing route causes `Network is unreachable` at Layer 3 (and ICMP operates at Layer 3), never `NO-CARRIER` or `-40 dBm` optical loss on the physical transceiver.',
         },
         {
           id: 'd',
-          label: 'Layer 4 (Transport) — TCP port 443 is blocked by `iptables`',
+          label: 'Layer 4 (Transport) — a stateful firewall rule dropping TCP ports forced the kernel NIC driver down',
           correct: false,
           explanation:
-            'Packet filters operate in the kernel at L3/L4 and never turn off physical optical receive power.',
+            'Stateful firewalls filter Layer 3/4 headers in kernel memory and never turn off physical optical receive power or Layer 1 link carrier.',
         },
       ],
     },
@@ -397,31 +397,31 @@ const upperLayersLesson: LessonBody = {
       options: [
         {
           id: 'a',
-          label: 'Layer 6 (Presentation / TLS) — the server omitted the intermediate CA certificate from its TLS handshake chain',
-          correct: true,
+          label: 'Layer 2 (Data Link) — a duplicate MAC address on the server VLAN corrupted Ethernet frames during certificate transfer',
+          correct: false,
           explanation:
-            'Correct. L3 (`ping`) and L4 (`nc -vz`) are healthy; desktop browsers often mask missing intermediates via AIA fetching or cached intermediates, whereas strict CLI/SDK TLS stacks fail X.509 verification immediately.',
+            'A duplicate MAC address disrupts Layer 2 frame delivery across all connections indiscriminately rather than producing deterministic X.509 issuer verification errors.',
         },
         {
           id: 'b',
-          label: 'Layer 2 (Data Link) — the server NIC has a duplicate MAC address on the VLAN',
+          label: 'Layer 4 (Transport) — an intermediate firewall dropped TCP SYN segments on port 443 before any TLS handshake started',
           correct: false,
           explanation:
-            'A duplicate MAC address would disrupt L2 frame delivery indiscriminately rather than producing deterministic X.509 certificate verification errors.',
+            '`nc -vz api.example.com 443` succeeded at Layer 4, proving TCP port 443 is reachable and the client already received the server’s X.509 certificate over the established stream.',
         },
         {
           id: 'c',
-          label: 'Layer 4 (Transport) — the server firewall is dropping incoming TCP SYN segments on port 443',
+          label: 'Layer 3 (Network) — ICMP Fragmentation Needed drops truncated the server certificate inside the IP routing path',
           correct: false,
           explanation:
-            '`nc -vz api.example.com 443` succeeded and the client already received the server’s X.509 certificate over the established TCP connection.',
+            'ICMP operates at Layer 3 Network, and Path MTU blackholes stall/hang the handshake indefinitely rather than returning a complete certificate chain that fails X.509 trust verification.',
         },
         {
           id: 'd',
-          label: 'Layer 1 (Physical) — optical attenuation is corrupting random bits in the Ethernet FCS',
-          correct: false,
+          label: 'OSI Layer 6 (Presentation / user-space TLS above TCP) — the server omitted its intermediate CA certificate chain',
+          correct: true,
           explanation:
-            'CRC-corrupted frames are dropped silently by the NIC at Layer 2; they never produce valid TLS records with an untrusted certificate issuer.',
+            'Correct. Layer 3 ICMP (`ping`) and Layer 4 TCP (`nc -vz`) are healthy; conceptually, TLS sits in OSI Layer 5–6 (Presentation/Session, running in user space above TCP in the TCP/IP Application tier). Desktop browsers mask missing intermediates via AIA fetching or cached intermediates, whereas strict SDK TLS stacks reject the incomplete chain.',
         },
       ],
     },
@@ -436,31 +436,31 @@ const upperLayersLesson: LessonBody = {
       options: [
         {
           id: 'a',
-          label: 'Demultiplexing arriving traffic to the right OS process via port numbers and recovering lost or out-of-order segments end-to-end',
+          label: 'Demultiplexing packets to OS sockets via ports and recovering lost or reordered segments end-to-end',
           correct: true,
           explanation:
-            'Correct. Layer 3 IP delivers packets only to the destination host on a best-effort basis; Layer 4 (TCP/UDP) uses port numbers to target specific sockets and (in TCP) guarantees ordered, reliable delivery.',
+            'Correct. Layer 3 (Network) delivers packets host-to-host on a best-effort basis; Layer 4 (Transport: TCP/UDP) uses 16-bit ports to target specific processes and (in TCP) handles sequencing, acknowledgments, and flow/congestion control.',
         },
         {
           id: 'b',
-          label: 'Converting binary bits into 850nm laser pulses over multimode optical fiber',
+          label: 'Forwarding frames by 48-bit MAC address across switches and emitting ICMP Time Exceeded errors',
           correct: false,
           explanation:
-            'Optical modulation is the responsibility of Layer 1 (Physical).',
+            'MAC frame switching belongs to Layer 2 (Data Link) on switches, while ICMP control/error messages such as Time Exceeded belong to Layer 3 (Network) on routers.',
         },
         {
           id: 'c',
-          label: 'Computing longest-prefix route matches across BGP autonomous systems',
+          label: 'Signaling ICMP control messages across subnets and computing longest-prefix IP routing tables',
           correct: false,
           explanation:
-            'Cross-network IP forwarding and longest-prefix matching belong to Layer 3 (Network).',
+            'ICMP error signaling and longest-prefix IP routing across networks are both Layer 3 (Network) functions, not Layer 4 (Transport).',
         },
         {
           id: 'd',
-          label: 'Defining HTTP status codes such as `404 Not Found` and `429 Too Many Requests`',
+          label: 'Encrypting TLS records with X.509 keys and defining HTTP status codes inside user-space code',
           correct: false,
           explanation:
-            'HTTP verbs, headers, and status codes belong to Layer 7 (Application).',
+            'In OSI, encryption/serialization fits Layer 6 (Presentation) and session state fits Layer 5 (Session), while HTTP semantics sit at Layer 7 (Application) — all running above TCP in the TCP/IP Application layer.',
         },
       ],
     },

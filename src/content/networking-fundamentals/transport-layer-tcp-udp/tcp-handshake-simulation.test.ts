@@ -140,4 +140,29 @@ describe('tcpHandshakeSimulation (net-sim-tcp-handshake)', () => {
     expect(clamped[0]!.state.receiveWindowSegments).toBe(4);
     expect(clamped[0]!.state.receiveWindowBytes).toBe(2000);
   });
+
+  it('handles data-segment-lost under rwnd=1 (RTO, zero dup-ACKs) and rwnd=2 (ACK 2001 frees window before Seg #3)', () => {
+    const win1Loss = computeHistory(tcpHandshakeSimulation, {
+      scenario: 'data-segment-lost',
+      receiveWindowSegments: 1,
+    });
+    // Step 2: only SYN-ACK had ack=1001; no duplicate ACKs generated when rwnd=1
+    const dupAcksWin1 = win1Loss[2]!.state.segments.filter(
+      (s) => s.direction === 'server-to-client' && s.ack === 1001,
+    );
+    expect(dupAcksWin1).toHaveLength(1);
+    expect(win1Loss[3]!.state.rtoMs).toBe(2000);
+    expect(win1Loss[3]!.state.bytesAckedByServer).toBe(1500);
+
+    const win2Loss = computeHistory(tcpHandshakeSimulation, {
+      scenario: 'data-segment-lost',
+      receiveWindowSegments: 2,
+    });
+    const segs = win2Loss[3]!.state.segments;
+    const ack2001 = segs.find((s) => s.direction === 'server-to-client' && s.ack === 2001);
+    const seg3 = segs.find((s) => s.direction === 'client-to-server' && s.seq === 2001);
+    expect(ack2001).toBeDefined();
+    expect(seg3).toBeDefined();
+    expect(ack2001!.index).toBeLessThan(seg3!.index);
+  });
 });

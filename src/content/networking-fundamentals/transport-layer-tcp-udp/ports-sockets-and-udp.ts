@@ -417,28 +417,28 @@ ESTABLISHED  { proto: TCP, src: 198.51.100.88:51420, dst: 192.0.2.50:443,       
       options: [
         {
           id: 'opt-ports-32bit',
-          label: 'IPv6 and modern Linux kernels expand TCP port numbers from 16 bits to 32 bits under load',
+          label: 'IPv6 and modern Linux kernels expand TCP header ports from 16 bits to 32 bits automatically under high concurrent connection load',
           correct: false,
           explanation:
             'Both TCP and UDP headers over IPv4 and IPv6 strictly use 16-bit source and destination port fields (`0–65535`).',
         },
         {
           id: 'opt-5tuple-demux',
-          label: 'Established TCP sockets are uniquely identified by the full 5-tuple `{TCP, srcIP, srcPort, dstIP, dstPort}`, so millions of `{srcIP, srcPort}` combinations can share `dstPort = 443`',
+          label: 'Established TCP sockets key on `{TCP, srcIP, srcPort, dstIP, dstPort}`, so many client endpoints share `dstPort = 443`',
           correct: true,
           explanation:
             'Every distinct `{srcIP, srcPort}` pair produces a unique 5-tuple entry in the server kernel socket table. Each client IP alone has tens of thousands of ephemeral ports available toward `:443`.',
         },
         {
           id: 'opt-server-reassigns-port',
-          label: 'After the handshake on `:443`, the server moves each client onto a different server port (`444`, `445`, …)',
+          label: 'After the 3-way handshake on `:443`, the server kernel dynamically moves each client onto an unused ephemeral destination port',
           correct: false,
           explanation:
             'Legacy TFTP did port switching, but TCP/HTTPS never changes server ports mid-connection — every packet for every client continues targeting `dstPort = 443`.',
         },
         {
           id: 'opt-tls-session-id',
-          label: 'The OS kernel decrypts the TLS Session ID to separate clients rather than inspecting TCP ports',
+          label: 'The Linux kernel inspects TLS Session IDs in incoming records to demultiplex concurrent clients onto separate worker sockets',
           correct: false,
           explanation:
             'Layer 4 socket demultiplexing occurs in the OS kernel before TLS records are ever read by user-space libraries.',
@@ -455,31 +455,31 @@ ESTABLISHED  { proto: TCP, src: 198.51.100.88:51420, dst: 192.0.2.50:443,       
       options: [
         {
           id: 'opt-privileged-port',
-          label: 'Port `5000` is a privileged well-known port requiring `CAP_NET_BIND_SERVICE` for external peers',
+          label: 'Port `5000` falls inside the privileged system port range requiring `CAP_NET_BIND_SERVICE` before external subnet peers may connect',
           correct: false,
           explanation:
             'Privileged ports are `0–1023`; port `5000` is an unprivileged registered port.',
         },
         {
-          id: 'opt-loopback-bind',
-          label: 'The process bound its listening socket exclusively to loopback (`127.0.0.1:5000`), so the kernel rejects `SYN` segments arriving for `10.0.2.15:5000` with `RST`',
-          correct: true,
-          explanation:
-            'A socket bound to `127.0.0.1` only matches destination IP `127.0.0.1`. To accept connections arriving on `eth0` (`10.0.2.15`), the server must bind `10.0.2.15:5000` or wildcard `0.0.0.0:5000`.',
-        },
-        {
           id: 'opt-ephemeral-exhaustion',
-          label: 'The client VM ran out of ephemeral source ports in `49152–65535`',
+          label: 'The remote client VM exhausted all outbound ephemeral source ports in `49152–65535` while initiating the handshake toward `10.0.2.15`',
           correct: false,
           explanation:
             'Local ephemeral exhaustion fails on the client `connect()` syscall (`EADDRNOTAVAIL`) rather than receiving a remote `Connection refused` (`RST`).',
         },
         {
-          id: 'opt-udp-mismatch',
-          label: '`curl` sends UDP datagrams by default while `ss -tuln` only displays TCP sockets',
+          id: 'opt-route-localnet-sysctl',
+          label: 'Linux loopback routes return traffic asynchronously across `eth0` unless `sysctl net.ipv4.conf.all.route_localnet=1` is enabled on the host',
           correct: false,
           explanation:
-            '`curl http://...` opens a TCP connection, and `ss -tuln` shows both TCP (`-t`) and UDP (`-u`) listening sockets.',
+            '`route_localnet` allows external packets routed to `127/8`; here the client targeted `10.0.2.15:5000`, which had no matching `LISTEN` socket on that IP.',
+        },
+        {
+          id: 'opt-loopback-bind',
+          label: 'The server bound solely to loopback (`127.0.0.1:5000`), so incoming `SYN` packets targeting `10.0.2.15:5000` trigger `RST`',
+          correct: true,
+          explanation:
+            'A socket bound to `127.0.0.1` only matches destination IP `127.0.0.1`. To accept connections arriving on `eth0` (`10.0.2.15`), the server must bind `10.0.2.15:5000` or wildcard `0.0.0.0:5000`.',
         },
       ],
     },
@@ -612,32 +612,32 @@ const udpDatagramsLesson: LessonBody = {
         'Why did IETF standardize HTTP/3 (QUIC) on top of UDP (`UDP/443`) rather than inventing a brand-new Layer 4 IP protocol number or staying on kernel TCP?',
       options: [
         {
+          id: 'opt-hol-and-middleboxes',
+          label: 'Middleboxes block unknown IP protocol numbers, while user-space QUIC over UDP eliminates cross-stream TCP HOL stalls',
+          correct: true,
+          explanation:
+            'Middleboxes routinely block unfamiliar IP protocol numbers (protocol != 6 and != 17), whereas `UDP/443` traverses existing NATs/firewalls while allowing QUIC to recover lost packets per stream and combine transport + TLS 1.3 setup into 1 RTT.',
+        },
+        {
           id: 'opt-no-reliability-needed',
-          label: 'Web pages no longer need reliable delivery because browsers ignore missing HTML/JSON bytes',
+          label: 'Running over UDP lets browsers bypass strict per-stream ordering because HTTP/3 relies on TLS record checksums instead of ACKs',
           correct: false,
           explanation:
             'HTTP/3 still requires 100% reliable, ordered delivery within each HTTP stream; QUIC implements ACKs, retransmission, and congestion control above UDP.',
         },
         {
-          id: 'opt-hol-and-middleboxes',
-          label: 'Consumer NATs and enterprise firewalls drop unknown IP protocol numbers, while running QUIC over UDP lets user-space libraries eliminate cross-stream TCP head-of-line blocking and combine transport + TLS 1.3 into 1 RTT',
-          correct: true,
-          explanation:
-            'Middleboxes routinely block unfamiliar IP protocol numbers ( protocol != 6 and != 17 ), whereas `UDP/443` traverses existing NATs/firewalls while allowing QUIC to recover lost packets per stream without stalling unrelated streams.',
-        },
-        {
           id: 'opt-udp-bigger-mtu',
-          label: 'UDP increases the physical Ethernet MTU from 1,500 bytes to 65,535 bytes without fragmentation',
+          label: 'Encapsulating HTTP/3 in UDP datagrams raises the effective path MTU above 1,500 bytes across cellular and home broadband links',
           correct: false,
           explanation:
             'Physical/link MTU (`1500` bytes on standard Ethernet) applies equally to IP packets carrying UDP and TCP; oversized UDP datagrams suffer IP fragmentation or `EMSGSIZE` drops.',
         },
         {
-          id: 'opt-udp-no-ports',
-          label: 'UDP omits port numbers, saving 4 bytes per packet compared to TCP',
+          id: 'opt-kernel-quic-state',
+          label: 'Operating system kernels already track QUIC stream IDs in `conntrack` tables, giving UDP/443 native kernel zero-copy framing',
           correct: false,
           explanation:
-            'UDP still carries 16-bit source and destination ports (4 bytes of its 8-byte header).',
+            'QUIC is implemented in user-space libraries (Chrome, NGINX, Envoy, Go) precisely so endpoints avoid multi-year OS kernel TCP upgrade cycles; UDP still uses standard 8-byte ports (`srcPort`/`dstPort`).',
         },
       ],
     },
@@ -650,29 +650,29 @@ const udpDatagramsLesson: LessonBody = {
         'You are building a real-time browser voice/video conferencing engine with a strict 150 ms mouth-to-ear latency budget over lossy Wi-Fi (2% packet loss, 90 ms RTT). What happens if you stream live audio frames over a single TCP connection instead of UDP/RTP?',
       options: [
         {
-          id: 'opt-tcp-hol-jitter',
-          label: 'Whenever one audio packet drops, the OS TCP stackwithholds all subsequent already-arrived audio packets from the app until the lost segment is retransmitted (>180 ms later), causing robotic freezes and latency spikes',
-          correct: true,
-          explanation:
-            'TCP enforces strict in-order byte-stream delivery: even when packets #101–#108 arrive on time, the kernel will not release them to `read()` until missing packet #100 is retransmitted and acknowledged.',
-        },
-        {
           id: 'opt-tcp-drops-audio',
-          label: 'TCP automatically skips lost audio frames after 20 ms so playback stays smooth',
+          label: 'TCP detects real-time RTP media timestamps automatically and discards dropped audio frames after a 20 ms jitter threshold',
           correct: false,
           explanation:
             'Standard TCP never skips missing sequence bytes — it retransmits until acknowledged or until the entire connection times out.',
         },
         {
           id: 'opt-tcp-cannot-carry-binary',
-          label: 'TCP only transports UTF-8 text protocols like HTTP and SMTP, not binary Opus/VP9 frames',
+          label: 'TCP streams require newline-delimited UTF-8 headers around frames, adding serialization stalls for binary Opus audio packets',
           correct: false,
           explanation:
             'TCP transports arbitrary raw octets; its drawback for live media is head-of-line stall latency, not payload encoding.',
         },
         {
+          id: 'opt-tcp-hol-jitter',
+          label: 'TCP withholds all later arrived audio packets from the app until the lost segment is retransmitted, causing stalls',
+          correct: true,
+          explanation:
+            'TCP enforces strict in-order byte-stream delivery: even when packets #101–#108 arrive on time, the kernel withholds them from `read()` until missing packet #100 is retransmitted (>180 ms later) and acknowledged.',
+        },
+        {
           id: 'opt-udp-auto-retransmits',
-          label: 'The OS UDP stack automatically retransmits lost audio frames faster than TCP without waiting for ACKs',
+          label: 'Kernel UDP performs stateless single-packet NACK retransmissions in NIC hardware before delivering audio buffers to WebRTC',
           correct: false,
           explanation:
             'Kernel UDP never retransmits lost datagrams at all.',

@@ -14,7 +14,7 @@ const dnsResolutionHierarchyScene: SceneDefinition = {
   type: 'sequence',
   title: 'End-to-End DNS Resolution: Stub → Recursive Resolver → Root → TLD → Authoritative',
   description:
-    'Traces a cold DNS lookup from the OS stub resolver through the recursive resolver’s iterative queries to Root, TLD, and Authoritative nameservers, including TTL caching and UDP/53 to TCP/53 truncation fallback.',
+    'Traces a cold DNS lookup from the OS stub resolver through the recursive resolver’s condensed Root (.) + TLD referral stage and Authoritative nameserver lookup (use the interactive simulator below to step through individual Root vs. TLD referrals and explicit TC=1 TCP/53 retries).',
   nodes: [
     {
       id: 'stub',
@@ -33,7 +33,7 @@ const dnsResolutionHierarchyScene: SceneDefinition = {
     {
       id: 'root-tld',
       type: 'network',
-      label: 'Root (.) & .com TLD NS',
+      label: 'Root (.) → .com TLD NS (2 steps condensed)',
       position: { x: 0, y: 0 },
       data: { Role: 'NS Referrals Only (AA=0)' },
     },
@@ -75,7 +75,7 @@ const dnsResolutionHierarchyScene: SceneDefinition = {
       source: 'recursor',
       target: 'auth-ns',
       edgeType: 'request',
-      label: '4. Query Authoritative NS (UDP/53; retries TCP/53 if TC=1)',
+      label: '4. Query Authoritative NS (UDP/53; falls back to TCP/53 on TC=1)',
       flow: 'allow',
     },
     {
@@ -316,7 +316,7 @@ const dnsFundamentalsLesson: LessonBody = {
         {
           type: 'callout',
           tone: 'info',
-          text: 'Developer Perspective: Even when DNS TTL is `60s`, some JVM, Python, or legacy Node/Go HTTP client configurations resolve `getaddrinfo()` **once** at startup or reuse keep-alive sockets indefinitely without re-resolving! Configure max connection lifetime on HTTP pools and verify JVM `networkaddress.cache.ttl` in dynamic cloud/Kubernetes environments.',
+          text: 'Developer Perspective: Even when DNS TTL is `60s`, some runtime configurations ignore dynamic shifts: legacy JVMs (when a SecurityManager is enabled) or explicit app startup lookups resolve `getaddrinfo()` once and cache forever, while modern JVMs without a SecurityManager default `networkaddress.cache.ttl` to `30s` — and HTTP pools keeping long-lived connections open bypass DNS re-resolution until connections cycle. Configure max connection lifetime on HTTP pools and verify JVM `networkaddress.cache.ttl` in dynamic Kubernetes/cloud deployments.',
         },
       ],
     },
@@ -344,7 +344,7 @@ const dnsFundamentalsLesson: LessonBody = {
             [
               'DNS over TLS (**DoT**)',
               '`TCP/853`',
-              'Wraps standard DNS wire frames inside a dedicated TLS 1.3 tunnel on port `853` — encrypting queries against Wi-Fi/ISP snooping while keeping DNS identifiable to network admins.',
+              'Wraps standard DNS wire frames inside a dedicated TLS 1.2+ (preferably TLS 1.3) tunnel on port `853` — encrypting queries against Wi-Fi/ISP snooping while keeping DNS identifiable to network admins.',
             ],
             [
               'DNS over HTTPS (**DoH**)',
@@ -379,28 +379,28 @@ const dnsFundamentalsLesson: LessonBody = {
       options: [
         {
           id: 'opt-dnssec-port-853',
-          label: 'DNSSEC automatically switches all standard stub resolvers to port `TCP/853`',
+          label: 'DNSSEC validation forces all stub and recursive resolvers to query `TCP/853` (DNS over TLS) rather than plaintext UDP port `53`',
           correct: false,
           explanation:
             '`TCP/853` is DNS over TLS (DoT), which is orthogonal to DNSSEC record signing.',
         },
         {
           id: 'opt-tc1-truncation-tcp53',
-          label: 'Large DNS responses (such as DNSSEC `RRSIG` signatures or large `TXT`/multi-record sets) exceed the safe UDP/EDNS0 payload limit, causing the resolver to reply with `TC=1` (Truncated) so the client retries over `TCP/53` — which the firewall dropped',
+          label: 'Oversized DNSSEC/TXT replies set `TC=1` over UDP, prompting a `TCP/53` retry that the egress firewall silently dropped',
           correct: true,
           explanation:
-            'Whenever a DNS reply sets the `TC=1` flag over `UDP/53`, RFC 1035 / RFC 7766 require the client/resolver to immediately retry the query over `TCP/53`. Both `UDP/53` and `TCP/53` are mandatory for compliant DNS operation.',
+            'Large responses (such as DNSSEC `RRSIG` signatures or large `TXT` sets) set `TC=1` (`Truncated`) over `UDP/53`, requiring RFC 1035 / RFC 7766 fallback retries over `TCP/53`. Both `UDP/53` and `TCP/53` are mandatory for compliant DNS operation.',
         },
         {
           id: 'opt-aaaa-tcp-only',
-          label: 'IPv6 `AAAA` queries always use `TCP/53` because 128-bit addresses do not fit inside UDP datagrams',
+          label: 'Signed DNSSEC chains exceed single-datagram limits only when querying 128-bit IPv6 `AAAA` records over dual-stack resolvers',
           correct: false,
           explanation:
-            'A 16-byte `AAAA` record fits effortlessly inside standard `UDP/53` payloads.',
+            'A 16-byte `AAAA` record fits effortlessly inside standard `UDP/53` payloads; DNSSEC signature size affects both `A` and `AAAA`.',
         },
         {
           id: 'opt-root-tcp',
-          label: 'Client OS stub resolvers contact the 13 Root servers directly over `TCP/53` on every cold lookup',
+          label: 'Enabling DNSSEC requires stub resolvers to query the 13 Root nameservers directly over `TCP/53` for zone trust anchors',
           correct: false,
           explanation:
             'Stub resolvers forward recursive queries (`RD=1`) to their recursive resolver rather than walking Root servers directly.',
@@ -417,31 +417,31 @@ const dnsFundamentalsLesson: LessonBody = {
       options: [
         {
           id: 'opt-cname-same-tld',
-          label: '`CNAME` targets must share the same `.com` TLD as the source domain',
+          label: 'RFC 1034 restricts `CNAME` aliases to targets within the same `.com` TLD unless cross-zone DNSSEC signatures are published',
           correct: false,
           explanation:
             '`CNAME` records routinely point across arbitrary TLDs (`www.example.com` → `edge.vendor.net`).',
         },
         {
-          id: 'opt-apex-cname-conflict',
-          label: 'RFC 1034 forbids a `CNAME` from coexisting at the same owner name with ANY other record types (`SOA`, `NS`, `MX`, `TXT`), which are mandatory at the zone apex — requiring an `ALIAS`/`ANAME` flattening record or `www` redirect instead',
-          correct: true,
-          explanation:
-            'Because `CNAME` redirects *all* record-type queries for that name to the target, placing a `CNAME` at `example.com` would shadow its own `SOA`, `NS`, and `MX` records.',
-        },
-        {
           id: 'opt-cname-ipv6-only',
-          label: '`CNAME` records only work when `AAAA` IPv6 is disabled on the zone',
+          label: 'Zone apex `CNAME` records break dual-stack lookup resolution whenever both IPv4 `A` and IPv6 `AAAA` records exist upstream',
           correct: false,
           explanation:
             '`CNAME` works identically for `A`, `AAAA`, and any other record type on non-apex subdomains (`www`, `api`, `app`).',
         },
         {
           id: 'opt-ttl-zero-required',
-          label: '`CNAME` records are only permitted when `TTL` is set to `0`',
+          label: 'Apex `CNAME` records are rejected unless the authoritative zone `TTL` is set to `0` so recursive caches never pin stale IPs',
           correct: false,
           explanation:
-            'Subdomain `CNAME` records support normal positive TTLs (`60s–86400s`).',
+            'Subdomain `CNAME` records support normal positive TTLs (`60s–86400s`), and `TTL = 0` still violates the apex coexistence rule.',
+        },
+        {
+          id: 'opt-apex-cname-conflict',
+          label: 'RFC 1034 forbids a `CNAME` alongside mandatory apex `SOA`/`NS`/`MX` records; use `ALIAS`/`ANAME` flattening instead',
+          correct: true,
+          explanation:
+            'Because `CNAME` redirects *all* record-type queries for that owner name to the target, placing a `CNAME` at `example.com` would shadow its mandatory `SOA`, `NS`, and `MX` records — requiring `ALIAS`/`ANAME` flattening or a `www` redirect.',
         },
       ],
     },
@@ -494,6 +494,7 @@ const dhcpDoraLesson: LessonBody = {
             '**`T2` Rebinding Timer (`87.5%` of lease):** If the original DHCP server went offline and ignored `T1`, at 87.5% (hour 21) the client falls back to **broadcasting** `DHCPREQUEST` so a surviving standby DHCP server can extend the lease.',
             '**`169.254.0.0/16` Link-Local Fallback (APIPA):** If DORA completely times out with zero DHCP answers, Windows/macOS/Linux desktop stacks often self-assign an RFC 3927 link-local address in **`169.254.1.0–169.254.254.255` (`/16`)** with **no default gateway**. Seeing `169.254.x.x` on a workstation NIC is an instant diagnostic fingerprint: *"L1 link is up, but DHCP failed (wrong VLAN, exhausted DHCP scope, or broken DHCP Relay)!"*',
             '**DHCP Relay (`ip helper-address`) Across Subnets:** Because routers drop `255.255.255.255` broadcasts at subnet boundaries, enterprise networks do not deploy 50 separate DHCP servers for 50 VLANs. Instead, the VLAN’s Layer 3 router/SVI acts as a **DHCP Relay Agent**: it catches the client’s broadcast `Discover`, stamps its own subnet interface IP into the `giaddr` (Gateway IP Address) field so the central DHCP server knows *which subnet pool* to allocate from, and forwards the packet via **unicast** to the central DHCP cluster!',
+            '**DHCP Failure Modes — `DHCPNAK`, Scope Exhaustion, and Rogue Servers:** When a laptop wakes on a different VLAN and sends `DHCPREQUEST` for its old IP, the server responds with **`DHCPNAK`**, forcing the client back to `DHCPDISCOVER`. If a high-churn subnet runs out of free leases before timers expire, new hosts fall back to `169.254.x.x`. Worst of all, an accidental **rogue DHCP server** (e.g., an unauthorized router plugged into an office switch) can win the `DHCPOFFER` race and hijack clients’ default gateway or DNS server unless switches enforce **DHCP Snooping** (allowing `Offer`/`Ack` replies only on trusted uplink ports).',
           ],
         },
         {
@@ -515,28 +516,28 @@ const dhcpDoraLesson: LessonBody = {
       options: [
         {
           id: 'opt-notify-all-dhcp-servers',
-          label: 'The client still has not committed an IP yet (`0.0.0.0`), and broadcasting `DHCPREQUEST` with the chosen Server ID simultaneously asks one server to commit the lease while releasing tentative offers held by any other redundant DHCP servers on the LAN',
+          label: 'The host still lacks an IP (`0.0.0.0`), and broadcasting `DHCPREQUEST` accepts one server while releasing other offers',
           correct: true,
           explanation:
-            'In redundant multi-server DHCP deployments, multiple servers respond with `DHCPOFFER`. A single broadcast `DHCPREQUEST` informs both the winner and the non-selected servers cleanly.',
+            'In redundant multi-server DHCP deployments, multiple servers respond with `DHCPOFFER`. A single broadcast `DHCPREQUEST` carrying the chosen Server ID informs both the winner and the non-selected servers cleanly.',
         },
         {
           id: 'opt-update-dns-root',
-          label: 'Broadcasting `DHCPREQUEST` updates Root DNS servers across the internet with the host’s MAC address',
+          label: 'Broadcasting `DHCPREQUEST` propagates the client’s MAC-to-IP mapping upward to authoritative internal CoreDNS servers on VLAN 1',
           correct: false,
           explanation:
             'Layer 2/3 LAN broadcasts never leave the local subnet (except as unicast via a configured DHCP Relay to an internal DHCP server).',
         },
         {
           id: 'opt-tcp-handshake-step',
-          label: '`DHCPREQUEST` is actually the third `ACK` packet of a TCP 3-way handshake on port `67`',
+          label: 'Client `DHCPREQUEST` acts as the final `ACK` packet completing a stateful 3-way connection handshake on server port `67`',
           correct: false,
           explanation:
             'DHCP runs strictly over connectionless `UDP/68` ↔ `UDP/67`.',
         },
         {
           id: 'opt-router-arp-flush',
-          label: 'Routers ignore unicast UDP packets on port `67` during daytime leases',
+          label: 'First-hop routers drop unicast `UDP/67` renewals during DORA until a gratuitous ARP frame refreshes the switch CAM table',
           correct: false,
           explanation:
             'In fact, once leased, mid-lease `T1` (50%) renewals DO use unicast `DHCPREQUEST` directly to the leasing server!',
@@ -552,29 +553,29 @@ const dhcpDoraLesson: LessonBody = {
         'After creating a new office VLAN 40 (`10.40.0.0/24`) whose central DHCP server lives in Datacenter VLAN 10 (`10.10.0.50`), every laptop plugged into VLAN 40 shows link `UP` and IPv4 address `169.254.88.14/16` with no internet access. Laptops in VLAN 20 (`10.20.0.0/24`) still lease IPs normally from `10.10.0.50`. What is the most likely root cause?',
       options: [
         {
-          id: 'opt-missing-dhcp-relay',
-          label: 'VLAN 40’s Layer 3 router interface is missing a DHCP Relay (`ip helper-address 10.10.0.50`) configuration (or VLAN 40’s `10.40.0.0/24` scope is missing on `10.10.0.50`), so `DHCPDISCOVER` broadcasts die at the router boundary and clients fall back to RFC 3927 `169.254.0.0/16` link-local addressing',
-          correct: true,
-          explanation:
-            'Routers block `255.255.255.255` broadcasts by default; without DHCP Relay forwarding `Discover` (with `giaddr = 10.40.0.1`) to `10.10.0.50` and a matching `10.40.0.0/24` scope, DORA times out and OSes self-assign `169.254.x.x`.',
-        },
-        {
           id: 'opt-isp-cgnat',
-          label: 'The ISP assigned Carrier-Grade NAT (`169.254.0.0/16`) to VLAN 40',
+          label: 'The upstream router misconfigured Carrier-Grade NAT (`169.254.0.0/16`) on VLAN 40 without injecting a default `0.0.0.0/0` route',
           correct: false,
           explanation:
             'Carrier-Grade NAT uses `100.64.0.0/10`; `169.254.0.0/16` is strictly non-routable IPv4 Link-Local (APIPA).',
         },
         {
           id: 'opt-dns-ttl-expired',
-          label: 'CoreDNS / public DNS `1.1.1.1` returned `169.254.88.14` in an `A` record',
+          label: 'CoreDNS or public `1.1.1.1` cached stale private `A` records pointing VLAN 40 hostnames to `169.254.88.14` link-local IPs',
           correct: false,
           explanation:
             'Host interface IP assignment happens via DHCP before any DNS queries can be routed.',
         },
         {
+          id: 'opt-missing-dhcp-relay',
+          label: 'VLAN 40 lacks DHCP Relay (`ip helper-address 10.10.0.50`) or a `10.40.0.0/24` scope, causing DORA timeout into APIPA',
+          correct: true,
+          explanation:
+            'Routers block `255.255.255.255` broadcasts by default; without DHCP Relay forwarding `Discover` (with `giaddr = 10.40.0.1`) to `10.10.0.50` and a matching `10.40.0.0/24` scope on the DHCP server, DORA times out and OSes self-assign RFC 3927 `169.254.x.x`.',
+        },
+        {
           id: 'opt-bad-ethernet-cable',
-          label: 'Every laptop in VLAN 40 has a severed Layer 1 Ethernet cable',
+          label: 'Every access port on VLAN 40 lost Layer 1 physical link carrier, causing OS NICs to fall back to `169.254.0.0/16` link-local',
           correct: false,
           explanation:
             'If Layer 1 physical carrier is down (`NO-CARRIER`), interfaces remain `DOWN` rather than timing out DORA into link-local `169.254.x.x`.',

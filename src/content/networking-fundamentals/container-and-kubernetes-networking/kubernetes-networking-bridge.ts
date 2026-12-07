@@ -138,14 +138,14 @@ const k8sPodAndServiceVipScene: SceneDefinition = {
     },
     {
       id: 'k8s-readiness-removal',
-      label: '3. Ephemeral Pod Churn — Unready Pod pruned from EndpointSlice instantly',
+      label: '3. Ephemeral Pod Churn — Unready Pod pruned from EndpointSlice',
       description:
-        'When orders-9f0e fails its Readiness Probe (or terminates during a rollout), Kubernetes removes 10.244.2.39 from EndpointSlices immediately so kernel DNAT rules stop selecting it while ClusterIP 10.96.42.10 never changes!',
+        'When orders-9f0e fails its Readiness Probe (or terminates during a rollout), Kubernetes removes 10.244.2.39 from EndpointSlices so nodes asynchronously update kernel DNAT rules while ClusterIP 10.96.42.10 never changes (production Pods pair this with preStop sleep hooks to drain propagation lag cleanly).',
       nodeOverrides: {
         'frontend-pod': { status: 'active' },
         'orders-svc': {
           status: 'active',
-          data: { Selector: '2/3 Ready Endpoints', Mechanism: 'Zero-Downtime Cutover' },
+          data: { Selector: '2/3 Ready Endpoints', Mechanism: 'Graceful Traffic Drain' },
         },
         'orders-pod-1': { status: 'active' },
         'orders-pod-2': { status: 'active' },
@@ -169,7 +169,7 @@ const k8sIngressCoreDnsNetPolScene: SceneDefinition = {
   type: 'sequence',
   title: 'End-to-End Kubernetes Traffic: L7 Ingress → Pod → CoreDNS → NetworkPolicy Enforcement',
   description:
-    'Traces an external HTTPS request entering an L7 Ingress controller, routing to a web Pod, resolving an internal database Service via CoreDNS (UDP/TCP 53), and passing stateful NetworkPolicy ingress/egress checks.',
+    'Traces an external HTTPS request entering an L7 Ingress controller, routing to a web Pod, resolving an internal database Service via CoreDNS (UDP/TCP 53), passing NetworkPolicy enforcement, and blocking an unauthorized analytics Pod.',
   visualContext: { system: 'kubernetes' },
   nodes: [
     {
@@ -210,6 +210,14 @@ const k8sIngressCoreDnsNetPolScene: SceneDefinition = {
       label: 'orders-db-pod (ns: prod)',
       position: { x: 0, y: 0 },
       data: { Policy: 'Allow ONLY app=checkout on :5432' },
+    },
+    {
+      id: 'analytics-pod',
+      type: 'server',
+      asset: 'kubernetes:pod',
+      label: 'analytics-pod (ns: data)',
+      position: { x: 0, y: 0 },
+      data: { Labels: 'app=analytics', Policy: 'Denied by orders-db NetworkPolicy' },
     },
   ],
   edges: [
@@ -253,8 +261,16 @@ const k8sIngressCoreDnsNetPolScene: SceneDefinition = {
       label: '5. DNAT → orders-db:5432 (Permitted by CNI NetworkPolicy!)',
       flow: 'allow',
     },
+    {
+      id: 'k8s-6',
+      source: 'analytics-pod',
+      target: 'db-pod',
+      edgeType: 'data',
+      label: '6. analytics-pod → orders-db:5432 DROPPED by NetworkPolicy',
+      flow: 'deny',
+    },
   ],
-  // Sequence invariant: states.length (6) === edges.length (5) + 1
+  // Sequence invariant: states.length (7) === edges.length (6) + 1
   states: [
     {
       id: 'k8s-init',
@@ -302,6 +318,14 @@ const k8sIngressCoreDnsNetPolScene: SceneDefinition = {
       nodeOverrides: { 'web-pod': { status: 'active' }, 'db-pod': { status: 'active' } },
       edgeOverrides: { 'k8s-5': { animated: true, flow: 'allow' } },
     },
+    {
+      id: 'k8s-s6',
+      label: '6. Unauthorized analytics-pod → orders-db:5432 DROPPED by NetworkPolicy',
+      description:
+        'When an unapproved pod (app=analytics in another namespace) opens TCP/5432 to orders-db-pod, CNI evaluates the same NetworkPolicy and silently drops its SYN packet — protecting east-west database access without IP allowlists.',
+      nodeOverrides: { 'analytics-pod': { status: 'error' }, 'db-pod': { status: 'active' } },
+      edgeOverrides: { 'k8s-6': { animated: true, flow: 'deny' } },
+    },
   ],
 };
 
@@ -332,7 +356,7 @@ const k8sPodAndServiceLesson: LessonBody = {
           items: [
             '**Shared Sandbox `netns` Inside Each Pod:** Containers *inside the same Pod* join one shared `pause` container network namespace (`--network container:pause`). They share **one single Pod IP** and talk to sidecars over `localhost` (`127.0.0.1`).',
             '**Unique Cluster-Wide Pod IP:** Every Pod receives its own unique IP address (e.g., Worker 1 allocates from `10.244.1.0/24`, Worker 2 from `10.244.2.0/24` — zero IP overlap!).',
-            '**Pod-to-Pod Without NAT:** Any Pod on any node can send IP packets directly to any other Pod’s IP on any node **without source or destination NAT** (`10.244.1.14` sees `10.244.2.35`, and vice versa).',
+            '**Direct Pod-to-Pod Without NAT (While Services Use Kernel DNAT):** Any Pod on any node can send IP packets directly to any other Pod’s IP on any node **without source or destination NAT** (`10.244.1.14` sees `10.244.2.35`, and vice versa). By contrast, `Service` ClusterIP virtual IPs rely on node-local kernel DNAT (`iptables`/`IPVS`/`eBPF`) to pick a backend Pod IP.',
           ],
         },
         {
@@ -340,8 +364,8 @@ const k8sPodAndServiceLesson: LessonBody = {
           headers: ['CNI Data-Plane Pattern', 'How Cross-Node Packets Travel on the Wire', 'Cloud & Operational Trade-Offs'],
           rows: [
             [
-              '**Overlay Encapsulation** (Cilium VXLAN/Geneve, Calico VXLAN, Flannel)',
-              'Pod packet (`10.244.1.14 → 10.244.2.35`) enters host `veth`, gets wrapped inside an **outer UDP packet** (`Worker1_IP → Worker2_IP`, `UDP/8472` VXLAN or `UDP/6081` Geneve), crosses the cloud subnet, and gets decapsulated on Worker 2.',
+              '**Overlay Encapsulation** (Calico VXLAN, Cilium VXLAN/Geneve, Flannel)',
+              'Pod packet (`10.244.1.14 → 10.244.2.35`) enters host `veth`, gets wrapped inside an **outer UDP packet** (`Worker1_IP → Worker2_IP`, `UDP/4789` Calico/IANA VXLAN, `UDP/8472` Flannel/Cilium VXLAN, or `UDP/6081` Geneve), crosses the cloud subnet, and gets decapsulated on Worker 2.',
               '**Conserves scarce Cloud VPC subnet IPs** (Pod CIDRs live in an independent overlay space!). Costs `~50 bytes` of outer IP+UDP+VXLAN header overhead (CNI automatically sets Pod `eth0` `MTU = 1450` on `1500`-MTU networks to avoid fragmentation!).',
             ],
             [
@@ -408,32 +432,32 @@ const k8sPodAndServiceLesson: LessonBody = {
         'Pod `checkout-6f8b` runs two containers inside the same Pod (`app` listening on `:8080` and `metrics-sidecar` listening on `:9090`), while Pod `inventory-2a1c` runs on another worker node. How do `app` and `metrics-sidecar` communicate versus how `checkout-6f8b` communicates with `inventory-2a1c`?',
       options: [
         {
-          id: 'opt-shared-pod-netns-vs-flat-cni',
-          label: '`app` and `metrics-sidecar` share the exact same Pod Linux `netns` (one Pod IP) and talk over `localhost` (`127.0.0.1`), whereas `checkout-6f8b` and `inventory-2a1c` have distinct cluster-wide Pod IPs that communicate across nodes without NAT via the CNI plugin (typically through `inventory`’s `Service` VIP)',
-          correct: true,
-          explanation:
-            'Every Pod is a shared network namespace (`localhost` within the Pod, no duplicate ports allowed between containers in the *same* Pod), while inter-Pod communication uses flat CNI routing across unique Pod IPs.',
-        },
-        {
           id: 'opt-every-pod-uses-p-flag',
-          label: 'Both containers inside `checkout-6f8b` get different IPs on `docker0` and require `docker run -p` DNAT to talk to each other',
+          label: 'Both containers inside `checkout-6f8b` receive separate `docker0` IPs and need `docker run -p` port-forwarding rules to connect internally',
           correct: false,
           explanation:
             'Containers in the same Pod share a single `pause` sandbox `netns` and a single Pod IP.',
         },
         {
+          id: 'opt-shared-pod-netns-vs-flat-cni',
+          label: '`app` and `metrics-sidecar` share one Pod `netns` over `localhost`, while `checkout-6f8b` reaches `inventory-2a1c` via flat CNI Pod IPs',
+          correct: true,
+          explanation:
+            'Every Pod is a shared network namespace (`localhost` within the Pod, no duplicate ports allowed between containers in the *same* Pod), while inter-Pod communication uses flat CNI routing across unique cluster-wide Pod IPs (typically behind `inventory`’s `Service` VIP) without NAT.',
+        },
+        {
           id: 'opt-all-pods-share-localhost-across-cluster',
-          label: 'All Pods across all worker nodes share `127.0.0.1`, so `checkout-6f8b` dials `127.0.0.1` to reach `inventory-2a1c` on Node 2',
+          label: 'All Pods across worker nodes share a cluster-wide `127.0.0.1` loopback, so `checkout-6f8b` reaches Node 2 over `localhost`',
           correct: false,
           explanation:
             '`127.0.0.1` is strictly scoped to a single Pod’s own network namespace.',
         },
         {
           id: 'opt-cross-node-requires-public-internet',
-          label: 'Cross-node Pod packets must exit to the public internet and re-enter via DNS Root servers',
+          label: 'Cross-node Pod traffic must hairpin through an external NAT Gateway because worker nodes assign overlapping `172.17.0.2` Pod IPs',
           correct: false,
           explanation:
-            'CNI routes cross-node Pod traffic privately across the cluster/VPC network (via VXLAN/Geneve overlay or native VPC routing).',
+            'Unlike per-host `docker0` bridges, Kubernetes CNI allocates non-overlapping cluster-wide Pod CIDRs and routes Pod-to-Pod traffic directly without NAT (via overlay or native VPC routing).',
         },
       ],
     },
@@ -446,32 +470,32 @@ const k8sPodAndServiceLesson: LessonBody = {
         'You deploy a Go API container listening on `0.0.0.0:8080` with label `app: payments` (3 Ready Pods). You create a `ClusterIP` Service `payments-svc` with `selector: { app: payments }`, `port: 80`, and `targetPort: 80` (forgetting to set `targetPort: 8080`). What happens when another Pod runs `curl http://payments-svc`?',
       options: [
         {
-          id: 'opt-dnat-wrong-targetport-rst',
-          label: 'CoreDNS resolves `payments-svc` to its `ClusterIP`, and the caller node’s kernel DNATs `ClusterIP:80` → `PodIP:80`, where nothing is listening inside the Pod (Go is on `:8080`), causing the Pod’s kernel to immediately return `TCP RST` (`Connection refused`)',
-          correct: true,
-          explanation:
-            '`Service.spec.ports.port` (`80`) is the virtual ClusterIP port, while `targetPort` must match the actual listening container socket (`8080`) inside the Pod!',
-        },
-        {
           id: 'opt-coredns-returns-nxdomain-targetport',
-          label: 'CoreDNS inspects the Go binary and returns `NXDOMAIN` whenever `targetPort` differs from `8080`',
+          label: 'CoreDNS probes container port `:80` continuously and returns `NXDOMAIN` whenever `targetPort` mismatches the binary',
           correct: false,
           explanation:
             'CoreDNS publishes the `Service` `ClusterIP` as soon as the `Service` object exists, regardless of whether `targetPort` matches the listening socket.',
         },
         {
           id: 'opt-service-pod-crashes-oom',
-          label: 'The `payments-svc` Linux container crashes with `CrashLoopBackOff`',
+          label: 'The `payments-svc` proxy Pod fails readiness probes and restarts in `CrashLoopBackOff` with exit status `OOMKilled`',
           correct: false,
           explanation:
             'A Kubernetes `Service` is not a Pod or container — it is a control-plane API object realized via kernel `eBPF` / `IPVS` / `iptables` DNAT rules.',
         },
         {
           id: 'opt-arp-fails-on-node',
-          label: 'Ethernet switches drop the frame because `port: 80` only supports UDP',
+          label: 'CNI VXLAN encapsulation drops traffic when `Service.spec.ports.port` (`80`) uses a mismatched number from `targetPort`',
           correct: false,
           explanation:
-            'Kubernetes Service ports default to `protocol: TCP`.',
+            'CNI VXLAN forwards packets natively across nodes; `port` to `targetPort` mapping is standard kernel DNAT and fails only when nothing listens on `targetPort`.',
+        },
+        {
+          id: 'opt-dnat-wrong-targetport-rst',
+          label: 'CoreDNS resolves `ClusterIP`, kernel DNATs to `PodIP:80` (closed inside Pod), and the Pod replies `TCP RST`',
+          correct: true,
+          explanation:
+            '`Service.spec.ports.port` (`80`) is the virtual ClusterIP port, while `targetPort` (`8080`) must match the listening container socket inside the Pod or the kernel immediately emits `TCP RST` (`Connection refused`).',
         },
       ],
     },
@@ -518,7 +542,7 @@ options ndots:5`,
       blocks: [
         {
           type: 'paragraph',
-          text: 'Remember our Layer 4 vs. Layer 7 Load Balancer comparison from Category 6? It maps **1-to-1** onto Kubernetes external exposure:',
+          text: 'Remember our Layer 4 vs. Layer 7 Load Balancer comparison from **Application Networking (Proxies, Load Balancers & CDNs)**? It maps **1-to-1** onto Kubernetes external exposure:',
         },
         {
           type: 'list',
@@ -544,7 +568,7 @@ options ndots:5`,
         {
           type: 'code',
           language: 'yaml',
-          caption: 'Locking down orders-db ingress AND safely permitting CoreDNS UDP/53 + TCP/53 on egress',
+          caption: 'Locking down orders-db ingress AND permitting checkout egress to orders-db:5432 + CoreDNS UDP/53 & TCP/53',
           code: `apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
@@ -556,7 +580,6 @@ spec:
       app: orders-db
   policyTypes:
     - Ingress
-    - Egress
   ingress:
     - from:
         - podSelector:
@@ -565,7 +588,26 @@ spec:
       ports:
         - protocol: TCP
           port: 5432             # ...may connect to TCP/5432!
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: checkout-egress-zero-trust
+  namespace: prod
+spec:
+  podSelector:
+    matchLabels:
+      app: checkout
+  policyTypes:
+    - Egress
   egress:
+    - to:
+        - podSelector:
+            matchLabels:
+              app: orders-db
+      ports:
+        - protocol: TCP
+          port: 5432
     - to:
         - namespaceSelector:
             matchLabels:
@@ -620,28 +662,28 @@ spec:
       options: [
         {
           id: 'opt-egress-blocked-coredns-53',
-          label: 'Enabling `policyTypes: ["Egress"]` switched `checkout` Pods from default-allow to default-deny egress, dropping all `UDP/53` and `TCP/53` queries to `CoreDNS` (`kube-system`) — adding an egress rule allowing `UDP/53` + `TCP/53` to CoreDNS fixes name resolution while keeping internet egress locked down',
+          label: 'Setting `policyTypes: ["Egress"]` flipped unlisted `checkout` egress to default-deny, dropping `UDP/53` and `TCP/53` queries to `CoreDNS`',
           correct: true,
           explanation:
-            'In Kubernetes `NetworkPolicy`, once `Egress` is selected on a Pod, every egress packet not matched by an explicit `to`/`ports` rule is dropped — including DNS lookups to `10.96.0.10:53`!',
+            'In Kubernetes `NetworkPolicy`, once `Egress` is selected on a Pod, every egress packet not matched by an explicit `to`/`ports` rule is dropped — including DNS lookups to `10.96.0.10:53`. Adding an egress allow rule for `UDP/53` and `TCP/53` to `kube-dns` restores DNS while keeping internet egress locked down.',
         },
         {
           id: 'opt-postgres-requires-udp-5432',
-          label: 'PostgreSQL wire connections run over `UDP/5432` rather than `TCP/5432`',
+          label: 'PostgreSQL wire protocol switches dynamically to `UDP/5432` when `NetworkPolicy` inspects TLS handshakes inside `prod`',
           correct: false,
           explanation:
             'PostgreSQL uses `TCP/5432` (confirmed by the direct Pod IP `:5432` test succeeding); the `lookup orders-db: i/o timeout` error specifically pinpoints DNS timeout.',
         },
         {
           id: 'opt-networkpolicy-deletes-service',
-          label: 'Applying a `NetworkPolicy` automatically deletes all `ClusterIP` Services in the namespace',
+          label: 'Applying an egress `NetworkPolicy` automatically removes `ClusterIP` DNS records from `EndpointSlice` across that namespace',
           correct: false,
           explanation:
-            '`NetworkPolicy` only filters L3/L4 packet flows in CNI; it never deletes `Service` API objects.',
+            '`NetworkPolicy` only filters L3/L4 packet flows in CNI; it never deletes `Service` or `EndpointSlice` API objects.',
         },
         {
-          id: 'opt-ndots-requires-port-443',
-          label: 'CoreDNS inside Kubernetes listens exclusively on `TCP/443` DoH',
+          id: 'opt-coredns-port-443-doh',
+          label: 'CoreDNS inside Kubernetes listens exclusively on `TCP/443` DoH rather than plaintext cluster DNS ports inside `kube-system`',
           correct: false,
           explanation:
             'Cluster Pod `/etc/resolv.conf` queries CoreDNS over standard `UDP/53` and `TCP/53`.',
@@ -657,29 +699,29 @@ spec:
         'A platform team runs 25 HTTP/gRPC microservices across namespaces `checkout` and `catalog` and wants a single public HTTPS endpoint (`api.example.com`) with TLS 1.3 termination and URL path routing (`/v1/checkout/*`, `/v1/catalog/*`), plus internal calls from `checkout` Pods to the `inventory` Service inside namespace `catalog`. Which architecture achieves both cleanly?',
       options: [
         {
-          id: 'opt-single-ingress-clusterip-fqdn',
-          label: 'Keep all 25 microservices as private `ClusterIP` Services, expose **one** L7 `Ingress` / Gateway controller for `api.example.com` path routing + TLS termination, and have `checkout` Pods dial `http://inventory.catalog.svc.cluster.local` (or `http://inventory.catalog`) via CoreDNS',
-          correct: true,
-          explanation:
-            'One L7 Ingress/Gateway controller consolidates external TLS termination and URL routing onto private `ClusterIP` backends, while `<service>.<namespace>.svc.cluster.local` resolves Services cleanly across namespaces.',
-        },
-        {
           id: 'opt-25-l4-nlbs-localhost',
-          label: 'Create 25 separate `type: LoadBalancer` Layer 4 TCP Services sharing the same IP and have `checkout` dial `http://localhost` to reach namespace `catalog`',
+          label: 'Expose 25 `type: LoadBalancer` Layer 4 Services sharing one VIP and configure `checkout` to dial `http://localhost` cross-ns',
           correct: false,
           explanation:
             '25 separate L4 `LoadBalancer` Services provision 25 distinct cloud load balancers unable to do URL path routing, and `localhost` never crosses Pods or namespaces.',
         },
         {
           id: 'opt-hardcode-ephemeral-pod-ips',
-          label: 'Delete CoreDNS and hardcode the current `10.244.x.y` Pod IPs into ConfigMaps after each deployment',
+          label: 'Disable CoreDNS lookups inside `prod` and inject current `10.244.x.y` Pod IPs directly into Pod ConfigMaps on every deploy',
           correct: false,
           explanation:
             'Pod IPs change constantly during autoscaling, rolling updates, and node maintenance — CoreDNS + `Service` VIPs exist specifically to decouple callers from ephemeral Pod IPs.',
         },
         {
+          id: 'opt-single-ingress-clusterip-fqdn',
+          label: 'Use private `ClusterIP` Services behind one TLS/L7 `Ingress` controller, dialing `inventory.catalog.svc.cluster.local`',
+          correct: true,
+          explanation:
+            'One L7 Ingress/Gateway controller consolidates external TLS 1.3 termination and URL path routing (`/v1/checkout/*`, `/v1/catalog/*`) onto private `ClusterIP` backends, while `<service>.<namespace>.svc.cluster.local` resolves Services cleanly across namespaces.',
+        },
+        {
           id: 'opt-nodeport-only-no-tls',
-          label: 'Have internet users type `http://<worker-node-ip>:31492` directly into their browsers',
+          label: 'Expose all 25 microservices directly via high `NodePort`s (`31492–31516`) with static worker-node A-records instead of Ingress',
           correct: false,
           explanation:
             'Raw high `NodePort`s (`30000–32767`) lack TLS termination, standard `:443` firewall compatibility, L7 path routing, and node IP high availability.',

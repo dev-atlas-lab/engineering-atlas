@@ -183,6 +183,8 @@ describe('calculateCidr in cloud (-5 reserved IPs) modes', () => {
       '10.0.1.3',
       '10.0.1.255',
     ]);
+    expect(aws24.cloudReservedIps[2]?.purpose).toContain('Amazon-provided DNS');
+    expect(aws24.cloudReservedIps[3]?.purpose).toContain('AWS for future use');
 
     const azure29 = calculateCidr('10.0.2.8', 29, 'azure-vnet');
     expect(azure29.totalAddresses).toBe(8);
@@ -190,6 +192,8 @@ describe('calculateCidr in cloud (-5 reserved IPs) modes', () => {
     expect(azure29.firstUsableHost).toBe('10.0.2.12');
     expect(azure29.lastUsableHost).toBe('10.0.2.14');
     expect(azure29.cloudReservedIps).toHaveLength(5);
+    expect(azure29.cloudReservedIps[2]?.purpose).toContain('Azure DNS');
+    expect(azure29.cloudReservedIps[3]?.purpose).toContain('Azure DNS');
   });
 
   it('returns 0 usable hosts and null first/last usable host for /30, /31, and /32 in cloud mode', () => {

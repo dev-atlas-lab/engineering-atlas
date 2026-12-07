@@ -61,6 +61,7 @@ export const natPatAndNetworkSegmentation: ConceptMeta = {
     'firewalls-stateful-filtering-and-nacls',
   ],
   relatedConcepts: [
+    'encapsulation-and-decapsulation',
     'cloud-vnets-vpcs-subnets-and-routing',
     'docker-and-container-networking',
     'connecting-networks',

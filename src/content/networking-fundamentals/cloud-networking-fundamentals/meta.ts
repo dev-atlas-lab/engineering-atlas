@@ -22,6 +22,8 @@ export const cloudVnetsVpcsSubnetsAndRouting: ConceptMeta = {
     'nat-pat-and-network-segmentation',
   ],
   relatedConcepts: [
+    'subnets-cidr-and-gateways',
+    'nat-pat-and-network-segmentation',
     'cloud-connectivity-security-and-reference-architectures',
     'firewalls-stateful-filtering-and-nacls',
     'virtual-networks',

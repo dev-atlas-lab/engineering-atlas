@@ -595,7 +595,7 @@ function applyStep4ComputeMetrics(state: TopologyExplorerState): TopologyExplore
       effectiveThroughputMbps: 0,
       aggregateFabricMbps:
         topology === 'star' && failedComponent === 'single-link'
-          ? roundTo((nodeCount - 1) * linkBandwidthMbps * ETHERNET_TCP_EFFICIENCY, 1)
+          ? roundTo(Math.floor((nodeCount - 1) / 2) * linkBandwidthMbps * ETHERNET_TCP_EFFICIENCY, 1)
           : 0,
       bandwidthVsLatencyInsight:
         'Delivery failed (0 Mbps throughput): no amount of link bandwidth rescues a topology whose single point of failure severed all paths between Client A and Server B.',

@@ -125,6 +125,14 @@ const encapsulationPipelineScene: SceneDefinition = {
       label: 'Strip L2–L4 → Decrypt TLS → Deliver 512 B',
       flow: 'allow',
     },
+    {
+      id: 'pmtud-icmp',
+      source: 'routerHop',
+      target: 'senderKernelNic',
+      edgeType: 'response',
+      label: 'ICMP Type 3 Code 4 (Fragmentation Needed: Next-Hop MTU = 1400)',
+      flow: 'pending',
+    },
   ],
   states: [
     {
@@ -137,6 +145,7 @@ const encapsulationPipelineScene: SceneDefinition = {
         'lan1-wire': { animated: true, flow: 'allow' },
         'wan-wire': { flow: 'pending' },
         'up-stack': { flow: 'pending' },
+        'pmtud-icmp': { flow: 'pending' },
       },
     },
     {
@@ -148,6 +157,7 @@ const encapsulationPipelineScene: SceneDefinition = {
         'lan1-wire': { flow: 'allow' },
         'wan-wire': { animated: true, flow: 'allow' },
         'up-stack': { flow: 'pending' },
+        'pmtud-icmp': { flow: 'pending' },
       },
     },
     {
@@ -158,22 +168,24 @@ const encapsulationPipelineScene: SceneDefinition = {
       edgeOverrides: {
         'wan-wire': { flow: 'allow' },
         'up-stack': { animated: true, flow: 'allow' },
+        'pmtud-icmp': { flow: 'pending' },
       },
     },
     {
       id: 'pmtud-drop',
       label: '4. Oversized Packet Hit: MTU Gate (DF=1)',
       description:
-        'If the L3 IPv4 packet (e.g. 1462 B) exceeds Router R1’s egress tunnel MTU (1400 B) with DF=1, R1 drops the packet and returns ICMP Type 3 Code 4 (Fragmentation Needed) for Path MTU Discovery.',
+        'If the L3 IPv4 packet (e.g. 1462 B) exceeds Router R1’s egress tunnel MTU (1400 B) with DF=1, R1 drops the oversized packet on the egress path and returns ICMP Type 3 Code 4 (Fragmentation Needed) back to the sender for Path MTU Discovery.',
       nodeOverrides: {
         routerHop: { status: 'error', data: { Action: 'DROP: 1462 B > 1400 B MTU (DF=1)' } },
         receiverKernelNic: { status: 'inactive' },
         receiverApp: { status: 'inactive' },
       },
       edgeOverrides: {
-        'lan1-wire': { flow: 'deny', label: 'ICMP Type 3 Code 4 → Lower Path MTU!' },
-        'wan-wire': { flow: 'blocked', label: 'Blocked by 1400 B egress MTU' },
+        'lan1-wire': { flow: 'allow', label: 'LAN 1 Frame (1462 B L3 Packet, DF=1)' },
+        'wan-wire': { flow: 'deny', label: 'Dropped: 1462 B > 1400 B Egress MTU' },
         'up-stack': { flow: 'blocked' },
+        'pmtud-icmp': { animated: true, flow: 'allow', label: 'ICMP Type 3 Code 4 → Lower Path MTU!' },
       },
     },
   ],
@@ -201,7 +213,7 @@ const encapsulationAndDecapsulationLesson: LessonBody = {
           type: 'list',
           ordered: true,
           items: [
-            '**L7–L5 Application & Presentation (`PDU: Data`):** User-space code formats an HTTP request or DNS query (say, `512 B`). When using HTTPS, TLS 1.3 encrypts those bytes into an authenticated Application Data record (`ContentType = 0x17`), adding a 5-byte outer header, 1-byte encrypted inner content type, and 16-byte AEAD integrity tag (`+22 B` → `534 B`).',
+            '**L7–L5 Application & Presentation (`PDU: Data`):** User-space code formats an HTTP request or DNS query (say, `512 B`). When using HTTPS, **TLS 1.3** *(covered in detail in Application Networking)* encrypts those bytes into an authenticated Application Data record (`ContentType = 0x17`), adding a 5-byte outer header, 1-byte encrypted inner content type, and 16-byte AEAD integrity tag (`+22 B` → `534 B`).',
             '**L4 Transport (`PDU: Segment` for TCP, `Datagram` for UDP):** The OS kernel transport stack prepends either a **20-byte TCP header** (32 B when TCP Timestamps options are enabled) carrying Source Port, Destination Port, Sequence/Acknowledgment numbers, Window size, and Checksum — or a lean **8-byte UDP header** carrying only ports, length, and checksum.',
             '**L3 Network (`PDU: Packet`):** The kernel IP layer consults the routing table, stamps `srcIP`, `dstIP`, `TTL` (or IPv6 `Hop Limit`), `Protocol` (`6` for TCP, `17` for UDP), and fragmentation flags (`DF=1`) inside a **20-byte IPv4 header** (or fixed **40-byte IPv6 header**).',
             '**L2 Data Link (`PDU: Frame`) & L1 Physical (`PDU: Bits`):** Unique among layers, Ethernet wraps **both ends** of the IP packet: a **14-byte Ethernet II header** (`dstMAC` of the immediate next-hop, `srcMAC` of the egress NIC, and 2-byte `EtherType` such as `0x0800` for IPv4 or `0x86DD` for IPv6) in front, plus a **4-byte Frame Check Sequence (FCS)** CRC-32 trailer at the back so the NIC can compute the checksum in a single streaming hardware pass as bits serialize onto Layer 1.',
@@ -247,7 +259,7 @@ const encapsulationAndDecapsulationLesson: LessonBody = {
         {
           type: 'list',
           items: [
-            '**Why encapsulation tunnels shrink effective MTU:** Wrapping packets inside IPSec VPNs, WireGuard (`1,420 B`), VXLAN (`1,450 B`), or GRE adds outer IP/UDP/tunnel headers. A `1,500 B` inner packet plus `50 B` of VXLAN overhead equals `1,550 B` — too big for a `1,500 B` physical underlay!',
+            '**Why encapsulation tunnels shrink effective MTU:** Wrapping packets inside IPsec VPNs, WireGuard (`1,420 B`), VXLAN (`1,450 B`), or GRE (covered in depth in Security, Cloud, and Kubernetes modules) adds outer IP/UDP/tunnel headers. A `1,500 B` inner packet plus `50 B` of VXLAN overhead equals `1,550 B` — too big for a `1,500 B` physical underlay!',
             '**Modern stacks set `DF = 1` (Don’t Fragment):** Splitting packets on transit routers wastes router CPU and causes catastrophic goodput collapse if a single fragment is lost. IPv4 endpoints therefore set `DF = 1`, and **IPv6 abolished in-network router fragmentation altogether** (only the source host may fragment in IPv6).',
             '**Path MTU Discovery (`PMTUD`):** When a router encounters an IPv4 packet with `DF = 1` larger than its egress link MTU, it drops the packet and returns **ICMP Type 3, Code 4 (`Fragmentation Needed and DF Set`, carrying the next-hop MTU)** — or **ICMPv6 Type 2 (`Packet Too Big`)**. The sender OS caches this smaller Path MTU for that destination and shrinks outgoing segments automatically.',
           ],
@@ -260,7 +272,7 @@ const encapsulationAndDecapsulationLesson: LessonBody = {
         {
           type: 'callout',
           tone: 'success',
-          text: 'Cloud Engineer Perspective: Datacenter fabrics inside AWS VPCs (`9,001 B` Jumbo Frames) and Azure VNets support higher internal MTUs for east-west throughput, while Internet Gateways, Direct Connect / VPN links, and Kubernetes overlay CNIs (Calico VXLAN, Cilium WireGuard) clamp TCP `SYN` MSS or configure pod interface MTUs down to `1,400–1,450 B` to prevent drops.',
+          text: 'Cloud Engineer Perspective: Intra-VPC traffic in AWS supports up to `9,001 B` jumbo frames (while traffic exiting an **AWS Internet Gateway** is capped at `1,500 B` MTU), and Azure accelerated VNet VM interfaces support `~4,000 B` intra-fabric MTUs versus `1,500 B` public Internet egress. Overlays and encrypted tunnels (VPN gateways, Calico VXLAN, Cilium WireGuard) clamp TCP `SYN` MSS or lower pod interface MTUs (`1,400–1,450 B`) to prevent blackholes.',
         },
       ],
     },
@@ -284,24 +296,24 @@ const encapsulationAndDecapsulationLesson: LessonBody = {
         },
         {
           id: 'b',
-          label: 'IPv4 Total Length = `440 B`; Ethernet frame = `458 B`',
-          correct: true,
-          explanation:
-            'Correct! `400 B` HTTP + `20 B` TCP + `20 B` IPv4 = `440 B` Layer 3 IPv4 packet; adding the `14 B` Ethernet II header and `4 B` FCS trailer yields `458 B` on the wire.',
-        },
-        {
-          id: 'c',
           label: 'IPv4 Total Length = `458 B`; Ethernet frame = `458 B`',
           correct: false,
           explanation:
             'IPv4 `Total Length` measures only Layer 3 and above; it never counts the surrounding Layer 2 Ethernet header or FCS trailer.',
         },
         {
+          id: 'c',
+          label: 'IPv4 Total Length = `440 B`; Ethernet frame = `458 B`',
+          correct: true,
+          explanation:
+            'Correct! `400 B` HTTP + `20 B` TCP + `20 B` IPv4 = `440 B` Layer 3 IPv4 packet; adding the `14 B` Ethernet II header and `4 B` FCS trailer yields `458 B` on the wire.',
+        },
+        {
           id: 'd',
-          label: 'IPv4 Total Length = `1,500 B`; Ethernet frame = `1,518 B`, because Ethernet pads every frame to full MTU',
+          label: 'IPv4 Total Length = `440 B`; Ethernet frame = `454 B` (FCS excluded)',
           correct: false,
           explanation:
-            'Ethernet pads frames up to the *minimum* 64-byte frame size if too tiny, never up to the 1,500-byte *maximum* MTU.',
+            '`440 B` is the correct IPv4 Total Length, but omitting the 4-byte CRC-32 FCS trailer undercounts the 458-byte Ethernet frame actually transmitted onto the wire.',
         },
       ],
     },
@@ -316,31 +328,31 @@ const encapsulationAndDecapsulationLesson: LessonBody = {
       options: [
         {
           id: 'a',
-          label: 'TCP port 443 requires ICMP Echo Replies to complete its 3-way handshake',
+          label: 'The client TCP stack requires ICMP Echo Replies (`Type 0`) after `ClientHello` to validate tunnel latency before scaling its receive window',
           correct: false,
           explanation:
-            '`nc -vz` already proved the TCP 3-way handshake completes without ICMP.',
+            '`nc -vz` already proved the TCP 3-way handshake completes without ICMP Echo; TCP never waits on ICMP Echo Replies to open or scale connections.',
         },
         {
           id: 'b',
-          label: 'A Path MTU Discovery (PMTUD) blackhole: the server’s multi-kilobyte TLS Certificate sends `1,500 B` `DF=1` packets that the VPN router drops, and the firewall swallows the resulting `ICMP Type 3 Code 4` feedback',
+          label: 'A Path MTU Discovery blackhole: oversized `DF=1` TLS certificate packets drop at the tunnel while the firewall blocks `ICMP Type 3 Code 4`',
           correct: true,
           explanation:
             'Correct! Small `SYN`/`ACK` and `ClientHello` packets fit easily inside `1,400 B`, whereas full-sized `1,500 B` `ServerHello + Certificate` segments exceed `1,400 B` with `DF=1`. Blocking `ICMP Fragmentation Needed` prevents the server from learning it must shrink its TCP segments.',
         },
         {
           id: 'c',
-          label: 'TLS 1.3 forbids running inside IPSec VPN tunnels due to double encryption',
+          label: 'Encapsulating TLS 1.3 inside IPSec ESP causes double-cipher padding conflicts that the VPN gateway rejects after receiving `ClientHello`',
           correct: false,
           explanation:
-            'Layered encryption (HTTPS inside IPSec or WireGuard) is completely valid and ubiquitous; the issue is strictly packet size versus tunnel MTU.',
+            'Layered encryption (HTTPS/TLS inside IPSec or WireGuard) is completely valid and ubiquitous; the issue is strictly inner packet size versus tunnel MTU.',
         },
         {
           id: 'd',
-          label: 'The VPN router rewrote the TCP Destination Port from 443 to 500',
+          label: 'The IPSec gateway NATs TCP destination port `443` to UDP port `500` during `ClientHello`, causing the git server to drop the TLS stream',
           correct: false,
           explanation:
-            'Tunnel encapsulation wraps the inner packet without corrupting inner TCP destination ports.',
+            'UDP port 500 is used for IKE control-plane negotiation between VPN gateways, never for rewriting inner encapsulated HTTPS TCP ports.',
         },
       ],
     },
@@ -355,31 +367,31 @@ const encapsulationAndDecapsulationLesson: LessonBody = {
       options: [
         {
           id: 'a',
-          label: 'Ethernet `EtherType = 0x0800` (IPv4) → IPv4 `Protocol = 6` (TCP) → TCP `Destination Port = 443`',
-          correct: true,
+          label: 'Ethernet `Destination MAC` → IPv4 `TTL = 64` → TCP `Window Size` → TLS `SNI`',
+          correct: false,
           explanation:
-            'Correct! Each layer carries an explicit upper-layer protocol identifier: `EtherType` selects the network-layer stack, `Protocol` (or IPv6 `Next Header`) selects TCP vs. UDP, and the destination port + socket 5-tuple selects the receiving process.',
+            'Destination MAC filters frames at the NIC, TTL bounds routing hops, and SNI sits inside user-space TLS — none of them demultiplex L2→L3→L4 kernel handlers.',
         },
         {
           id: 'b',
-          label: 'Ethernet `Source MAC` → IPv4 `TTL` → TLS `SNI`',
+          label: 'Ethernet `CRC-32 FCS` → IPv4 `Header Checksum` → TCP `Checksum` → HTTP `Host`',
           correct: false,
           explanation:
-            'Neither Source MAC nor TTL identifies upper-layer protocols, and SNI sits inside the user-space TLS handshake above the kernel TCP socket.',
+            'Checksums and FCS validate integrity rather than demultiplexing protocols, and the kernel knows nothing about HTTP headers.',
         },
         {
           id: 'c',
-          label: 'Ethernet `FCS` → IPv4 `Header Checksum` → HTTP `Host` header',
+          label: 'Ethernet `Source MAC` → ARP `EtherType = 0x0806` → IPv4 `DSCP` → TCP `Port 443`',
           correct: false,
           explanation:
-            'Checksums validate integrity rather than demultiplexing protocols, and the kernel knows nothing about HTTP headers.',
+            'ARP (`0x0806`) is a separate link-layer resolution exchange rather than an IPv4 encapsulation layer, and DSCP marks QoS priority rather than transport protocol.',
         },
         {
           id: 'd',
-          label: 'ARP `Operation = 2` → UDP `Port 53` → TCP `Port 443`',
-          correct: false,
+          label: 'Ethernet `EtherType = 0x0800` → IPv4 `Protocol = 6` → TCP `DstPort = 443`',
+          correct: true,
           explanation:
-            'ARP (`0x0806`) and DNS (`UDP/53`) are separate control/resolution exchanges, not encapsulation layers inside an HTTPS packet.',
+            'Correct! Each layer carries an explicit upper-layer protocol identifier: `EtherType` selects IPv4 (`0x0800`), `Protocol` (or IPv6 `Next Header`) selects TCP (`6`) vs. UDP (`17`), and the destination port + socket 5-tuple selects the receiving process.',
         },
       ],
     },
@@ -451,7 +463,7 @@ const whyMacIpAndPortAllExistLesson: LessonBody = {
             [
               'Can It Aggregate Routes?',
               'No — two Dell laptops on opposite sides of Earth share the same OUI!',
-              'Yes — millions of hosts summarize into one `/12` or `/32` BGP prefix',
+              'Yes — thousands of hosts summarize into one `/12` (IPv4) or `/32` (IPv6) BGP prefix',
               'Not applicable — ports have zero meaning without a host IP',
             ],
           ],
@@ -494,31 +506,31 @@ const whyMacIpAndPortAllExistLesson: LessonBody = {
       options: [
         {
           id: 'a',
-          label: '48-bit MAC addresses are too small to uniquely number every device on Earth, whereas 32-bit IPv4 is larger',
+          label: 'MAC addresses are flat vendor-assigned IDs rather than topological prefixes, preventing route aggregation',
+          correct: true,
+          explanation:
+            'Correct! Because MAC OUIs identify the hardware vendor rather than network location, global routers could never summarize millions of endpoints behind compact prefixes like `/24` or `/48`.',
+        },
+        {
+          id: 'b',
+          label: '48-bit MAC addresses lack sufficient address space for global hosts, whereas 32-bit IPv4 provides more unique IDs',
           correct: false,
           explanation:
             '48 bits (2^48 ≈ 281 trillion) is actually 65,536× larger than 32-bit IPv4 (2^32 ≈ 4.3 billion)! Address space size is not why MACs cannot be routed globally.',
         },
         {
-          id: 'b',
-          label: 'MAC addresses are flat manufacturer-assigned identifiers rather than topological network prefixes, so they cannot be hierarchically aggregated into compact routing tables',
-          correct: true,
-          explanation:
-            'Correct! Because MAC OUIs identify the hardware vendor rather than network location, routers could never summarize millions of endpoints behind a single prefix.',
-        },
-        {
           id: 'c',
-          label: 'Switches strip MAC addresses on every port whereas routers preserve MAC addresses end-to-end',
+          label: 'Layer 2 switches rewrite MAC addresses on every hop while Layer 3 routers preserve original NIC MACs end-to-end',
           correct: false,
           explanation:
             'This is inverted: Layer 2 switches preserve MAC addresses across a LAN, whereas Layer 3 routers strip and rewrite MAC addresses at every subnet boundary.',
         },
         {
           id: 'd',
-          label: 'MAC addresses only support UDP traffic and cannot carry TCP segments',
+          label: 'Ethernet MAC framing restricts payloads to connectionless datagrams and lacks an EtherType identifier for TCP/IP',
           correct: false,
           explanation:
-            'Ethernet frames are completely agnostic to Layer 4 transport protocols and carry IPv4/IPv6 packets containing TCP, UDP, ICMP, or any other protocol.',
+            'Ethernet frames carry EtherType (`0x0800` for IPv4, `0x86DD` for IPv6) and are completely agnostic to TCP, UDP, ICMP, or any other IP payload.',
         },
       ],
     },
@@ -533,31 +545,31 @@ const whyMacIpAndPortAllExistLesson: LessonBody = {
       options: [
         {
           id: 'a',
-          label: 'No — TCP’s 16-bit port field limits any single server IP to at most 65,535 simultaneous connections total',
+          label: 'No — TCP’s 16-bit port field caps any single server IP at 65,535 simultaneous open sockets across all clients',
           correct: false,
           explanation:
-            '65,535 is the range of a single port field, not the number of unique 5-tuples across distinct remote client IPs.',
+            '65,535 is the range of a single 16-bit port field, not the number of unique 5-tuples across distinct remote client IPs.',
         },
         {
           id: 'b',
-          label: 'Yes — the kernel identifies each established TCP connection by its 5-tuple `(TCP, srcIP, srcPort, dstIP, dstPort)`, so distinct client `srcIP` values make every socket unique on `dstPort 443` (subject only to RAM and file-descriptor limits)',
-          correct: true,
+          label: 'Yes, because after the 3-way handshake the server kernel moves each client onto an unused local ephemeral port',
+          correct: false,
           explanation:
-            'Correct! Because `srcIP` differs across those 200,000 clients, their 5-tuples never collide on `203.0.113.50:443`. Ephemeral port exhaustion only hits when *all four* other tuple elements `(TCP, srcIP, dstIP, dstPort)` are identical.',
+            'TCP/HTTPS never moves established connections off port `443`; every packet across all 200,000 connections keeps targeting `dstPort = 443`.',
         },
         {
           id: 'c',
-          label: 'Yes, but only because the router rewrites `dstPort 443` into unique 32-bit MAC ports',
-          correct: false,
+          label: 'Yes — sockets key on the 5-tuple `(TCP, srcIP, srcPort, dstIP, dstPort)`, so distinct client `srcIP`s stay unique',
+          correct: true,
           explanation:
-            'MAC addresses have no ports, and pure routers never touch TCP destination ports.',
+            'Correct! Because `srcIP` differs across those 200,000 clients, their 5-tuples never collide on `203.0.113.50:443` (bounded only by RAM and file-descriptor limits). Ephemeral port exhaustion only hits when all four other tuple elements `(TCP, srcIP, dstIP, dstPort)` are identical.',
         },
         {
           id: 'd',
-          label: 'No — TLS 1.3 requires opening a separate dedicated listening port on the server for each client session',
+          label: 'No — TLS 1.3 requires one exclusive listening port per active client session to keep AEAD encryption keys isolated',
           correct: false,
           explanation:
-            'All HTTPS clients connect to the exact same listening port `:443`.',
+            'All HTTPS clients connect to the exact same listening port `:443`, while TLS 1.3 isolates per-socket AEAD keys inside each connection’s user-space state.',
         },
       ],
     },
@@ -572,31 +584,31 @@ const whyMacIpAndPortAllExistLesson: LessonBody = {
       options: [
         {
           id: 'a',
-          label: 'So a transmitting hardware NIC can stream header and payload bytes straight onto the wire while computing the CRC-32 on the fly, appending the final 4-byte result at the tail with zero buffering delay',
-          correct: true,
-          explanation:
-            'Correct! Putting the CRC-32 at the end allows cut-through/streaming hardware calculation in one pass over the preceding bytes without storing the entire frame first to backfill a header field.',
-        },
-        {
-          id: 'b',
-          label: 'Because routers only strip headers and preserve trailers end-to-end across the Internet',
+          label: 'Because Layer 3 routers strip Ethernet headers at each hop while preserving the original FCS trailer end-to-end',
           correct: false,
           explanation:
             'Routers verify and strip both the Ethernet header and the FCS trailer on ingress, then compute a brand-new FCS for the egress link.',
         },
         {
+          id: 'b',
+          label: 'So NIC hardware can compute CRC-32 while streaming bytes onto the wire and append it last without buffering',
+          correct: true,
+          explanation:
+            'Correct! Putting the CRC-32 at the end allows cut-through/streaming hardware calculation in one pass over the preceding bytes without storing the entire frame first to backfill a header field.',
+        },
+        {
           id: 'c',
-          label: 'Because CRC-32 protects only the TCP port numbers and ignores the Ethernet header',
+          label: 'Because CRC-32 validates only the Layer 4 TCP/UDP payload bytes and skips the preceding Ethernet MAC header',
           correct: false,
           explanation:
             'The Ethernet FCS covers the entire frame from Destination MAC through the end of the payload.',
         },
         {
           id: 'd',
-          label: 'To hide the checksum from Wireshark packet captures',
+          label: 'Because IEEE 802.3 hardware strips trailers only after the kernel IP stack delivers data to user space',
           correct: false,
           explanation:
-            'NICs normally strip valid FCS trailers in hardware before handing frames to the OS, not for secrecy, and capture interfaces can retain FCS via `ethtool -K eth0 rx-fcs on`.',
+            'NIC hardware validates and strips valid FCS trailers at Layer 2 before passing frames to the OS kernel (unless capture flags like `ethtool -K eth0 rx-fcs on` are enabled).',
         },
       ],
     },

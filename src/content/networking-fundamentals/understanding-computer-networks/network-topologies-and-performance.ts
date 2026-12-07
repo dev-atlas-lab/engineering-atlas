@@ -484,27 +484,27 @@ const topologiesLesson: LessonBody = {
       options: [
         {
           id: 'a',
-          label: '66 circuits, using N(N - 1) / 2 = (12 × 11) / 2.',
+          label: '66 circuits, using the formula N(N - 1) / 2.',
           correct: true,
           explanation:
-            'Correct. Each of the 12 routers connects to 11 peers, and dividing by 2 avoids double-counting bidirectional links: 132 / 2 = 66 circuits.',
+            'Correct. Each of the 12 routers connects to 11 peers, and dividing by 2 avoids double-counting bidirectional links: (12 × 11) / 2 = 66 circuits.',
         },
         {
           id: 'b',
-          label: '12 circuits, because each router only needs one uplink.',
+          label: '12 circuits, because each router needs one uplink.',
           correct: false,
           explanation: '12 links describes a Star or single Ring topology, not a full mesh.',
         },
         {
           id: 'c',
-          label: '144 circuits, using N² = 12 × 12.',
+          label: '144 circuits, using N² across every router pair.',
           correct: false,
           explanation:
             'N² double-counts every peer pair and includes self-loops; undirected full-mesh links scale as N(N - 1) / 2.',
         },
         {
           id: 'd',
-          label: '24 circuits, using 2N.',
+          label: '24 circuits, using 2N for bidirectional links.',
           correct: false,
           explanation: '2N corresponds to dual-homed spokes or a dual ring, not all-to-all mesh connectivity.',
         },
@@ -522,23 +522,23 @@ const topologiesLesson: LessonBody = {
         {
           id: 'a',
           label:
-            'Connectivity stays intact: Leaf-1 and Leaf-6 withdraw Spine-2 from their ECMP tables and forward all flows across the remaining 3 Spine switches with 25% reduced aggregate cross-rack bandwidth.',
-          correct: true,
-          explanation:
-            'Correct. Because every Leaf connects to all 4 Spines via active-active ECMP, losing 1 of 4 Spines removes 25% of bisection capacity while keeping 100% of racks reachable in the exact same 4-link-hop path length.',
-        },
-        {
-          id: 'b',
-          label:
-            '25% of datacenter servers lose all network connectivity because their dedicated Spine switch is offline.',
+            '25% of datacenter racks lose all east-west connectivity because servers attached to Spine-2 become isolated.',
           correct: false,
           explanation:
             'Endpoints never attach directly to Spine switches; they attach to Leaf switches, each of which uplinks to every Spine.',
         },
         {
+          id: 'b',
+          label:
+            'Connectivity stays intact across the remaining 3 Spine switches, reducing aggregate cross-rack ECMP capacity by 25%.',
+          correct: true,
+          explanation:
+            'Correct. Because every Leaf connects to all 4 Spines via active-active ECMP, Leaf-1 and Leaf-6 withdraw Spine-2 from their ECMP tables and forward all flows across the 3 surviving Spines — removing 25% of bisection capacity while keeping 100% of racks reachable in 4 link hops.',
+        },
+        {
           id: 'c',
           label:
-            'Leaf-1 forwards packets directly over a Leaf-1-to-Leaf-6 horizontal cable until Spine-2 reboots.',
+            'Leaf-1 reroutes inter-rack flows directly across horizontal Leaf-to-Leaf mesh cables until Spine-2 recovers.',
           correct: false,
           explanation:
             'Strict Leaf-Spine Clos fabrics do not run direct Leaf-to-Leaf mesh cables across the hall; all inter-rack traffic transits the surviving Spine switches.',
@@ -556,7 +556,7 @@ const topologiesLesson: LessonBody = {
         {
           id: 'a',
           label:
-            'Hosts wired with separate twisted-pair cables into a legacy Ethernet repeater hub form a physical star, but operate as a logical shared bus because every frame broadcasts to all ports.',
+            'Hosts wired into an Ethernet repeater hub form a physical star, yet operate as a logical shared bus because every bit repeats out all ports.',
           correct: true,
           explanation:
             'Correct. Physical point-to-point cabling hid an internal electrical bus where collisions occurred across all connected stations.',
@@ -564,7 +564,7 @@ const topologiesLesson: LessonBody = {
         {
           id: 'b',
           label:
-            'Six cloud VMs running a full-mesh WireGuard VPN overlay exchange encrypted peer-to-peer packets directly at Layer 3 while physically traversing a multi-tier Leaf-Spine fabric underneath.',
+            'Cloud VMs running a full-mesh WireGuard overlay exchange peer-to-peer packets logically while traversing a physical Leaf-Spine fabric underneath.',
           correct: true,
           explanation:
             'Correct. Overlay tunnels decouple the logical full-mesh peer graph seen by applications from the physical spine-and-leaf switches carrying the outer UDP packets.',
@@ -572,18 +572,18 @@ const topologiesLesson: LessonBody = {
         {
           id: 'c',
           label:
-            'Replacing Cat5e copper patch cords with single-mode fiber cables automatically turns a Star topology into a Full Mesh without adding ports.',
+            'Replacing Cat5e copper patch cords with optical fiber changes a Star network into a logical Ring because fiber paths carry signals one way.',
           correct: false,
           explanation:
-            'Changing physical media changes link speed and distance reach, not the graph structure of nodes and links.',
+            'Changing physical transmission media alters link speed, duplex mechanics, and distance reach, not the underlying graph structure of nodes and links.',
         },
         {
           id: 'd',
           label:
-            'Logical topology only exists on Wi-Fi networks, whereas wired networks only have physical topology.',
+            'Running a Star Ethernet switch in full-duplex mode turns its physical star wiring into a physical full mesh with direct host-to-host cables.',
           correct: false,
           explanation:
-            'VLANs, routing protocols, VPNs, and VXLAN overlays create logical topologies on wired networks constantly.',
+            'Full-duplex operation eliminates wire collisions on each point-to-point link, but traffic between two hosts still physically traverses the central switch.',
         },
       ],
     },
@@ -746,24 +746,26 @@ const performanceLesson: LessonBody = {
         {
           id: 'a',
           label:
-            'Virtually unchanged (~6.0 seconds) — the 6 seconds come from 40 sequential speed-of-light propagation round-trips (40 × 150 ms), which higher bandwidth cannot reduce.',
-          correct: true,
-          explanation:
-            'Correct. Serializing small SQL packets takes microseconds even at 1 Gbps; the 6-second stall is pure sequential RTT propagation. Eliminating the N+1 query pattern or placing a read/regional replica near the service is required.',
-        },
-        {
-          id: 'b',
-          label: 'Roughly 10× faster (~0.61 seconds), because link bandwidth increased 10×.',
+            'Roughly 10× faster (~0.61 seconds), because increasing link bandwidth 10× cuts total query transfer time proportionally.',
           correct: false,
           explanation:
             'Increasing bandwidth reduces serialization time (`L / R`), not fiber propagation time (`d / v`). Photons still travel at ~200,000 km/s in glass.',
         },
         {
-          id: 'c',
-          label: 'Exactly 2× faster (~3.05 seconds), because full-duplex links halve RTT.',
+          id: 'b',
+          label:
+            'Roughly 2× faster (~3.05 seconds), because 10 Gbps full-duplex optics transmit requests and replies concurrently, halving RTT.',
           correct: false,
           explanation:
             'Full-duplex links prevent half-duplex collisions, they do not double the speed of light across the Pacific Ocean.',
+        },
+        {
+          id: 'c',
+          label:
+            'Virtually unchanged (~6.0 seconds), because 40 sequential RTTs are bound by propagation delay, not bandwidth.',
+          correct: true,
+          explanation:
+            'Correct. Serializing small SQL packets takes microseconds even at 1 Gbps; the 6-second stall comes from 40 sequential speed-of-light propagation round-trips (40 × 150 ms = 6.0 s). Eliminating the N+1 query pattern or placing a read/regional replica near the service is required.',
         },
       ],
     },
@@ -779,7 +781,7 @@ const performanceLesson: LessonBody = {
         {
           id: 'a',
           label:
-            'Queuing delay is the primary source of network jitter because buffer occupancy fluctuates dynamically with competing traffic bursts, whereas physical propagation distance stays fixed.',
+            'Fluctuating router queue occupancy from competing bursts is the main cause of jitter, since physical propagation distance remains fixed.',
           correct: true,
           explanation:
             'Correct. Physical cable length does not change millisecond to millisecond; variations in switch/router output queue depth create inter-packet arrival variance (jitter).',
@@ -787,7 +789,7 @@ const performanceLesson: LessonBody = {
         {
           id: 'b',
           label:
-            'In real-time WebRTC audio/video calls, packets that arrive later than the receiver’s playout jitter buffer deadline must be discarded, producing user-visible glitches similar to packet loss.',
+            'In real-time WebRTC calls, packets arriving past the receiver’s playout jitter buffer deadline are dropped and behave like packet loss.',
           correct: true,
           explanation:
             'Correct. Interactive media cannot pause playback indefinitely waiting for a late UDP packet; excessive jitter turns delayed packets into late-loss drops.',
@@ -795,7 +797,7 @@ const performanceLesson: LessonBody = {
         {
           id: 'c',
           label:
-            'Making router FIFO buffers infinitely large eliminates both packet loss and queuing latency simultaneously.',
+            'Deploying oversized router FIFO queues prevents tail drops while keeping interactive queuing latency near zero across congested WAN links.',
           correct: false,
           explanation:
             'Huge unmanaged FIFO queues cause severe bufferbloat — eliminating drops at the cost of massive queuing latency spikes.',
@@ -803,7 +805,7 @@ const performanceLesson: LessonBody = {
         {
           id: 'd',
           label:
-            'Packet loss has zero effect on TCP bulk throughput as long as raw link bandwidth is at least 10 Gbps.',
+            'Even 1% packet loss has negligible impact on single-stream TCP bulk throughput as long as the WAN link bandwidth is 10 Gbps or higher.',
           correct: false,
           explanation:
             'Loss-based TCP congestion control interprets packet drops as congestion and cuts its sending window sharply, severely throttling single-stream WAN throughput.',
@@ -835,7 +837,7 @@ const performanceLesson: LessonBody = {
         },
         {
           id: 'c',
-          label: '200 milliseconds one-way',
+          label: '200 milliseconds one-way (400 ms minimum round-trip)',
           correct: false,
           explanation:
             'This is off by a factor of 10 (4,000 / 200,000 = 0.02 s = 20 ms, not 0.2 s).',

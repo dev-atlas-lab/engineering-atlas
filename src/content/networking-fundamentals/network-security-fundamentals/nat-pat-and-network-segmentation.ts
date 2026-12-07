@@ -310,7 +310,7 @@ const natPatAndNotAFirewallLesson: LessonBody = {
       blocks: [
         {
           type: 'paragraph',
-          text: 'IPv4 provides $2^{32}$ (~4.29 billion) addresses — far too few for every VM, container, phone, and laptop on Earth to hold a globally routable IP. **RFC 1918** solved internal addressing by reserving `10.0.0.0/8`, `172.16.0.0/12`, and `192.168.0.0/16` for private networks, but internet routers immediately drop packets carrying RFC 1918 source or destination addresses. **Network Address Translation (NAT)** bridges private and public address spaces by rewriting IP headers in flight.',
+          text: 'IPv4 provides 2³² (~4.29 billion) addresses — far too few for every VM, container, phone, and laptop on Earth to hold a globally routable IP. **RFC 1918** solved internal addressing by reserving `10.0.0.0/8`, `172.16.0.0/12`, and `192.168.0.0/16` for private networks, but internet routers immediately drop packets carrying RFC 1918 source or destination addresses. **Network Address Translation (NAT)** bridges private and public address spaces by rewriting IP headers in flight.',
         },
         {
           type: 'paragraph',
@@ -353,7 +353,7 @@ NAT Translation Table on 203.0.113.50:
         {
           type: 'callout',
           tone: 'warning',
-          text: 'DevOps Engineer Perspective: A single public IPv4 on a NAT Gateway has roughly **64,512 usable ports** (`1024–65535`) per destination `{IP, port, protocol}` tuple (and on Azure SNAT / some enterprise NAT pools, a single VM is pre-allocated a much smaller slice like 1,024 SNAT ports!). If a Node.js, Go, or Python service creates a brand-new TCP connection per outbound HTTP call instead of reusing an HTTP keep-alive connection pool, thousands of sockets linger in `TIME_WAIT` on the NAT Gateway and trigger **SNAT port exhaustion** — causing sporadic outbound timeouts under load. Always reuse keep-alive pools and attach multiple public IPs to high-scale NAT Gateways!',
+          text: 'DevOps Engineer Perspective: An **AWS NAT Gateway** supports up to **~55,000** simultaneous connections per unique destination `(IP, port, protocol)` per Elastic IP (while **Azure NAT Gateway** provides **64,512** SNAT ports per public IP, dynamically allocated rather than pre-sliced like legacy Azure Load Balancer SNAT). Note that NAT Gateways expire conntrack mappings via their own idle and TCP `FIN` timers — while on an individual Linux client VM, the local ephemeral port range (`32768–60999`, ~28k ports) and host `TIME_WAIT` table often exhaust first when an app opens unpooled short-lived sockets! Always enable HTTP keep-alive connection pooling and scale NAT public IPs when outbound fan-out exceeds tens of thousands of flows per destination.',
         },
       ],
     },
@@ -393,7 +393,7 @@ NAT Translation Table on 203.0.113.50:
         {
           type: 'callout',
           tone: 'info',
-          text: 'Cloud Engineer Perspective: Notice how cleanly AWS and Azure prove that NAT ≠ Firewall in **IPv6**! In dual-stack cloud VPCs, instances receive globally unique IPv6 addresses (`2600:...`) with zero NAT rewrite. To preserve "outbound-only private subnet" semantics without NAT, AWS provides an **Egress-Only Internet Gateway** — which is literally a **stateful IPv6 firewall** (allowing outbound `NEW` + inbound `ESTABLISHED`), proving that stateful filtering was always the real security mechanism!',
+          text: 'Cloud Engineer Perspective: IPv6 proves cleanly that stateful filtering — never NAT — provides the real security boundary! In dual-stack cloud networks, workloads receive globally unique IPv6 addresses with zero NAT rewrite: AWS provides an **Egress-Only Internet Gateway (EOIGW)**, a stateful gateway allowing outbound-initiated IPv6 traffic and established return flows while blocking unsolicited inbound connections (whereas Azure enforces the same boundary via NSGs and UDRs).',
         },
       ],
     },
@@ -411,7 +411,7 @@ NAT Translation Table on 203.0.113.50:
         {
           id: 'a',
           label:
-            'Both the Layer 3 IPv4 header checksum **and** the Layer 4 TCP/UDP checksum (plus a new Layer 2 Ethernet FCS on the egress NIC)',
+            'Both the Layer 3 IPv4 header checksum and Layer 4 TCP/UDP pseudo-header checksum (plus L2 Ethernet FCS)',
           correct: true,
           explanation:
             'Changing `Source IP` invalidates the IPv4 header checksum, and changing *either* `Source IP` (included in the L4 pseudo-header) or `Source Port` invalidates the TCP/UDP checksum.',
@@ -419,7 +419,7 @@ NAT Translation Table on 203.0.113.50:
         {
           id: 'b',
           label:
-            'Only the Layer 3 IPv4 header checksum, because TCP checksums cover only application payload bytes',
+            'Only the Layer 3 IPv4 header checksum, because TCP checksums protect only TCP payload bytes and sequence fields',
           correct: false,
           explanation:
             'TCP and UDP checksums cover the L4 header, payload, and a 12-byte IPv4 pseudo-header containing Source and Destination IP addresses.',
@@ -427,7 +427,7 @@ NAT Translation Table on 203.0.113.50:
         {
           id: 'c',
           label:
-            'Neither checksum, because TLS 1.3 authentication tags replace transport checksums',
+            'Neither checksum needs updating when TLS 1.3 AEAD authentication tags replace L3/L4 validation on WAN hops',
           correct: false,
           explanation:
             'OS kernels validate IPv4 and TCP checksums in the network stack *before* delivering bytes to user-space TLS libraries.',
@@ -446,23 +446,23 @@ NAT Translation Table on 203.0.113.50:
         {
           id: 'a',
           label:
-            'NAT neither blocks lateral east-west connections from compromised VMs inside peered/local private subnets nor prevents the database host from initiating unauthorized outbound C2/exfiltration connections through the NAT Gateway',
-          correct: true,
-          explanation:
-            'Intra-VPC traffic routes directly via the `local` route without touching the NAT Gateway at all, and the NAT Gateway happily translates any outbound connection initiated from inside the private subnet unless firewall rules restrict it.',
-        },
-        {
-          id: 'b',
-          label:
-            'NAT Gateways broadcast all private RFC 1918 routing tables onto public BGP peers by default',
+            'NAT Gateways advertise internal RFC 1918 VPC prefixes onto external ISP BGP tables whenever EC2 VMs emit SYNs',
           correct: false,
           explanation:
             'NAT Gateways translate private source IPs to their own public Elastic IP; they never advertise RFC 1918 prefixes to the internet.',
         },
         {
+          id: 'b',
+          label:
+            'NAT neither stops lateral VPC traffic nor blocks private VMs from dialing external attacker C2 servers',
+          correct: true,
+          explanation:
+            'Intra-VPC traffic routes directly via the `local` route without touching the NAT Gateway at all, and the NAT Gateway happily translates any outbound connection initiated from inside the private subnet unless firewall rules restrict it.',
+        },
+        {
           id: 'c',
           label:
-            'PAT only translates UDP packets and forwards all inbound TCP `SYN` packets untouched',
+            'Carrier-grade PAT translates UDP streams only and forwards unsolicited inbound TCP `SYN` packets uninspected',
           correct: false,
           explanation:
             'PAT translates TCP, UDP, and ICMP Query IDs.',
@@ -481,26 +481,26 @@ NAT Translation Table on 203.0.113.50:
         {
           id: 'a',
           label:
-            'Opening and closing 3,000 short-lived TCP sockets/sec exhausted the NAT Gateway’s ~64,512 ephemeral source ports toward `{198.51.100.80, 443, TCP}` while closed sockets lingered in `TIME_WAIT`',
-          correct: true,
-          explanation:
-            '25 seconds × 3,000 connections/sec = 75,000 sockets — exceeding the 65,535 16-bit port ceiling for a single `{natPublicIP, dstIP, dstPort, TCP}` tuple before `TIME_WAIT` timers recycle ports! Enabling HTTP/1.1 keep-alive or HTTP/2 connection pooling reuses a handful of sockets.',
-        },
-        {
-          id: 'b',
-          label:
-            'The private subnet ran out of `/24` IPv4 host addresses because every TCP connection consumes a new IP address',
+            'The private subnet ran out of `/24` IPv4 addresses because each concurrent HTTPS socket consumes one subnet IP',
           correct: false,
           explanation:
             'Outbound sockets consume 16-bit ephemeral *port* numbers on the NAT IP, not subnet IP addresses.',
         },
         {
-          id: 'c',
+          id: 'b',
           label:
-            'Stateless NACLs blocked port `443` after 65,535 bytes of payload',
+            'Stateless Network ACLs throttled outbound TCP `:443` once a single socket transferred more than 65,535 bytes',
           correct: false,
           explanation:
             '`ErrorPortAllocation` is specifically a NAT Gateway SNAT port-pool exhaustion metric, not a byte-quota firewall rule.',
+        },
+        {
+          id: 'c',
+          label:
+            'Opening 3,000 sockets/sec exhausted ~64,512 SNAT ports toward `{198.51.100.80, 443}` while `TIME_WAIT` lingered',
+          correct: true,
+          explanation:
+            '25 seconds × 3,000 connections/sec = 75,000 sockets — exceeding the 65,535 16-bit port ceiling for `{natPublicIP, dstIP, dstPort, TCP}` before `TIME_WAIT` timers recycle ports! Enabling HTTP/1.1 keep-alive or HTTP/2 connection pooling reuses a handful of sockets.',
         },
       ],
     },
@@ -540,7 +540,7 @@ const vpnDmzAndZeroTrustLesson: LessonBody = {
           items: [
             '**Site-to-Site VPN (IPsec IKEv2 + ESP):** Links two network gateways (such as an on-premises firewall and a Cloud VPN Gateway) continuously, often exchanging dynamic routes over **BGP** across the tunnel. When a NAT device sits in front of an IPsec peer, IPsec wraps ESP inside **UDP port 4500 (`NAT-Traversal` / `NAT-T`)** so PAT gateways have L4 ports to translate.',
             '**Point-to-Site / Client VPN (WireGuard, OpenVPN, IPsec):** Attaches a virtual network interface (`utun0` / `wg0`) on an individual device. **Split-tunnel** configurations route only corporate CIDRs (`10.20.0.0/16`) into `wg0`, whereas **full-tunnel** configurations push `0.0.0.0/0` through the VPN for centralized egress inspection.',
-            '**Failure Mode — Tunnel MTU Exhaustion:** Adding outer IP + UDP + cipher/auth headers consumes **32–80 bytes** of every `1500`-byte Ethernet frame, shrinking the inner tunnel MTU to `1400–1420` bytes! If a firewall along the path foolishly blocks `ICMP Fragmentation Needed`, small commands (`ssh` login prompt, `ping`) succeed while large payloads (`git clone`, TLS certificate chains, large SQL result sets) hang silently! VPN gateways mitigate this with **TCP MSS Clamping**, rewriting the TCP `SYN` Maximum Segment Size option down to `1360` bytes so endpoints never send oversized segments.',
+            '**Tunnel Encapsulation Overhead & TCP MSS Clamping:** Outer IP + UDP + cipher headers consume **32–80 bytes** per frame, shrinking the inner tunnel MTU to `1,400–1,420` bytes. Beyond allowing **Path MTU Discovery** ICMP replies (covered in **Encapsulation & Decapsulation**), VPN gateways enforce **TCP MSS Clamping**, rewriting the TCP `SYN` MSS down to `1,360` bytes so bulk TLS/`git` segments fit cleanly inside the tunnel.',
           ],
         },
       ],
@@ -596,34 +596,34 @@ const vpnDmzAndZeroTrustLesson: LessonBody = {
       id: 'net-kc-nat-pat-and-network-segmentation-4',
       type: 'scenario',
       prompt:
-        'After establishing a Site-to-Site IPsec VPN between an on-premises office and a cloud VPC, engineers verify that `ping 10.20.2.18` and interactive `ssh` login prompts work cleanly, yet `git clone` and HTTPS responses larger than 1,420 bytes hang indefinitely until timing out. What is the most likely root cause?',
+        'A branch firewall behind an ISP carrier PAT router establishes an IKEv2 Phase-1 session (`UDP/500`) to a cloud VPN concentrator, yet Phase-2 encrypted traffic using raw ESP (`IP protocol 50`) silently drops at the PAT router. How does IPsec NAT-Traversal (`NAT-T`) fix this?',
       difficulty: 'advanced',
       learningObjective:
-        'Diagnose VPN tunnel encapsulation MTU exhaustion and Path MTU Discovery blackholes',
+        'Explain why raw ESP lacks L4 port headers for PAT translation and how UDP/4500 NAT-T encapsulation solves it',
       options: [
         {
           id: 'a',
           label:
-            'Outer IPsec/UDP encapsulation headers reduced the effective tunnel MTU below `1500` bytes while a firewall blocked `ICMP Fragmentation Needed`, causing full-sized TCP segments to drop; clamping TCP `MSS` (e.g. `1360` bytes) resolves the stall',
+            'NAT-T wraps ESP frames inside outer `UDP/4500` headers so PAT gateways have source/destination ports to translate',
           correct: true,
           explanation:
-            'Tiny `ping` and keystroke SSH packets easily fit under `1400` bytes, whereas bulk TLS/Git transfers fill the full segment size (`1460` MSS + `40` TCP/IP + `60+` IPsec > `1500` link MTU). Clamping TCP MSS on `SYN` packets ensures endpoints size segments to fit inside the encrypted tunnel.',
+            'Raw IPsec ESP (`IP protocol 50`) carries no TCP or UDP port numbers, so many-to-one PAT routers cannot demultiplex return flows. Once NAT is detected during IKEv2, both peers switch to `UDP/4500` (`NAT-T`) so standard 5-tuple PAT translation succeeds.',
         },
         {
           id: 'b',
           label:
-            'IPsec ESP only encrypts ICMP and port `22`, dropping port `443` by protocol design',
+            'NAT-T instructs IKEv2 to disable ESP integrity tags so the PAT router can recalculate inner IPv4 checksums cleanly',
           correct: false,
           explanation:
-            'IPsec tunnel mode encapsulates entire Layer 3 IP packets regardless of upper-layer TCP port.',
+            'Integrity tags authenticate the outer ciphertext and never prevent translation if a UDP port header exists; removing ESP integrity would fatally break IPsec authentication.',
         },
         {
           id: 'c',
           label:
-            'VLAN 802.1Q tags stripped the TCP sequence numbers from packets exceeding 1,024 bytes',
+            'NAT-T opens a temporary static 1:1 Dynamic NAT lease per TCP socket inside the ISP PAT translation table',
           correct: false,
           explanation:
-            '802.1Q adds a 4-byte Layer 2 VLAN header on local switch trunks and never modifies Layer 4 TCP sequence fields.',
+            'An ISP carrier PAT gateway has no integration with branch IKEv2 control planes to allocate Dynamic NAT leases; NAT-T works transparently using `UDP/4500`.',
         },
       ],
     },
@@ -639,23 +639,23 @@ const vpnDmzAndZeroTrustLesson: LessonBody = {
         {
           id: 'a',
           label:
-            'It isolates internet-reachable edge proxies in a perimeter zone separated by strict firewall policies from internal subnets, preventing a compromised edge host from having unrestricted local reachability to internal databases',
-          correct: true,
-          explanation:
-            'Internet-facing services carry the highest exposure surface. Housing them in a DMZ ensures that any traffic moving deeper into the private core must pass a second internal firewall boundary restricted to narrow application APIs.',
-        },
-        {
-          id: 'b',
-          label:
-            'It eliminates the need for TLS encryption on public HTTPS traffic',
+            'A DMZ removes the need for TLS encryption on public endpoints while forwarding cleartext flows straight to SQL cores',
           correct: false,
           explanation:
             'Public callers still require HTTPS/TLS over the untrusted internet to the DMZ endpoint.',
         },
         {
+          id: 'b',
+          label:
+            'A DMZ isolates public proxies behind inner firewalls so a compromised edge host lacks direct DB reachability',
+          correct: true,
+          explanation:
+            'Internet-facing services carry the highest exposure surface. Housing them in a screened DMZ ensures traffic moving deeper into the private core must pass a second internal firewall boundary restricted to narrow application APIs.',
+        },
+        {
           id: 'c',
           label:
-            'It allows RFC 1918 addresses to be routed directly across the public internet without NAT',
+            'A DMZ assigns globally routable RFC 1918 addresses so internet clients connect directly to private subnets without NAT',
           correct: false,
           explanation:
             'DMZ hosts still require public IPs or DNAT/load-balancer VIPs to receive internet traffic.',
@@ -674,26 +674,26 @@ const vpnDmzAndZeroTrustLesson: LessonBody = {
         {
           id: 'a',
           label:
-            'Requiring every east-west microservice call to pass both per-workload microsegmentation rules **and** mutual TLS (`mTLS`) cryptographic identity verification rather than trusting any caller with a `10.20.x.x` source IP',
-          correct: true,
-          explanation:
-            'Zero Trust never equates private subnet membership (`10.20.0.0/16`) with authorization; it verifies workload cryptographic identity, encrypts east-west traffic, and enforces least-privilege microsegmentation on every connection.',
-        },
-        {
-          id: 'b',
-          label:
-            'Replacing all internal Security Groups with a single perimeter VPN concentrator that grants authenticated users full `/16` access',
+            'Consolidating security into one corporate VPN gateway that trusts all packets carrying internal `/16` source IPs',
           correct: false,
           explanation:
             'Broad `/16` access once inside the VPN is the exact "castle-and-moat" anti-pattern Zero Trust replaces.',
         },
         {
-          id: 'c',
+          id: 'b',
           label:
-            'Using obscure private CIDR blocks like `172.29.84.0/24` so attackers cannot guess internal IP addresses',
+            'Allocating non-sequential RFC 1918 subnet ranges like `172.29.84.0/24` so scanners cannot map production hosts',
           correct: false,
           explanation:
             'Obscuring RFC 1918 ranges provides zero real security once a workload inside the network is compromised and inspects local routes or DNS.',
+        },
+        {
+          id: 'c',
+          label:
+            'Enforcing per-workload microsegmentation and `mTLS` identity on every call rather than trusting `10.20.x.x` IPs',
+          correct: true,
+          explanation:
+            'Zero Trust never equates private subnet membership (`10.20.0.0/16`) with authorization; it verifies workload cryptographic identity via `mTLS`, encrypts east-west traffic, and enforces least-privilege microsegmentation on every connection.',
         },
       ],
     },

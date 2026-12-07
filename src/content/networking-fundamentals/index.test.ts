@@ -302,6 +302,48 @@ describe('Networking Fundamentals loaded content schema validation', () => {
     }
   });
 
+  it('knowledge checks balance option positions, unique option IDs, and answer-length distribution', () => {
+    const positionCounts = new Map<number, number>([
+      [0, 0],
+      [1, 0],
+      [2, 0],
+      [3, 0],
+    ]);
+    let singleCorrectTotal = 0;
+    let correctIsLongest = 0;
+
+    for (const lesson of allLessons) {
+      for (const question of lesson.knowledgeCheck ?? []) {
+        const optionIds = question.options.map((o) => o.id);
+        expect(new Set(optionIds).size, `${question.id}: duplicate option IDs`).toBe(
+          optionIds.length,
+        );
+
+        if (question.type === 'multi-select') continue;
+
+        singleCorrectTotal += 1;
+        const correctIdx = question.options.findIndex((o) => o.correct);
+        expect(correctIdx, question.id).toBeGreaterThanOrEqual(0);
+        positionCounts.set(correctIdx, (positionCounts.get(correctIdx) ?? 0) + 1);
+
+        const correctLen = question.options[correctIdx]!.label.length;
+        const maxDistractorLen = Math.max(
+          ...question.options.filter((_, idx) => idx !== correctIdx).map((o) => o.label.length),
+        );
+        if (correctLen > maxDistractorLen) {
+          correctIsLongest += 1;
+        }
+      }
+    }
+
+    expect(singleCorrectTotal).toBe(114);
+    for (const [idx, count] of positionCounts.entries()) {
+      expect(count, `correct position ${idx} count`).toBeGreaterThan(0);
+      expect(count / singleCorrectTotal, `correct position ${idx} share`).toBeLessThanOrEqual(0.35);
+    }
+    expect(correctIsLongest / singleCorrectTotal).toBeLessThanOrEqual(0.35);
+  });
+
   it('every SVG visualization has a description, valid node/boundary refs, sequence arity, and passes validateSceneVisuals', () => {
     let sceneCount = 0;
     for (const lesson of allLessons) {
@@ -314,10 +356,21 @@ describe('Networking Fundamentals loaded content schema validation', () => {
         expect(scene.states.length, scene.id).toBe(scene.edges.length + 1);
       }
       const nodeIds = new Set(scene.nodes.map((n) => n.id));
+      const edgeIds = new Set(scene.edges.map((e) => e.id));
       for (const edge of scene.edges) {
         expect(nodeIds.has(edge.source) && nodeIds.has(edge.target), `${scene.id}:${edge.id}`).toBe(
           true,
         );
+      }
+      const stateIds = scene.states.map((s) => s.id);
+      expect(new Set(stateIds).size, `${scene.id}: duplicate state IDs`).toBe(stateIds.length);
+      for (const state of scene.states) {
+        for (const nodeId of Object.keys(state.nodeOverrides ?? {})) {
+          expect(nodeIds.has(nodeId), `${scene.id}:${state.id}:nodeOverride:${nodeId}`).toBe(true);
+        }
+        for (const edgeId of Object.keys(state.edgeOverrides ?? {})) {
+          expect(edgeIds.has(edgeId), `${scene.id}:${state.id}:edgeOverride:${edgeId}`).toBe(true);
+        }
       }
       for (const boundary of scene.boundaries ?? []) {
         expect(boundary.nodeIds.length, `${scene.id}:${boundary.id}`).toBeGreaterThan(0);
@@ -380,6 +433,29 @@ describe('Networking Fundamentals loaded content schema validation', () => {
           }
         }
       }
+    }
+  });
+});
+
+describe('Networking Fundamentals simulation determinism & safety guard', () => {
+  const simulationSources = import.meta.glob<string>(
+    ['./*/*-simulation.ts', './*/cidr-math.ts'],
+    {
+      query: '?raw',
+      import: 'default',
+      eager: true,
+    },
+  );
+
+  it('all 9 simulations and cidr-math.ts remain pure and free of non-deterministic or unsafe APIs', () => {
+    const entries = Object.entries(simulationSources);
+    expect(entries).toHaveLength(10);
+    const forbidden =
+      /\b(?:Math\.random|Date\.now|new\s+Date|performance\.now|crypto\.(?:randomUUID|getRandomValues)|window\.|document\.|localStorage|sessionStorage|dangerouslySetInnerHTML|new\s+Function)\b|\b(?:fetch|eval)\s*\(/;
+    for (const [filePath, source] of entries) {
+      expect(forbidden.test(source), `forbidden non-deterministic/unsafe API in ${filePath}`).toBe(
+        false,
+      );
     }
   });
 });

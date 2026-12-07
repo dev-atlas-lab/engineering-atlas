@@ -134,11 +134,11 @@ const tcpHandshakeAndTeardownScene: SceneDefinition = {
     },
     {
       id: 'td-5',
-      label: '5. Server closes its stream: FIN, ACK (seq = 5001, ack = 2502)',
+      label: '5. Server closes its stream: coalesced FIN+ACK (seq = 5001, ack = 2502)',
       description:
-        'Once the server application finishes flushing bytes and calls close(), the server kernel emits its own FIN (seq = 5001) and enters LAST_ACK.',
+        'With delayed ACK / combined close, the server coalesces its ACK (2502) and FIN (seq = 5001) into one FIN+ACK segment and enters LAST_ACK. (When the server waits to finish flushing app responses before calling close(), it sends an immediate ACK first so the client passes through FIN_WAIT_2 before this FIN.)',
       nodeOverrides: {
-        'tcp-client': { status: 'active', data: { ISN: 1000, State: 'FIN_WAIT_2' } },
+        'tcp-client': { status: 'active', data: { ISN: 1000, State: 'FIN_WAIT_1 → TIME_WAIT' } },
         'tcp-server': { status: 'active', data: { ISN: 5000, State: 'LAST_ACK' } },
       },
       edgeOverrides: { t2: { animated: true, flow: 'allow' } },
@@ -162,7 +162,7 @@ const tcpDataAndRetransmissionScene: SceneDefinition = {
   type: 'sequence',
   title: 'TCP Sliding-Window Data Transfer, Duplicate ACK Detection, and Retransmission',
   description:
-    'When Segment #1 drops in transit while Segment #2 arrives, the receiver emits a Duplicate ACK (ack=1001) with SACK metadata so the sender retransmits only the missing byte range.',
+    'When Segment #1 drops in transit while Segment #2 arrives, the receiver emits a Duplicate ACK (ack=1001) with SACK metadata so modern Early Retransmit / RACK-TLP triggers targeted retransmission without waiting for full RTO (whereas classic TCP Reno needed 3 Dup ACKs).',
   nodes: [
     {
       id: 'sender',
@@ -209,7 +209,7 @@ const tcpDataAndRetransmissionScene: SceneDefinition = {
       source: 'sender',
       target: 'receiver',
       edgeType: 'data',
-      label: '4. Retransmit Seg #1 [seq=1001, len=500]',
+      label: '4. Early Retransmit Seg #1 [seq=1001, len=500]',
       flow: 'allow',
     },
     {
@@ -264,7 +264,7 @@ const tcpDataAndRetransmissionScene: SceneDefinition = {
       id: 'dr-4',
       label: '4. Sender retransmits missing [1001..1500] & reduces cwnd',
       description:
-        'Upon detecting loss (3 Dup ACKs / RACK-TLP or RTO), the sender retransmits ONLY missing bytes 1001..1500 and reduces its congestion window cwnd to ease router pressure.',
+        'With only 1 segment left in flight, TCP Early Retransmit / RACK-TLP (unlike classic 3-Dup-ACK fast retransmit, which needs ≥4 segments in flight) retransmits ONLY missing bytes 1001..1500 and reduces cwnd.',
       nodeOverrides: {
         sender: { status: 'active', data: { NextSeq: 2001, Unacked: '1000 B (Retrans)' } },
       },
@@ -548,18 +548,18 @@ const handshakeAndTeardownLesson: LessonBody = {
         'During a TCP handshake, the client sends `SYN` with `seq = 4000`, and the server replies `SYN, ACK` with `seq = 9000, ack = 4001`. After sending the handshake `ACK`, the client immediately writes a `600`-byte HTTP GET request in a single TCP segment. What `seq` and `ack` numbers appear in that `600`-byte data segment, and what `ack` number will the server return upon receiving it?',
       options: [
         {
+          id: 'opt-syn-uncounted',
+          label: 'Client sends `seq = 4000, ack = 9000` (`len = 600`); server replies with `ack = 4600`',
+          correct: false,
+          explanation:
+            'Both `SYN` flags already consumed sequence numbers `4000` and `9000` during the handshake.',
+        },
+        {
           id: 'opt-correct-seq-math',
           label: 'Client sends `seq = 4001, ack = 9001` (`len = 600`); server replies with `ack = 4601`',
           correct: true,
           explanation:
             'Client `SYN` consumed sequence `4000`, so payload bytes occupy `4001..4600` (`600` bytes total). Server’s cumulative `ACK` names the next expected byte: `4001 + 600 = 4601`.',
-        },
-        {
-          id: 'opt-zero-indexed',
-          label: 'Client sends `seq = 4000, ack = 9000` (`len = 600`); server replies with `ack = 4600`',
-          correct: false,
-          explanation:
-            'Both `SYN` flags already consumed sequence numbers `4000` and `9000` during the handshake.',
         },
         {
           id: 'opt-packet-count',
@@ -587,31 +587,31 @@ const handshakeAndTeardownLesson: LessonBody = {
       options: [
         {
           id: 'opt-firewall-dropped-fin',
-          label: 'A stateful firewall between the gateway and upstream microservice is blocking `FIN` packets',
+          label: 'A stateful firewall between the gateway and upstream microservice is silently blocking inbound TCP `FIN` shutdown packets',
           correct: false,
           explanation:
             'Entering `CLOSE_WAIT` proves the gateway **already received** the upstream peer’s `FIN` and sent a kernel `ACK` for it!',
         },
         {
-          id: 'opt-app-leak',
-          label: 'The upstream peer already closed its side (`FIN` received), and the local Node.js gateway process has a socket/stream leak failing to close its file descriptor',
-          correct: true,
-          explanation:
-            'A socket remains in `CLOSE_WAIT` indefinitely until the local user-space process drains/closes the socket so the kernel can emit its own `FIN` and move to `LAST_ACK` → `CLOSED`.',
-        },
-        {
           id: 'opt-linux-2msl',
-          label: 'Linux holds every closed connection in `CLOSE_WAIT` for 60 seconds (2×MSL) by specification',
+          label: 'Linux kernels hold every passively closed socket in `CLOSE_WAIT` for 60 seconds (2×MSL) by strict RFC 9293 specification',
           correct: false,
           explanation:
             'The 2×MSL timer applies to `TIME_WAIT` on the active closer, not `CLOSE_WAIT`.',
         },
         {
           id: 'opt-syn-flood',
-          label: 'An external attacker is flooding `:443` with spoofed `SYN` packets without completing the handshake',
+          label: 'An external attacker is flooding listening port `:443` with spoofed `SYN` probes before finishing the 3-way handshake',
           correct: false,
           explanation:
             'Half-open handshake floods populate `SYN_RECV` (`SYN_RECEIVED`), never `CLOSE_WAIT`.',
+        },
+        {
+          id: 'opt-app-leak',
+          label: 'Upstream already sent `FIN`, and the local Node.js gateway process has a socket leak failing to call `close()`',
+          correct: true,
+          explanation:
+            'A socket remains in `CLOSE_WAIT` indefinitely until the local user-space process drains/closes the socket so the kernel can emit its own `FIN` and move to `LAST_ACK` → `CLOSED`.',
         },
       ],
     },
@@ -699,7 +699,7 @@ Max Achievable Throughput          = min(cwnd, rwnd) / RTT`,
         {
           type: 'callout',
           tone: 'success',
-          text: 'Developer Perspective: Because every new TCP connection starts with `initcwnd ≈ 14.6 KB` in Slow Start (plus 1 RTT for TCP handshake + 1 RTT for TLS 1.3), opening a fresh HTTPS connection per API request destroys latency! Enabling **HTTP Keep-Alive / HTTP/2 connection reuse** keeps `cwnd` warm and completely skips handshake RTTs.',
+          text: 'Developer Perspective: Because every new TCP connection starts with `initcwnd ≈ 14.6 KB` in Slow Start (plus 1 RTT for TCP handshake + 1 RTT for TLS 1.3), opening a fresh HTTPS connection per API request destroys latency! Enabling **HTTP Keep-Alive / HTTP/2 connection reuse** skips repeated handshake RTTs and avoids cold Slow Start on back-to-back requests (though note Linux `net.ipv4.tcp_slow_start_after_idle` resets `cwnd` toward `initcwnd` after prolonged idle gaps unless disabled).',
         },
       ],
     },
@@ -714,29 +714,29 @@ Max Achievable Throughput          = min(cwnd, rwnd) / RTT`,
         'In a Wireshark capture of a slow file upload, you see `[TCP ZeroWindow]` packets coming from the server followed by periodic 1-byte `[TCP Window Probe]` packets from the client, with **zero** dropped packets on the network. What is happening?',
       options: [
         {
+          id: 'opt-receiver-app-stalled',
+          label: 'Flow control (`rwnd = 0`): user-space app drains `Recv-Q` too slowly (disk I/O or GC stall), filling buffer',
+          correct: true,
+          explanation:
+            'Receive-window flow control (`rwnd`) advertises free space remaining in the receiver’s kernel socket buffer. When the user-space app stalls and `Recv-Q` fills up, the server advertises `win = 0` to pause the sender cleanly without dropping packets.',
+        },
+        {
           id: 'opt-router-congested',
-          label: 'An intermediate WAN router ran out of queue memory and rewrote the TCP Window field to `0`',
+          label: 'An intermediate WAN router exhausted queue buffers and rewrote the TCP receive Window field inside the header to `0`',
           correct: false,
           explanation:
             'Routers operate at Layer 3 (or mark 2-bit IP ECN); they do not rewrite end-to-end TCP receive window advertisements.',
         },
         {
-          id: 'opt-receiver-app-stalled',
-          label: 'Flow control (`rwnd = 0`): the server’s user-space application is reading from its socket slower than data arrives (for example, blocked on slow disk I/O or GC pause), filling the kernel `Recv-Q`',
-          correct: true,
-          explanation:
-            'Receive-window flow control (`rwnd`) advertises free space remaining in the receiver’s kernel socket buffer. When the app stalls and `Recv-Q` fills up, the server advertises `win = 0` to pause the sender cleanly without dropping packets.',
-        },
-        {
           id: 'opt-cubic-slow-start',
-          label: 'TCP Slow Start always sets `win = 0` during the first 3 RTTs of every connection',
+          label: 'TCP CUBIC Slow Start resets advertised `ZeroWindow` to `0` during initial startup RTTs while probing path bottleneck',
           correct: false,
           explanation:
             'Slow Start governs sender `cwnd` (starting around `10 × MSS`), not advertised `ZeroWindow`.',
         },
         {
           id: 'opt-port-closed',
-          label: 'The server closed the port with `FIN` and is rejecting further uploads',
+          label: 'The server already terminated its listener with `FIN` and emits periodic `ZeroWindow` notifications before `RESET`',
           correct: false,
           explanation:
             'Once the slow server application drains `Recv-Q`, the server sends a `[TCP Window Update]` (`win > 0`) and transfer resumes seamlessly.',
@@ -749,32 +749,32 @@ Max Achievable Throughput          = min(cwnd, rwnd) / RTT`,
       difficulty: 'advanced',
       learningObjective: 'Apply `min(cwnd, rwnd) / RTT` to diagnose cross-region TCP throughput ceilings',
       prompt:
-        'Two cloud VMs sit in `us-east` and `eu-central` (`RTT = 100 ms`) over a `10 Gbps` uncongested backbone (`0%` packet loss). Yet a single-stream `scp` transfer plateaus at ~`5 Mbps`. Packet capture shows `SYN` lacked the `Window Scale` option, capping advertised `rwnd` at `64 KB`. Will switching TCP congestion control from CUBIC to BBR on the sender fix the `5 Mbps` cap?',
+        'Two cloud VMs sit in `us-east` and `eu-central` (`RTT = 100 ms`) over a `10 Gbps` uncongested backbone (`0%` packet loss). Yet a single-stream `scp` transfer plateaus at ~`5.2 Mbps`. Packet capture shows `SYN` lacked the `Window Scale` option, capping advertised `rwnd` at `64 KB` (`65,535 B`). Will switching TCP congestion control from CUBIC to BBR on the sender fix the `5.2 Mbps` cap?',
       options: [
         {
           id: 'opt-bbr-fixes',
-          label: 'Yes — BBR ignores the receiver’s advertised `rwnd` when packet loss is `0%`',
+          label: 'Yes — BBR measures bottleneck bandwidth instead of packet loss and safely exceeds the receiver’s advertised `rwnd` cap',
           correct: false,
           explanation:
             'Every compliant TCP congestion control algorithm strictly obeys `bytesInFlight <= min(cwnd, rwnd)` so it never overflows the receiver’s buffer.',
         },
         {
-          id: 'opt-no-rwnd-bdp-cap',
-          label: 'No — in-flight bytes are capped by `min(cwnd, rwnd) = 64 KB`, limiting throughput to `64 KB / 0.1 s ≈ 5.1 Mbps` until TCP Window Scaling (`net.ipv4.tcp_window_scaling=1`) and socket buffer maximums are fixed',
-          correct: true,
-          explanation:
-            'Even if `cwnd` wants to grow to megabytes, `rwnd = 64 KB` across a `100 ms` RTT mathematically caps throughput to one `64 KB` window per `0.1 s` (`~5.1 Mbps`).',
-        },
-        {
           id: 'opt-switch-to-jumbo',
-          label: 'Yes — TCP congestion control automatically negotiates 64 KB Jumbo Frames on WAN routers',
+          label: 'Yes — enabling BBR negotiates 64 KB Jumbo Frames end-to-end across public WAN routers without changing socket buffer sizes',
           correct: false,
           explanation:
             'Congestion control does not alter link-layer Ethernet MTUs across public/WAN routers.',
         },
         {
-          id: 'opt-disable-sack',
-          label: 'No — the only fix is disabling TCP checksums on both VMs',
+          id: 'opt-no-rwnd-bdp-cap',
+          label: 'No — `min(cwnd, rwnd) = 65,535 B` caps flight size (`≈ 5.2 Mbps`) until Window Scaling (`rfc1323`) is enabled',
+          correct: true,
+          explanation:
+            'Even if `cwnd` wants to grow to megabytes, `rwnd = 65,535 B` across a `100 ms` RTT mathematically caps throughput to `65,535 B / 0.1 s ≈ 5.24 Mbps` until TCP Window Scaling (`net.ipv4.tcp_window_scaling=1`) and socket buffer maximums are fixed.',
+        },
+        {
+          id: 'opt-disable-checksums',
+          label: 'No — throughput plateaus until NIC TCP checksum offload is disabled so routers stop serializing large segments',
           correct: false,
           explanation:
             'Checksums are computed in NIC hardware (checksum offload) and have nothing to do with the BDP window limit.',
@@ -901,31 +901,31 @@ const tcpFailuresAndBoundariesLesson: LessonBody = {
       options: [
         {
           id: 'opt-edit-sg',
-          label: 'Add an inbound TCP `8080` rule to the EC2 Security Group because AWS Security Groups return `Connection refused` by default',
+          label: 'Add an inbound TCP `8080` rule to the EC2 Security Group because AWS Security Groups reply with `RST` on blocked port probes',
           correct: false,
           explanation:
             'AWS Security Groups are stateful packet filters that **silently drop** unmatched packets, causing multi-second `Connection timed out` hangs — never a 2 ms `Connection refused`!',
         },
         {
           id: 'opt-check-socket-and-process',
-          label: 'Inspect `ss -tulnp` and systemd/container logs on `10.0.4.25`: the Security Group already allowed the `SYN` through, and the EC2 kernel returned `TCP RST` because nothing is listening on `0.0.0.0:8080` (or Go bound `127.0.0.1:8080`)',
+          label: 'Inspect `ss -tulnp` on `10.0.4.25`: the Security Group passed `SYN`, and the kernel sent `RST` with no matching bind',
           correct: true,
           explanation:
-            'A 2 ms `Connection refused` proves routing and Security Groups allowed the `SYN` all the way to `10.0.4.25`, whose OS kernel immediately replied `RST, ACK` because no listening socket matched `10.0.4.25:8080`.',
+            'A 2 ms `Connection refused` proves routing and Security Groups allowed the `SYN` all the way to `10.0.4.25`, whose OS kernel immediately replied `RST, ACK` because no listening socket matched `10.0.4.25:8080` (for example, Go bound `127.0.0.1:8080` or crashed).',
         },
         {
           id: 'opt-increase-curl-timeout',
-          label: 'Pass `--connect-timeout 60` to `curl` so TCP Slow Start has time to complete the handshake',
+          label: 'Pass `--connect-timeout 60` to `curl` so TCP Slow Start congestion control finishes completing the remote Go worker pool',
           correct: false,
           explanation:
             'The connection did not time out — it was actively rejected by a `TCP RST` packet in 2 ms.',
         },
         {
-          id: 'opt-dns-ttl',
-          label: 'Flush the DNS cache because `10.0.4.25` failed DNS resolution',
+          id: 'opt-vpc-subnet-nacl-reject',
+          label: 'Inspect outbound stateless VPC NACL rules because NACLs reject blocked health checks with instant `TCP RST` reset packets',
           correct: false,
           explanation:
-            'Connecting directly to an IPv4 literal (`10.0.4.25`) performs zero DNS lookups.',
+            'AWS Network ACLs silently drop unmatched traffic (producing timeouts), whereas an immediate `TCP RST` comes from the host kernel or an explicit host firewall `REJECT` rule.',
         },
       ],
     },
@@ -939,31 +939,31 @@ const tcpFailuresAndBoundariesLesson: LessonBody = {
       options: [
         {
           id: 'opt-guaranteed-yes',
-          label: 'Yes — TCP only sends `ACK` after the user-space HTTP handler finishes database `COMMIT` and returns from its route function',
+          label: 'Yes — TCP kernels delay transmitting `ACK` until the user-space HTTP handler commits PostgreSQL rows and returns response bytes',
           correct: false,
           explanation:
             'The OS kernel TCP stack sends `ACK` as soon as bytes land in the kernel `Recv-Q` buffer — completely independent of user-space code execution or database transactions.',
         },
         {
           id: 'opt-guaranteed-no',
-          label: 'No — receiving `TCP RST` instructs the partner’s PostgreSQL database to automatically roll back any committed transactions',
+          label: 'No — receiving `TCP RST` automatically rolls back uncommitted or recently committed PostgreSQL transactions across the peer host',
           correct: false,
           explanation:
             'If the application already committed the SQL transaction and then crashed while formatting the HTTP response, the database commit remains durable despite the socket `RST`.',
         },
         {
-          id: 'opt-indeterminate',
-          label: 'Unknown (indeterminate) — the kernel `TCP ACK` only proves bytes reached the partner OS `Recv-Q`; the worker could have crashed either before `read()`/commit OR right after committing before writing `HTTP 200`, requiring safe retry with an `Idempotency-Key`',
-          correct: true,
-          explanation:
-            'Because TCP `ACK` occurs at the OS kernel buffer boundary rather than the application transaction boundary, the client must use application-layer acknowledgments + idempotency keys to resolve ambiguity.',
-        },
-        {
           id: 'opt-tcp-retransmits-to-new-pod',
-          label: 'TCP automatically replays the 400 bytes onto a different healthy backend pod and delivers `200 OK` transparently',
+          label: 'TCP automatically replays unacknowledged application POST payloads onto another healthy backend replica pod using `SO_REUSEPORT`',
           correct: false,
           explanation:
             'A TCP 5-tuple state machine lives inside a single endpoint’s kernel; once reset with `RST`, TCP never transparently replays application requests onto another server.',
+        },
+        {
+          id: 'opt-indeterminate',
+          label: 'Unknown — kernel `ACK` proves only `Recv-Q` delivery; the worker could have crashed before committing or before sending `HTTP 200`',
+          correct: true,
+          explanation:
+            'Because TCP `ACK` occurs at the OS kernel buffer boundary rather than the application transaction boundary, the client must require L7 confirmations (`HTTP 200`) and retry safely with an `Idempotency-Key`.',
         },
       ],
     },
@@ -983,7 +983,7 @@ const tcpHandshakeValidationRules: ValidationRule[] = [
   },
   {
     id: 'rule-tcp-graceful-teardown',
-    label: 'Complete graceful 4-way FIN/ACK connection teardown into client TIME_WAIT and server CLOSED',
+    label: 'Complete graceful coalesced 3-packet / 4-way FIN/ACK teardown into client TIME_WAIT and server CLOSED',
     check: hasCompletedGracefulTeardown,
   },
 ];

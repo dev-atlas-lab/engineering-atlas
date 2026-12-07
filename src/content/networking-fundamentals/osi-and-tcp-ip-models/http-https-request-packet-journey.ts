@@ -224,31 +224,31 @@ const chronologicalPacketJourneyLesson: LessonBody = {
       options: [
         {
           id: 'a',
-          label: 'TCP 3-Way Handshake → DNS Query → TLS 1.3 Handshake → Gateway ARP → HTTP GET',
+          label: 'TCP 3-Way Handshake → DNS Hostname Lookup → TLS 1.3 Handshake → Default Gateway ARP → Encrypted HTTP GET',
           correct: false,
           explanation:
             'A host cannot send a TCP `SYN` before DNS resolves the destination IP or before ARP resolves the next-hop gateway MAC needed to frame the packet on Ethernet.',
         },
         {
           id: 'b',
-          label: 'DNS Resolution → Route Check & Default Gateway ARP → TCP 3-Way Handshake → TLS 1.3 Handshake → Encrypted HTTP GET',
-          correct: true,
-          explanation:
-            'Correct! DNS supplies `dstIP`, route lookup + ARP supply the local gateway `dstMAC`, TCP establishes reliable byte-stream state, TLS 1.3 authenticates the server and derives session keys, and finally the encrypted HTTP GET travels over the secure stream.',
-        },
-        {
-          id: 'c',
-          label: 'TLS 1.3 Handshake → TCP 3-Way Handshake → DNS Resolution → HTTP GET → Gateway ARP',
+          label: 'TLS 1.3 Key Exchange → TCP 3-Way Handshake → DNS Resolution → Encrypted HTTP GET → Default Gateway ARP',
           correct: false,
           explanation:
             'TLS 1.3 (over TCP) runs inside an established TCP stream, and neither can start without an IP address from DNS and a next-hop MAC from ARP.',
         },
         {
-          id: 'd',
-          label: 'DNS Resolution → ARP for `198.51.100.42` (remote web server) → HTTP GET → TCP Handshake',
+          id: 'c',
+          label: 'DNS Resolution → Remote Server ARP (`198.51.100.42`) → HTTP GET Request → TCP 3-Way Handshake → TLS 1.3',
           correct: false,
           explanation:
-            'Clients never ARP for an off-subnet server IP (`198.51.100.42`), and HTTP GET cannot precede the TCP handshake.',
+            'Clients never ARP for an off-subnet server IP (`198.51.100.42`), and HTTP GET cannot precede the TCP or TLS handshakes.',
+        },
+        {
+          id: 'd',
+          label: 'DNS Resolution → Gateway ARP → TCP 3-Way Handshake → TLS 1.3 Handshake → Encrypted HTTP GET',
+          correct: true,
+          explanation:
+            'Correct! DNS supplies `dstIP`, route lookup + gateway ARP supply the local next-hop `dstMAC`, TCP establishes reliable byte-stream state, TLS 1.3 authenticates the server and derives session keys, and finally the encrypted HTTP GET travels over the secure stream.',
         },
       ],
     },
@@ -263,31 +263,31 @@ const chronologicalPacketJourneyLesson: LessonBody = {
       options: [
         {
           id: 'a',
-          label: 'None — DNS resolvers check TLS certificate expiration before returning an `A` record',
+          label: 'DNS, gateway ARP, and the TCP 3-way handshake succeeded; the client aborts in TLS before sending HTTP headers',
+          correct: true,
+          explanation:
+            'Correct! TCP establishes cleanly at Layer 4 first; the client receives the server’s certificate during the TLS handshake, sends a fatal `certificate_expired` alert, and tears down TCP without ever exposing sensitive HTTP headers or bearer tokens.',
+        },
+        {
+          id: 'b',
+          label: 'None — recursive DNS resolvers validate the target endpoint’s X.509 certificate expiry before returning an `A` record',
           correct: false,
           explanation:
             'Standard DNS (`A`/`AAAA`) resolves hostnames to IP addresses with zero awareness of the web server’s X.509 certificate dates.',
         },
         {
-          id: 'b',
-          label: 'DNS resolution, gateway ARP, and the full TCP 3-way handshake on port 443 all succeeded; the client aborts during the TLS handshake BEFORE transmitting any HTTP GET headers or bearer tokens',
-          correct: true,
-          explanation:
-            'Correct! TCP establishes cleanly at Layer 4 first; the client receives the server’s certificate during the TLS handshake, sends a fatal `certificate_expired` alert, and tears down TCP without ever exposing sensitive HTTP headers or credentials.',
-        },
-        {
           id: 'c',
-          label: 'The client transmits `GET /v1/orders` with its `Authorization` header first, and only validates the TLS certificate when the `200 OK` response arrives',
+          label: 'DNS, TCP, and HTTP `GET /v1/orders` succeed; the client validates the TLS certificate only after reading `200 OK`',
           correct: false,
           explanation:
-            'Sending bearer tokens before authenticating the server’s certificate would allow trivial credential theft by any man-in-the-middle attacker!',
+            'Sending bearer tokens or request headers before authenticating the server’s certificate would allow trivial credential theft by any on-path attacker.',
         },
         {
           id: 'd',
-          label: 'Gateway ARP fails because routers drop packets destined for servers with expired certificates',
+          label: 'Only DNS succeeded — Layer 3 gateway routers refuse ARP and drop `TCP SYN` packets targeting expired TLS servers',
           correct: false,
           explanation:
-            'Transit Layer 3 routers neither inspect nor terminate end-to-end TLS certificates.',
+            'Transit Layer 3 routers neither inspect nor terminate end-to-end TLS certificates; ARP and TCP complete normally.',
         },
       ],
     },
@@ -302,31 +302,31 @@ const chronologicalPacketJourneyLesson: LessonBody = {
       options: [
         {
           id: 'a',
-          label: 'Because `198.51.100.42` is outside `10.0.1.0/24`, ARP broadcasts cannot cross Layer 3 routers, and Ethernet requires the MAC address of the immediate on-link next-hop router (`10.0.1.1`)',
-          correct: true,
+          label: 'Public internet IPv4 addresses routed outside private RFC 1918 blocks do not bind Layer 2 MAC addresses',
+          correct: false,
           explanation:
-            'Correct! Layer 2 Ethernet frames only travel across the current broadcast domain, so `dstMAC` must belong to the on-link gateway that will forward the packet onward.',
+            'The remote server NIC has its own MAC address on its own datacenter subnet (`02:42:c6:33:64:2a`), which the final-hop router resolves on that remote LAN.',
         },
         {
           id: 'b',
-          label: 'Because public IPv4 addresses starting with `198.` do not have MAC addresses on their server NICs',
-          correct: false,
-          explanation:
-            'The remote server NIC has its own MAC address on its own datacenter subnet (`02:42:c6:33:64:2a`), which the *final* hop router uses on that remote LAN.',
-        },
-        {
-          id: 'c',
-          label: 'Because `10.0.1.1` terminates the client’s TCP handshake by default on all networks',
+          label: 'The default gateway `10.0.1.1` always terminates the client’s TCP 3-way handshake on behalf of remote hosts',
           correct: false,
           explanation:
             'A standard default gateway router forwards IP packets at Layer 3 without terminating the end-to-end TCP connection.',
         },
         {
+          id: 'c',
+          label: 'Since `198.51.100.42` is off-subnet, ARP stays local and Ethernet needs the on-link gateway MAC (`10.0.1.1`)',
+          correct: true,
+          explanation:
+            'Correct! Because `198.51.100.42` sits outside `10.0.1.0/24` and ARP broadcasts cannot cross Layer 3 routers, Layer 2 Ethernet frames must address the immediate on-link next-hop router (`10.0.1.1`) that forwards the IP packet onward.',
+        },
+        {
           id: 'd',
-          label: 'Because ARP only works for UDP traffic and TCP requires gateway proxy ARP',
+          label: 'Standard ARP resolves MACs only for UDP datagrams, whereas TCP connections always rely on proxy ARP',
           correct: false,
           explanation:
-            'ARP resolves IPv4 next-hop addresses to Ethernet MACs regardless of whether the IPv4 payload is TCP, UDP, or ICMP.',
+            'Standard on-link ARP resolves IPv4 next-hop addresses to Ethernet MACs regardless of whether the IPv4 payload is TCP, UDP, or ICMP, without needing proxy ARP.',
         },
       ],
     },
@@ -449,31 +449,31 @@ const conceptualVsWireCapturesLesson: LessonBody = {
       options: [
         {
           id: 'a',
-          label: '`tcpdump` cannot capture UDP or Layer 2 ARP traffic on Linux interfaces',
+          label: 'Running `tcpdump` without `-A` captures only Layer 4 TCP segments and omits Layer 2 ARP and UDP packets',
           correct: false,
           explanation:
-            'Without restrictive BPF filters, `tcpdump -ni eth0` captures ARP, UDP, TCP, and ICMP alike.',
+            '`-A` prints ASCII payload data; without restrictive BPF filters, `tcpdump -ni eth0` captures ARP, UDP, TCP, and ICMP alike.',
         },
         {
           id: 'b',
-          label: 'Both the hostname IP (`api.atlas.example`) and the local default gateway MAC were already warm in the local DNS cache and kernel ARP neighbor table, so zero wire packets were needed for those stages',
+          label: 'Both the hostname IP and default gateway MAC were already cached locally, requiring zero wire packets',
           correct: true,
           explanation:
-            'Correct! Warm DNS (`systemd-resolved` / local cache) and warm `REACHABLE` ARP entries satisfy Stages 1 and 2 entirely in memory.',
+            'Correct! Warm local DNS caches (`systemd-resolved` / `/etc/hosts`) and a `REACHABLE` kernel ARP neighbor entry satisfy Stages 1 and 2 entirely in RAM without sending UDP/53 or ARP frames.',
         },
         {
           id: 'c',
-          label: 'HTTPS automatically embeds DNS queries inside the TCP `SYN` packet header',
+          label: 'Modern `curl` skips DNS and ARP by embedding hostnames inside TCP `SYN` option fields for router lookup',
           correct: false,
           explanation:
-            'TCP `SYN` headers carry only numeric IP addresses and transport options; they never carry DNS hostname lookups.',
+            'TCP `SYN` headers carry only numeric IP addresses and transport options (MSS, WScale, SACK); they never carry DNS hostname lookups.',
         },
         {
           id: 'd',
-          label: 'TLS 1.3 encrypts ARP broadcasts inside port 443',
+          label: 'TLS 1.3 wraps initial DNS and gateway ARP discovery frames inside encrypted port `443` handshake records',
           correct: false,
           explanation:
-            'ARP operates at Layer 2 before TCP or TLS can transmit a single frame.',
+            'ARP operates at Layer 2 and DNS runs before the TCP/443 socket can even be opened, so neither can ride inside a TLS 1.3 port 443 session.',
         },
       ],
     },
@@ -488,31 +488,31 @@ const conceptualVsWireCapturesLesson: LessonBody = {
       options: [
         {
           id: 'a',
-          label: 'TCP Segmentation Offload (TSO / GSO): `libpcap` captures the large kernel socket buffer *before* the NIC hardware splits it into standard `≤ 1,500 B` wire frames',
-          correct: true,
+          label: 'HTTP/2 and TLS 1.3 stream multiplexing automatically negotiates jumbo frames with internet transit routers',
+          correct: false,
           explanation:
-            'Correct! Modern kernels hand multi-kilobyte buffers to the NIC via GSO/TSO to save CPU cycles; `tcpdump` hooks just above the NIC driver, seeing the pre-segmented super-buffer rather than the individual `1,514 B` frames emitted onto the physical medium.',
+            'No upper-layer protocol can negotiate or transmit a frame larger than the underlying link MTU without NIC segmentation or IP fragmentation.',
         },
         {
           id: 'b',
-          label: 'TLS 1.3 bypasses Ethernet MTU limits by compressing 10 frames into one',
+          label: 'Cloud hypervisors disable Ethernet MTU checks on outbound VM traffic, letting 14 KB IPv4 packets cross unmodified',
           correct: false,
           explanation:
-            'No upper-layer protocol can transmit a frame larger than the underlying link MTU without segmentation or fragmentation.',
+            'Standard `1,500 B` Ethernet switches immediately drop true physical oversize frames (`> 1,518 B`) unless Jumbo Frames are enabled end-to-end.',
         },
         {
           id: 'c',
-          label: 'IPv4 headers expand `Total Length` dynamically up to 1 MB without NIC support',
+          label: 'The `tcpdump` tool automatically aggregates contiguous TCP ACKed segments from one flight into one display line',
           correct: false,
           explanation:
-            'Standard `1,500 B` Ethernet switches immediately drop true physical giant frames (`> 1,518 B`) as oversize/giant errors unless Jumbo Frames are enabled end-to-end.',
+            'Raw `tcpdump` prints one line per captured kernel `sk_buff`, never merging separate already-transmitted wire frames.',
         },
         {
           id: 'd',
-          label: 'Wireshark sums all packets in a TCP connection onto the first line',
-          correct: false,
+          label: 'TCP Segmentation Offload (TSO/GSO): `libpcap` sees the kernel super-buffer before NIC splits it to MTU',
+          correct: true,
           explanation:
-            'Raw `tcpdump` prints one line per captured `sk_buff`, not a connection total.',
+            'Correct! Modern kernels hand multi-kilobyte buffers to the NIC via GSO/TSO to save CPU cycles; `tcpdump` hooks just above the NIC driver, seeing the pre-segmented super-buffer before the NIC slices it into standard <= 1,500 B wire frames.',
         },
       ],
     },
@@ -527,31 +527,31 @@ const conceptualVsWireCapturesLesson: LessonBody = {
       options: [
         {
           id: 'a',
-          label: 'TLS 1.3 mandates ephemeral Diffie-Hellman (ECDHE) forward secrecy — the static certificate key only signs the handshake for authenticity, while per-session symmetric encryption keys are derived from ephemeral secrets never stored in the `.key` file',
+          label: 'TLS 1.3 mandates ephemeral ECDHE key exchange; the static `.key` only signs the handshake and never derives session keys',
           correct: true,
           explanation:
-            'Correct! Forward secrecy guarantees that even if a server’s private key is later compromised or copied, historical `.pcap` captures cannot be decrypted unless ephemeral session secrets were exported via `SSLKEYLOGFILE`.',
+            'Correct! Ephemeral Diffie-Hellman (ECDHE) forward secrecy guarantees that even if a server’s static certificate private key is later compromised or copied, historical `.pcap` captures cannot be decrypted unless per-session secrets were exported via `SSLKEYLOGFILE`.',
         },
         {
           id: 'b',
-          label: 'Wireshark does not support decrypting any version of TLS',
+          label: 'Wireshark forbids loading private `.key` files into its TLS dissector and only decrypts traffic using OS kernel debug symbols',
           correct: false,
           explanation:
-            'Wireshark fully supports TLS 1.2 and TLS 1.3 decryption when supplied with an `SSLKEYLOGFILE` pre-master/traffic-secret log.',
+            'Wireshark supports decrypting legacy RSA key-exchange TLS 1.2 with a `.key` file and decrypts TLS 1.3 when supplied with an `SSLKEYLOGFILE` traffic-secret log.',
         },
         {
           id: 'c',
-          label: 'Routers re-encrypt TLS records at every hop using BGP session keys',
+          label: 'Cloud reverse proxies rotate the server’s X.509 certificate private key on every TCP packet using inline hardware HSM offloading',
           correct: false,
           explanation:
-            'Routers operate at Layers 1–3 and never re-encrypt end-to-end TLS traffic.',
+            'The server’s X.509 certificate keypair remains static across connections; what changes per session are the ephemeral ECDHE key shares discarded after setup.',
         },
         {
           id: 'd',
-          label: 'HTTP headers are hashed one-way with SHA-256 instead of encrypted',
+          label: 'TLS 1.3 protects HTTP headers with one-way SHA-256 HMAC hashes rather than reversible symmetric AEAD encryption ciphers',
           correct: false,
           explanation:
-            'HTTP headers are symmetrically encrypted (e.g., AES-GCM or ChaCha20-Poly1305) so the server can decrypt and read them.',
+            'HTTP headers are symmetrically encrypted with AEAD ciphers (AES-GCM or ChaCha20-Poly1305) so the peer can decrypt and read them.',
         },
       ],
     },

@@ -96,7 +96,9 @@ export function renderArpPacketForwardingState(state: ArpPacketForwardingState):
         <div className="rounded-md border border-border bg-surface p-3">
           <div className="mb-2 flex items-center justify-between">
             <h4 className="text-[12px] font-semibold text-text">Layer 3 · IPv4 Packet & Next-Hop</h4>
-            <span className="font-mono text-[11px] text-text-muted">End-to-end IPs preserved</span>
+            <span className="font-mono text-[11px] text-text-muted">
+              {state.icmpErrorGenerated ? 'Router-originated ICMP error' : 'End-to-end IPs preserved'}
+            </span>
           </div>
           <dl>
             <HeaderField label="srcIP" value={state.packet.srcIP} />
@@ -106,6 +108,7 @@ export function renderArpPacketForwardingState(state: ArpPacketForwardingState):
               value={String(state.packet.ttl)}
               highlight={state.packet.ttl !== state.initialTtl}
             />
+            <HeaderField label="Protocol" value={state.packet.protocol} />
             <HeaderField label="nextHop" value={state.nextHop ?? '(pending lookup)'} highlight={state.nextHop !== null} />
           </dl>
         </div>

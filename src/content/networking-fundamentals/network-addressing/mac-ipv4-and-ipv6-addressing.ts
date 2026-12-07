@@ -372,29 +372,29 @@ const interfacesMacAndIpv4Lesson: LessonBody = {
         'Explain 48-bit MAC addresses, OUI vendor prefixes, FF:FF:FF:FF:FF:FF broadcast, and why MAC scope stops at Layer 2',
       options: [
         {
+          id: 'opt-ip-end-to-end',
+          label: 'Destination IP 198.51.100.42 stays unchanged end-to-end, while every router rewrites the Layer 2 MAC addresses.',
+          correct: true,
+          explanation:
+            'Layer 2 source and destination MAC addresses have strictly link-local scope and are rewritten in each Ethernet header at every router boundary, whereas the IPv4 header preserves end-to-end logical addressing.',
+        },
+        {
           id: 'opt-mac-preserved',
-          label: 'The source MAC 00:1A:2B:3C:4D:5E arrives at the server, while each router rewrites the destination IP.',
+          label: 'Source MAC 00:1A:2B:3C:4D:5E arrives intact at the server, while each router updates the destination IP to the next hop.',
           correct: false,
           explanation:
             'This reverses Layer 2 and Layer 3. Ethernet MAC headers are stripped and rewritten at every router hop; routers forward toward the destination IP.',
         },
         {
-          id: 'opt-ip-end-to-end',
-          label: 'The destination IP 198.51.100.42 stays end-to-end in the IPv4 header, while every router rewrites the Layer 2 source and destination MAC addresses for each link.',
-          correct: true,
-          explanation:
-            'MAC addresses have strictly link-local scope and are replaced at each Layer 3 boundary, whereas the IP header carries end-to-end logical addressing.',
-        },
-        {
           id: 'opt-broadcast-mac',
-          label: 'The workstation puts FF:FF:FF:FF:FF:FF as the destination MAC so routers forward the frame onto the internet.',
+          label: 'The workstation sets FF:FF:FF:FF:FF:FF as the destination MAC so intermediate routers forward that frame across the internet.',
           correct: false,
           explanation:
             'Routers explicitly do not forward Layer 2 broadcast frames (FF:FF:FF:FF:FF:FF) across subnets; the workstation addresses the frame to its default gateway’s unicast MAC.',
         },
         {
           id: 'opt-no-mac-needed',
-          label: 'Because the destination is on a remote subnet, the workstation omits the Ethernet MAC header completely.',
+          label: 'Because 198.51.100.42 sits on a remote subnet, the workstation omits the Ethernet MAC header and sends a raw IPv4 packet.',
           correct: false,
           explanation:
             'Every IPv4 packet transmitted over an Ethernet NIC must still be encapsulated in a valid Layer 2 Ethernet frame to reach the local default gateway.',
@@ -411,26 +411,26 @@ const interfacesMacAndIpv4Lesson: LessonBody = {
       options: [
         {
           id: 'opt-32',
-          label: '32 bits written as four decimal octets separated by dots',
+          label: '32 bits written as four decimal octets split into a network prefix and a host identifier',
           correct: false,
           explanation: '32 bits in four decimal octets describes an IPv4 address, not a MAC address.',
         },
         {
-          id: 'opt-48',
-          label: '48 bits (6 bytes) written in hexadecimal, combining a 24-bit vendor OUI/admin prefix with a 24-bit interface identifier',
-          correct: true,
-          explanation:
-            'Each of the 12 hexadecimal digits represents 4 bits (12 × 4 = 48 bits): 3 bytes for the OUI (plus universal/local and unicast/multicast bits) and 3 bytes for the NIC identifier.',
+          id: 'opt-64',
+          label: '64 bits written in hexadecimal, pairing a 32-bit vendor prefix with a 32-bit port identifier',
+          correct: false,
+          explanation: 'Standard IEEE 802 Ethernet MAC addresses are 48 bits, and they do not encode 32-bit port numbers.',
         },
         {
-          id: 'opt-64',
-          label: '64 bits divided into a 32-bit autonomous system number and a 32-bit port number',
-          correct: false,
-          explanation: 'Standard IEEE 802 Ethernet MAC addresses are 48 bits, and they do not encode autonomous system or TCP/UDP port numbers.',
+          id: 'opt-48',
+          label: '48 bits in hex, combining a 24-bit OUI prefix with a 24-bit interface identifier',
+          correct: true,
+          explanation:
+            'A 48-bit (6-byte) MAC address uses 12 hexadecimal digits (12 × 4 = 48 bits): 3 bytes for the IEEE OUI/admin prefix (plus universal/local and unicast/multicast bits) and 3 bytes for the NIC identifier.',
         },
         {
           id: 'opt-128',
-          label: '128 bits written in eight colon-separated groups with :: zero compression',
+          label: '128 bits written as eight colon-separated hex groups supporting :: zero compression',
           correct: false,
           explanation: '128 bits in eight hexadecimal hextets with :: compression describes an IPv6 address.',
         },
@@ -553,17 +553,17 @@ const privateRangesAndSpecialIpsLesson: LessonBody = {
           explanation: '10.250.1.99 falls inside 10.0.0.0/8 (10.0.0.0 – 10.255.255.255), which is RFC 1918 private space.',
         },
         {
-          id: 'opt-172-31',
-          label: '172.31.255.10',
-          correct: false,
-          explanation: '172.31.255.10 is near the upper end of 172.16.0.0/12 (172.16.0.0 – 172.31.255.255), still private.',
-        },
-        {
           id: 'opt-172-32',
           label: '172.32.0.15',
           correct: true,
           explanation:
             '172.16.0.0/12 ends at 172.31.255.255 because the top 4 bits of the second octet are fixed as 0001 (16–31). 172.32.0.15 has 0010 in those bits and is publicly routable IPv4 space.',
+        },
+        {
+          id: 'opt-172-31',
+          label: '172.31.255.10',
+          correct: false,
+          explanation: '172.31.255.10 is near the upper end of 172.16.0.0/12 (172.16.0.0 – 172.31.255.255), still private.',
         },
         {
           id: 'opt-192',
@@ -583,29 +583,29 @@ const privateRangesAndSpecialIpsLesson: LessonBody = {
         'Diagnose "Connection refused" or unreachable container/VM services caused by binding 127.0.0.1 instead of 0.0.0.0',
       options: [
         {
-          id: 'opt-bind-scope',
-          label: 'The socket is bound exclusively to the loopback interface (127.0.0.1), so the kernel sends TCP RST for port 3000 packets arriving on eth0 (10.0.2.15); bind to 0.0.0.0:3000 or 10.0.2.15:3000 instead.',
-          correct: true,
-          explanation:
-            'A listener bound to 127.0.0.1 only accepts traffic delivered over lo. Packets arriving on eth0 see no listening socket for 10.0.2.15:3000 and immediately receive a TCP RST (Connection refused).',
-        },
-        {
           id: 'opt-client-0000',
-          label: 'The calling VM should send requests to http://0.0.0.0:3000/health instead of 10.0.2.15.',
+          label: 'Because 10.0.2.15 is an internal IP, the calling VM must send requests to http://0.0.0.0:3000/health instead.',
           correct: false,
-          explanation: '0.0.0.0 is never a valid remote destination host IP; clients must always target a routable unicast IP.',
+          explanation: '0.0.0.0 is never a valid remote destination host IP; clients must always target a routable unicast IP such as 10.0.2.15.',
         },
         {
           id: 'opt-arp-loopback',
-          label: '127.0.0.1 requires ARP proxy enabled on the subnet switch before remote hosts can reach it.',
+          label: 'Loopback addresses in 127.0.0.0/8 require proxy ARP enabled on the subnet switch before peers can reach them.',
           correct: false,
           explanation: '127.0.0.0/8 is strictly host-local by RFC 1122 and must never appear on or be forwarded across an external network cable.',
         },
         {
           id: 'opt-rfc1918',
-          label: '10.0.2.15 is an RFC 1918 address, which cannot carry HTTP traffic without a NAT gateway.',
+          label: 'Because 10.0.2.15 is an RFC 1918 private address, HTTP services cannot accept peer connections without a NAT gateway.',
           correct: false,
           explanation: 'RFC 1918 addresses route normally within private networks and subnets; NAT is only required to reach the public internet.',
+        },
+        {
+          id: 'opt-bind-scope',
+          label: 'The socket listens only on loopback (127.0.0.1), so packets arriving on eth0 find no listener and trigger TCP RST.',
+          correct: true,
+          explanation:
+            'A listener bound to 127.0.0.1 only accepts traffic delivered over lo. Packets arriving on eth0 see no listening socket for 10.0.2.15:3000 and immediately receive a TCP RST (Connection refused); bind to 0.0.0.0:3000 or 10.0.2.15:3000 instead.',
         },
       ],
     },
@@ -709,28 +709,28 @@ const ipv6FundamentalsLesson: LessonBody = {
         'Recognize essential IPv6 address scopes on live systems: ::1 loopback, fe80::/10 link-local, and 2000::/3 global unicast',
       options: [
         {
-          id: 'opt-dhcp-failure',
-          label: 'eth0 suffered a DHCPv4 failure and lost IPv4 connectivity.',
-          correct: false,
-          explanation:
-            'Unlike IPv4 169.254.x.x (which usually indicates failed DHCP), IPv6 fe80::/10 link-local addresses are mandatory and always present alongside normal IPv4 and global IPv6 addresses.',
-        },
-        {
           id: 'opt-link-local-normal',
-          label: 'It is a normal, automatically generated IPv6 link-local address (fe80::/10) used for on-link operations and never routed beyond the local segment.',
+          label: 'A normal auto-configured IPv6 link-local address (fe80::/10) used solely on the local segment.',
           correct: true,
           explanation:
             'Every IPv6-enabled interface automatically configures an fe80::/10 link-local address for Neighbor Discovery and local link communication; routers never forward fe80::/10 packets off-link.',
         },
         {
+          id: 'opt-dhcp-failure',
+          label: 'eth0 suffered a DHCP failure and fell back to a temporary error address without connectivity.',
+          correct: false,
+          explanation:
+            'Unlike IPv4 169.254.x.x (which usually indicates failed DHCP), IPv6 fe80::/10 link-local addresses are mandatory and always present alongside normal IPv4 and global IPv6 addresses.',
+        },
+        {
           id: 'opt-public-gua',
-          label: 'The server is publicly reachable from anywhere on the global IPv6 internet at fe80::42:acff:fe11:2.',
+          label: 'The server is globally reachable across the public IPv6 internet at fe80::42:acff:fe11:2.',
           correct: false,
           explanation: 'Global unicast IPv6 addresses begin in 2000::/3; fe80::/10 is strictly non-routable outside the attached link.',
         },
         {
           id: 'opt-loopback',
-          label: 'It is the IPv6 loopback address equivalent to 127.0.0.1.',
+          label: 'It is the kernel-internal IPv6 loopback address assigned to eth0, equivalent to 127.0.0.1.',
           correct: false,
           explanation: 'The IPv6 loopback address is ::1/128 on the lo interface, not fe80::/10.',
         },
@@ -751,13 +751,6 @@ const ipv6FundamentalsLesson: LessonBody = {
           explanation: 'Using `::` more than once in an IPv6 address is illegal because a parser cannot determine how many 16-bit zero groups belong to each `::`.',
         },
         {
-          id: 'opt-valid-once',
-          label: '2001:db8::a0:0:0:1',
-          correct: true,
-          explanation:
-            'Leading zeros are stripped from each group (`0db8` → `db8`, `00a0` → `a0`, `0000` → `0`, `0001` → `1`), and only one run of all-zero hextets is collapsed into `::`, leaving the second run written explicitly as `:0:0:`.',
-        },
-        {
           id: 'opt-strip-trailing',
           label: '2001:db8::a:0:0:1',
           correct: false,
@@ -765,10 +758,17 @@ const ipv6FundamentalsLesson: LessonBody = {
             'Only LEADING zeros within a 16-bit hextet may be removed (`00a0` → `a0`). Removing the trailing zero changes the value `0x00a0` (160) into `0x000a` (10)!',
         },
         {
-          id: 'opt-broadcast',
-          label: '2001:db8::ffff:ffff (the IPv6 subnet broadcast address)',
+          id: 'opt-valid-once',
+          label: '2001:db8::a0:0:0:1',
+          correct: true,
+          explanation:
+            'Leading zeros are stripped from each group (`0db8` → `db8`, `00a0` → `a0`, `0000` → `0`, `0001` → `1`), and only one run of all-zero hextets is collapsed into `::`, leaving the second run written explicitly as `:0:0:`.',
+        },
+        {
+          id: 'opt-missing-hextet',
+          label: '2001:db8:0:0:a0:0:1',
           correct: false,
-          explanation: 'That alters the address bits completely, and IPv6 does not have broadcast addresses.',
+          explanation: 'Without `::`, this notation supplies only 7 of the required 8 16-bit hextets because one trailing `:0:` group was omitted.',
         },
       ],
     },

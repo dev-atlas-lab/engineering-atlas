@@ -19,6 +19,7 @@ export interface DnsExchangeHop {
   readonly flags: string;
   readonly rttMs: number;
   readonly truncatedTc1: boolean;
+  readonly udpPackets?: number;
 }
 
 export interface DnsCacheEntry {
@@ -101,7 +102,10 @@ function appendHops(
     index: baseIdx + i,
   }));
   const addedMs = numbered.reduce((acc, h) => acc + h.rttMs, 0);
-  const addedUdp = numbered.filter((h) => h.transport === 'UDP/53').length * 2;
+  const addedUdp = numbered.reduce(
+    (acc, h) => acc + (h.udpPackets ?? (h.transport === 'UDP/53' ? 2 : 0)),
+    0,
+  );
 
   return {
     ...state,
@@ -393,6 +397,7 @@ function buildColdCacheSteps(
               flags: 'RD=1',
               rttMs: 4,
               truncatedTc1: false,
+              udpPackets: 1,
             },
           ],
           {
@@ -558,6 +563,7 @@ function buildColdCacheSteps(
           flags: `QR=1, RD=1, RA=1, RCODE=${outcome.rcode}`,
           rttMs: 4,
           truncatedTc1: false,
+          udpPackets: 1,
         });
 
         return appendHops(state, authHops, {
@@ -583,7 +589,7 @@ function buildColdCacheSteps(
       id: 'step-cold-5-tcp53-fallback',
       label: '5. Automatic TCP/53 Fallback → Full Authoritative Answer & Cache Write',
       description:
-        'Recursive resolver retries the authoritative server over TCP/53 (3-way handshake + length-prefixed stream), chases any CNAME target, caches the verified RRset, and returns the final answer.',
+        'Recursive resolver retries the authoritative server over TCP/53 (3-way handshake + length-prefixed stream), chases any CNAME target, and delivers the complete signed answer to the stub resolver (retrying stub-to-resolver over TCP/53 if truncated).',
       apply: (state) => {
         const tcpHops: Omit<DnsExchangeHop, 'index'>[] = [
           {
@@ -593,7 +599,7 @@ function buildColdCacheSteps(
             querySummary: `TCP/53 retry for ${domain} (1,840B DNSSEC payload)`,
             responseSummary:
               chain === 'cname-to-a'
-                ? 'Full signed CNAME edge.atlas-cdn.net + chased A 203.0.113.77 delivered over TCP/53'
+                ? 'Full signed CNAME edge.atlas-cdn.net RRset delivered over TCP/53'
                 : chain === 'nxdomain'
                   ? 'Full signed NSEC3 NXDOMAIN proof + SOA delivered over TCP/53'
                   : 'Full signed A 198.51.100.42 RRset delivered intact over TCP/53',
@@ -601,20 +607,49 @@ function buildColdCacheSteps(
             rttMs: 42,
             truncatedTc1: false,
           },
+        ];
+
+        if (chain === 'cname-to-a') {
+          tcpHops.push({
+            from: 'Recursive Resolver (1.1.1.1)',
+            to: 'CDN Authoritative NS (ns1.atlas-cdn.net)',
+            transport: 'UDP/53',
+            querySummary: 'Chase CNAME target: edge.atlas-cdn.net IN A',
+            responseSummary: 'AA=1 Answer: A 203.0.113.77 (TTL 60s)',
+            flags: 'QR=1, AA=1, RCODE=NOERROR',
+            rttMs: 19,
+            truncatedTc1: false,
+            udpPackets: 2,
+          });
+        }
+
+        tcpHops.push(
           {
             from: 'Recursive Resolver (1.1.1.1)',
             to: 'OS Stub Resolver',
+            transport: 'UDP/53',
+            querySummary: `Stub receives 1,840B signed reply for ${domain}`,
+            responseSummary:
+              'Signed answer exceeds stub EDNS0 UDP limit → Resolver sets TC=1 (Truncated) signaling stub to retry over TCP/53',
+            flags: 'QR=1, RA=1, TC=1 (Truncated!)',
+            rttMs: 4,
+            truncatedTc1: true,
+            udpPackets: 1,
+          },
+          {
+            from: 'OS Stub Resolver',
+            to: 'Recursive Resolver (1.1.1.1)',
             transport: 'TCP/53',
-            querySummary: `Deliver untruncated reply to stub resolver`,
+            querySummary: `Stub retries over TCP/53 for untruncated reply`,
             responseSummary:
               outcome.rcode === 'NXDOMAIN'
-                ? `NXDOMAIN cached (${outcome.effectiveTtlSeconds}s)`
-                : `Resolved ${outcome.resolvedIp} cached (${outcome.effectiveTtlSeconds}s)`,
+                ? `NXDOMAIN + NSEC3 proof cached (${outcome.effectiveTtlSeconds}s)`
+                : `Resolved ${outcome.resolvedIp} + RRSIG cached (${outcome.effectiveTtlSeconds}s)`,
             flags: `QR=1, RA=1, TC=0, RCODE=${outcome.rcode}`,
             rttMs: 8,
             truncatedTc1: false,
           },
-        ];
+        );
 
         return appendHops(state, tcpHops, {
           rcode: outcome.rcode,

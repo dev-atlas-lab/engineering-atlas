@@ -262,9 +262,9 @@ function buildCleanTransferSteps(rwndSegs: number, rwndBytes: number): Simulatio
     },
     {
       id: 'step-graceful-fin-teardown',
-      label: '5. Graceful 4-way FIN/ACK teardown & TIME_WAIT',
+      label: '5. Graceful FIN/ACK teardown (coalesced 3-packet) & TIME_WAIT',
       description:
-        'Client initiates close with FIN (seq = 2501), server ACKs (2502) and sends its own FIN (seq = 5001), and client enters TIME_WAIT (2×MSL) after sending final ACK (5002).',
+        'Client initiates close with FIN (seq = 2501), server coalesces its ACK (2502) and FIN (seq = 5001) into a single FIN+ACK (yielding a 3-packet exchange instead of a 4-way half-close), and client enters TIME_WAIT (2×MSL) after sending final ACK (5002).',
       apply: (state) =>
         appendSegments(
           state,
@@ -552,7 +552,7 @@ function buildDataSegmentLostSteps(
             advertisedWindowBytes: 65535,
             verdict: 'retransmitted',
             summary: canSendOutOfOrderSegs
-              ? 'Selective Retransmission of missing Segment #1 [1001..1500]; cwnd halved by congestion control'
+              ? 'Early Retransmit / RACK-TLP Selective Retransmission of missing Segment #1 [1001..1500]; cwnd reduced by congestion control'
               : 'RTO Timer Retransmission of Segment #1 [1001..1500]; cwnd reset to 1 MSS',
           },
         ];
@@ -590,6 +590,18 @@ function buildDataSegmentLostSteps(
               summary: 'Server ACKs Segment #2 (ack=2001)',
             },
           );
+        } else if (rwndSegs === 2) {
+          segs.push({
+            direction: 'server-to-client',
+            flags: 'ACK',
+            seq: 5001,
+            ack: 2001,
+            lengthBytes: 0,
+            advertisedWindowBytes: rwndBytes,
+            verdict: 'delivered',
+            summary:
+              'Cumulative ACK (ack=2001): recovered Segment #1 + SACKed Segment #2 released; rwnd=1000B freed for Segment #3',
+          });
         }
 
         if (rwndSegs <= 2) {
@@ -632,9 +644,9 @@ function buildDataSegmentLostSteps(
     },
     {
       id: 'step-loss-graceful-teardown',
-      label: '4. Graceful 4-way FIN/ACK teardown → TIME_WAIT',
+      label: '4. Graceful FIN/ACK teardown (coalesced 3-packet) → TIME_WAIT',
       description:
-        'After reliable payload recovery, client and server close cleanly via FIN/ACK into client TIME_WAIT and server CLOSED.',
+        'After reliable payload recovery, client sends FIN (seq = 2501), server coalesces ACK (2502) + FIN (5001), and client sends final ACK (5002) into TIME_WAIT while server closes.',
       apply: (state) =>
         appendSegments(
           state,

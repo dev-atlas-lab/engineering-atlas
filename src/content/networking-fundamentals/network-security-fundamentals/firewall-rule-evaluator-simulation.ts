@@ -31,6 +31,7 @@ export interface FirewallRule {
   readonly portRange: PortRange;
   readonly description: string;
   readonly isImplicitDefault: boolean;
+  readonly isEphemeralReturn?: boolean;
   readonly shadowedBy: string | null;
 }
 
@@ -335,6 +336,7 @@ function buildRuleTables(
         portRange: { min: 1024, max: 65535 },
         description: 'Stateless inbound ephemeral return ports for outbound TCP connections',
         isImplicitDefault: false,
+        isEphemeralReturn: true,
       },
       {
         id: 'IN-145',
@@ -347,6 +349,7 @@ function buildRuleTables(
         portRange: { min: 1024, max: 65535 },
         description: 'Stateless inbound ephemeral return ports for outbound UDP queries',
         isImplicitDefault: false,
+        isEphemeralReturn: true,
       },
       {
         id: 'IN-150',
@@ -359,6 +362,7 @@ function buildRuleTables(
         portRange: { min: 0, max: 0 },
         description: 'Stateless inbound ICMP Echo Reply for outbound pings',
         isImplicitDefault: false,
+        isEphemeralReturn: true,
       },
     );
   }
@@ -505,6 +509,9 @@ function auditPolicySecurity(
   const findings: string[] = [];
 
   for (const rule of inboundRules) {
+    if (rule.isEphemeralReturn) {
+      continue;
+    }
     if (rule.action === 'ALLOW' && rule.sourceCidr === '0.0.0.0/0') {
       const exposesSensitive = SENSITIVE_PORTS.some(
         (port) =>
@@ -529,10 +536,16 @@ function auditPolicySecurity(
     }
   }
 
-  if (findings.length === 0) {
-    findings.push(
-      'All inbound management/data ports are CIDR-scoped and priority ordering contains zero shadowed rules.',
-    );
+  if (exposedSensitiveRuleIds.length === 0 && shadowedRuleIds.length === 0) {
+    if (inboundRules.some((r) => r.isEphemeralReturn)) {
+      findings.push(
+        'Stateless NACL ephemeral return rules (1024–65535) are permitted for outbound reply traffic; pair subnet NACLs with stateful ENI Security Groups to protect high-numbered service ports.',
+      );
+    } else {
+      findings.push(
+        'All inbound management/data ports are CIDR-scoped and priority ordering contains zero shadowed rules.',
+      );
+    }
   }
 
   return {
@@ -760,27 +773,29 @@ function buildSteps(): SimulationStep<FirewallEvaluatorState>[] {
           };
         }
         if (
-          !Number.isInteger(state.rawSourcePort) ||
-          state.rawSourcePort < 0 ||
-          state.rawSourcePort > 65535
+          state.protocol !== 'ICMP' &&
+          (!Number.isInteger(state.rawSourcePort) ||
+            state.rawSourcePort < 1 ||
+            state.rawSourcePort > 65535)
         ) {
           return {
             ...state,
             stage: 1,
-            inputError: `Invalid source port "${state.rawSourcePort}". L4 ports must be integers in 0–65535.`,
-            diagnosticSummary: `Header parse failed: source port out of 16-bit bounds (0–65535).`,
+            inputError: `Invalid source port "${state.rawSourcePort}". ${state.protocol} source ports must be integers in 1–65535.`,
+            diagnosticSummary: `Header parse failed: ${state.protocol} source port out of valid bounds (1–65535).`,
           };
         }
         if (
-          !Number.isInteger(state.rawDestinationPort) ||
-          state.rawDestinationPort < 0 ||
-          state.rawDestinationPort > 65535
+          state.protocol !== 'ICMP' &&
+          (!Number.isInteger(state.rawDestinationPort) ||
+            state.rawDestinationPort < 1 ||
+            state.rawDestinationPort > 65535)
         ) {
           return {
             ...state,
             stage: 1,
-            inputError: `Invalid destination port "${state.rawDestinationPort}". L4 ports must be integers in 0–65535.`,
-            diagnosticSummary: `Header parse failed: destination port out of 16-bit bounds (0–65535).`,
+            inputError: `Invalid destination port "${state.rawDestinationPort}". ${state.protocol} destination ports must be integers in 1–65535.`,
+            diagnosticSummary: `Header parse failed: ${state.protocol} destination port out of valid bounds (1–65535).`,
           };
         }
 
@@ -836,7 +851,7 @@ function buildSteps(): SimulationStep<FirewallEvaluatorState>[] {
 
         const shadowNote =
           result.shadowedAllowRuleId !== null
-            ? ` Notice: intended allow rule ${result.shadowedAllowRuleId} was shadowed by ${result.matchedRuleId}!`
+            ? ` Notice: intended allow rule ${result.shadowedAllowRuleId} was shadowed by ${result.matchedRuleId} (models priority-ordered explicit DENY chains such as Azure NSGs or host iptables/nftables; AWS Security Groups are allow-only).`
             : '';
 
         return {
@@ -902,12 +917,17 @@ function buildSteps(): SimulationStep<FirewallEvaluatorState>[] {
           ttlSeconds,
         };
 
+        const replyLabel =
+          state.protocol === 'ICMP'
+            ? `ICMP ${state.replyTuple.sourceIp} → ${state.replyTuple.destinationIp}`
+            : `${state.replyTuple.sourceIp}:${state.replyTuple.sourcePort} → ${state.replyTuple.destinationIp}:${state.replyTuple.destinationPort}`;
+
         return {
           ...state,
           stage: 3,
           conntrackStatus: 'inserted',
           conntrackEntry,
-          diagnosticSummary: `Inserted conntrack entry [${conntrackEntry.stateLabel}, TTL ${ttlSeconds}s] mapping reply ${state.replyTuple.sourceIp}:${state.replyTuple.sourcePort} → ${state.replyTuple.destinationIp}:${state.replyTuple.destinationPort}.`,
+          diagnosticSummary: `Inserted conntrack entry [${conntrackEntry.stateLabel}, TTL ${ttlSeconds}s] mapping reply ${replyLabel}.`,
         };
       },
     },
@@ -933,6 +953,10 @@ function buildSteps(): SimulationStep<FirewallEvaluatorState>[] {
         }
 
         if (state.firewallMode === 'stateful-sg' && state.conntrackEntry !== null) {
+          const replyTupleLabel =
+            state.protocol === 'ICMP'
+              ? `ICMP ${state.replyTuple.sourceIp} → ${state.replyTuple.destinationIp}`
+              : `${state.replyTuple.sourceIp}:${state.replyTuple.sourcePort} → ${state.replyTuple.destinationIp}:${state.replyTuple.destinationPort}`;
           return {
             ...state,
             stage: 4,
@@ -940,7 +964,7 @@ function buildSteps(): SimulationStep<FirewallEvaluatorState>[] {
             returnVerdict: 'ALLOW',
             returnMatchedRuleId: 'CONNTRACK-ESTABLISHED',
             returnMechanism: 'conntrack-state-match',
-            diagnosticSummary: `Stateful conntrack matched reply tuple ${state.replyTuple.sourceIp}:${state.replyTuple.sourcePort} → ${state.replyTuple.destinationIp}:${state.replyTuple.destinationPort} as ESTABLISHED — return traffic permitted automatically without ephemeral return rules!`,
+            diagnosticSummary: `Stateful conntrack matched reply tuple ${replyTupleLabel} as ESTABLISHED — return traffic permitted automatically without ephemeral return rules!`,
           };
         }
 
@@ -949,6 +973,10 @@ function buildSteps(): SimulationStep<FirewallEvaluatorState>[] {
             ? state.inboundRules
             : state.outboundRules;
         const returnResult = evaluateRuleChain(reverseChain, state.replyTuple);
+        const returnFailSuffix =
+          state.protocol === 'ICMP'
+            ? `ICMP Echo Reply to ${state.replyTuple.destinationIp} hit ${returnResult.matchedRuleId} (DENY).`
+            : `${state.replyTuple.direction} traffic to port ${state.replyTuple.destinationPort} hit ${returnResult.matchedRuleId} (DENY).`;
 
         return {
           ...state,
@@ -960,7 +988,7 @@ function buildSteps(): SimulationStep<FirewallEvaluatorState>[] {
           diagnosticSummary:
             returnResult.verdict === 'ALLOW'
               ? `Stateless ${state.replyTuple.direction} chain permitted return traffic via ${returnResult.matchedRuleId}.`
-              : `Stateless NACL trap! Forward ${state.direction} passed ${state.forwardMatchedRuleId}, but return ${state.replyTuple.direction} traffic to port ${state.replyTuple.destinationPort} hit ${returnResult.matchedRuleId} (DENY).`,
+              : `Stateless NACL trap! Forward ${state.direction} passed ${state.forwardMatchedRuleId}, but return ${returnFailSuffix}`,
         };
       },
     },
@@ -1022,12 +1050,14 @@ function buildSteps(): SimulationStep<FirewallEvaluatorState>[] {
 }
 
 export function hasCompletedFullEvaluation(state: unknown): boolean {
-  const s = state as FirewallEvaluatorState;
+  if (!state || typeof state !== 'object') return false;
+  const s = state as Partial<FirewallEvaluatorState>;
   return s.stage === 5 && s.inputError === null;
 }
 
 export function hasAllowedEndToEndSession(state: unknown): boolean {
-  const s = state as FirewallEvaluatorState;
+  if (!state || typeof state !== 'object') return false;
+  const s = state as Partial<FirewallEvaluatorState>;
   return (
     s.stage === 5 &&
     s.inputError === null &&
@@ -1038,12 +1068,13 @@ export function hasAllowedEndToEndSession(state: unknown): boolean {
 }
 
 export function hasLeastPrivilegePolicyPosture(state: unknown): boolean {
-  const s = state as FirewallEvaluatorState;
+  if (!state || typeof state !== 'object') return false;
+  const s = state as Partial<FirewallEvaluatorState>;
   return (
     s.stage === 5 &&
     s.inputError === null &&
-    s.securityAudit.leastPrivilegePassed &&
-    !s.securityAudit.hasShadowedRules
+    Boolean(s.securityAudit?.leastPrivilegePassed) &&
+    !s.securityAudit?.hasShadowedRules
   );
 }
 
@@ -1077,10 +1108,11 @@ export const firewallRuleEvaluatorSimulation: SimulationDefinition<FirewallEvalu
       type: 'select',
       default: 'stateful-sg',
       options: [
-        { label: 'Stateful Security Group / NSG (conntrack)', value: 'stateful-sg' },
+        { label: 'Stateful Firewall (Azure NSG / Host Firewall / SG)', value: 'stateful-sg' },
         { label: 'Stateless Subnet NACL (inbound + outbound)', value: 'stateless-nacl' },
       ],
-      description: 'Compare stateful session tracking against stateless per-packet NACL chains.',
+      description:
+        'Compare stateful conntrack session tracking (including explicit priority-ordered DENY rules found in Azure NSGs & iptables/nftables; AWS SGs are allow-only) against stateless per-packet NACL chains.',
     },
     {
       key: 'direction',

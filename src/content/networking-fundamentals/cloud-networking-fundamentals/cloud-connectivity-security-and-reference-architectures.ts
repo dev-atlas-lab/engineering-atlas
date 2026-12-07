@@ -404,21 +404,21 @@ const connectivityAndSecurityComparisonLesson: LessonBody = {
       options: [
         {
           id: 'a',
-          label: 'The Hub VNet automatically routes the packet transitively to Spoke-Ledger',
+          label: 'The Hub VNet forwards packets transitively between spoke VNets by propagating learned BGP prefixes across peering links',
           correct: false,
           explanation:
             'Native VNet/VPC peering is strictly non-transitive; `Hub` will not forward spoke-to-spoke packets without a transit router/NVA and UDRs.',
         },
         {
           id: 'b',
-          label: 'The packet is dropped because VNet/VPC peering is non-transitive — `Spoke-Payments` has no route to `10.20.0.0/16` unless direct peering or a hub transit router (Transit Gateway / Virtual WAN / NVA + UDR) is configured',
+          label: 'Packets drop because peering is non-transitive without direct peering or a Transit Gateway / Virtual WAN / NVA',
           correct: true,
           explanation:
-            'Correct — peering only exchanges routes between the two directly peered networks.',
+            'Correct — peering only exchanges routes between the two directly peered networks, leaving `Spoke-Payments` with no path to `10.20.0.0/16`.',
         },
         {
           id: 'c',
-          label: 'The packet hairpins over the public internet via NAT Gateways',
+          label: 'Packets hairpin over the public internet via Hub NAT Gateways and re-enter Spoke-Ledger’s public load balancer endpoint',
           correct: false,
           explanation:
             '10.20.2.30 is an RFC 1918 private address; even if sent to a NAT Gateway, private space is unroutable on the public internet.',
@@ -436,24 +436,24 @@ const connectivityAndSecurityComparisonLesson: LessonBody = {
       options: [
         {
           id: 'a',
-          label: 'AWS NACLs are stateless: when a client connects from ephemeral source port `54321 → 443`, the server’s SYN-ACK reply leaves toward destination port `54321`, which is dropped because outbound ephemeral ports `1024–65535` were not allowed',
-          correct: true,
-          explanation:
-            'Correct — stateless NACLs do not track sessions, so outbound return traffic targeting the client’s high ephemeral port must be explicitly permitted.',
-        },
-        {
-          id: 'b',
-          label: 'AWS NACLs cannot filter TCP port 443 traffic',
+          label: 'AWS NACLs inspect stateless network headers only and cannot match destination TCP port `443` on Application Load Balancers',
           correct: false,
           explanation:
             'NACLs filter Layer 3/4 protocols and port ranges, including TCP 443.',
         },
         {
-          id: 'c',
-          label: 'Attaching both a Security Group and a NACL disables stateful connection tracking on the Security Group',
+          id: 'b',
+          label: 'Combining a stateless NACL with a stateful Security Group clears established ENI conntrack state timers on return flows',
           correct: false,
           explanation:
             'Security Groups remain stateful; the packet was dropped independently at the stateless subnet NACL boundary.',
+        },
+        {
+          id: 'c',
+          label: 'Stateless NACLs drop outbound `SYN-ACK` replies targeting client ephemeral ports `1024–65535` unless allowed',
+          correct: true,
+          explanation:
+            'Correct — stateless NACLs do not track sessions; when a client connects from `54321 → 443`, the outbound reply targets destination port `54321` and must be explicitly permitted.',
         },
       ],
     },
@@ -522,21 +522,21 @@ const fiveCloudArchitecturesLesson: LessonBody = {
       options: [
         {
           id: 'a',
-          label: 'Assign public IPs to every worker node and move them into the public subnet',
+          label: 'Add an S3 VPC Gateway / Azure Storage Private Endpoint so storage traffic stays on the backbone without NAT',
+          correct: true,
+          explanation:
+            'Correct — Pattern 5 (Private PaaS Connectivity with Private DNS) eliminates per-GB NAT Gateway hairpin charges for cloud storage while letting you disable public storage access.',
+        },
+        {
+          id: 'b',
+          label: 'Assign public IPs to each worker node inside a public subnet so storage traffic skips NAT Gateways over public routes',
           correct: false,
           explanation:
             'Moving private compute workers into a public subnet with public IPs dramatically increases attack surface while keeping storage traffic on public endpoints.',
         },
         {
-          id: 'b',
-          label: 'Configure an S3 VPC Endpoint / Azure Storage Private Endpoint (with Private DNS) so storage traffic routes privately inside the cloud backbone, bypassing the NAT Gateway entirely',
-          correct: true,
-          explanation:
-            'Correct — Pattern 5 (Private PaaS Connectivity) eliminates per-GB NAT Gateway hairpin charges for cloud storage while letting you disable public storage access.',
-        },
-        {
           id: 'c',
-          label: 'Replace HTTPS (port 443) with unencrypted HTTP (port 80) to reduce packet size',
+          label: 'Downgrade S3/Blob uploads from HTTPS (`443`) to plaintext HTTP (`80`) to cut TLS framing overhead across the gateway',
           correct: false,
           explanation:
             'TLS overhead is tiny (~1–2%), and unencrypted storage transfers violate basic security baselines without bypassing the NAT Gateway.',
@@ -554,21 +554,21 @@ const fiveCloudArchitecturesLesson: LessonBody = {
       options: [
         {
           id: 'a',
-          label: 'Allowing `10.20.0.0/16` would let a compromised server or SSRF vulnerability in the public web subnet (`10.20.1.0/24`) connect directly to the database, bypassing application-tier authentication and business logic',
-          correct: true,
-          explanation:
-            'Correct — least-privilege tier segmentation ensures every tier only accepts traffic from its immediate upstream tier.',
-        },
-        {
-          id: 'b',
-          label: 'Cloud virtual networks drop CIDR-based security rules larger than `/24`',
+          label: 'VPC Security Groups and Azure NSGs silently reject CIDR source rules wider than `/24` when protecting managed databases',
           correct: false,
           explanation:
             'Both AWS and Azure accept `/16` or even `0.0.0.0/0` in security rules — which is why engineers must intentionally scope them!',
         },
         {
+          id: 'b',
+          label: 'Allowing `10.20.0.0/16` would let a compromised public web host or SSRF probe reach the database directly',
+          correct: true,
+          explanation:
+            'Correct — least-privilege tier segmentation ensures every tier only accepts traffic from its immediate upstream tier (`sg-app` / `asg-app`), blocking direct DB access from the web tier (`10.20.1.0/24`) and application authentication bypasses.',
+        },
+        {
           id: 'c',
-          label: 'Scoping to `sg-app` encrypts PostgreSQL queries automatically without TLS',
+          label: 'Referencing `sg-app` enables automatic database mutual-TLS offload on ENIs without configuring Postgres SSL certificates',
           correct: false,
           explanation:
             'Security Groups filter Layer 3/4 access; application-layer TLS in transit must still be enabled on the database connection.',
