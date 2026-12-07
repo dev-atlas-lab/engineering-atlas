@@ -49,34 +49,64 @@ function makeDomain(id: string, conceptId: string, lessonId: string, labId?: str
 }
 
 describe('domain-neutral content registry', () => {
-  it('registers both Cloud Fundamentals and Kubernetes Fundamentals', () => {
-    expect(domains.map((d) => d.id)).toEqual(['cloud-fundamentals', 'kubernetes-fundamentals']);
+  it('registers Cloud Fundamentals, Kubernetes Fundamentals, and Networking Fundamentals', () => {
+    expect(domains.map((d) => d.id)).toEqual([
+      'cloud-fundamentals',
+      'kubernetes-fundamentals',
+      'networking-fundamentals',
+    ]);
   });
 
   it('resolves domains, categories, concepts, and cross-domain locations', () => {
     expect(findDomain('cloud-fundamentals')?.title).toBe('Cloud Fundamentals');
     expect(findDomain('kubernetes-fundamentals')?.title).toBe('Kubernetes Fundamentals');
+    expect(findDomain('networking-fundamentals')?.title).toBe(
+      'Networking Fundamentals — From Zero to Cloud',
+    );
     expect(findDomain('nonexistent')).toBeUndefined();
 
     expect(findCategory('cloud-fundamentals', 'compute')?.title).toBe('Compute');
     expect(findCategory('kubernetes-fundamentals', 'workloads')?.title).toBe('Kubernetes Workloads');
+    expect(findCategory('networking-fundamentals', 'transport-layer-tcp-udp')?.title).toBe(
+      'Transport Layer: TCP and UDP',
+    );
     expect(findCategory('kubernetes-fundamentals', 'nonexistent')).toBeUndefined();
     expect(findCategory('nonexistent', 'workloads')).toBeUndefined();
 
     expect(findConcept('cloud-fundamentals', 'compute', 'virtual-machines')?.title).toBe('Virtual Machines');
     expect(findConcept('kubernetes-fundamentals', 'workloads', 'pod')?.title).toBe('Pod');
+    expect(
+      findConcept(
+        'networking-fundamentals',
+        'transport-layer-tcp-udp',
+        'tcp-connections-and-reliability',
+      )?.title,
+    ).toBe('TCP Connections, Reliability, and Transport Failure Modes');
     expect(findConcept('kubernetes-fundamentals', 'workloads', 'nonexistent')).toBeUndefined();
 
     expect(findConceptById('pod')?.title).toBe('Pod');
     expect(findConceptById('virtual-machines')?.title).toBe('Virtual Machines');
+    expect(findConceptById('subnets-cidr-and-gateways')?.title).toBe(
+      'Subnets, CIDR, and Default Gateways',
+    );
     expect(findConceptById('unknown-concept')).toBeUndefined();
 
     const k8sLoc = findConceptLocation('pod');
     expect(k8sLoc?.path).toBe('/kubernetes-fundamentals/workloads/pod');
     expect(k8sLoc?.domain.id).toBe('kubernetes-fundamentals');
 
+    const netLoc = findConceptLocation('tcp-connections-and-reliability');
+    expect(netLoc?.path).toBe(
+      '/networking-fundamentals/transport-layer-tcp-udp/tcp-connections-and-reliability',
+    );
+    expect(netLoc?.domain.id).toBe('networking-fundamentals');
+
     const labLoc = findLabLocation('deployment-scaling-simulator');
     expect(labLoc?.labPath).toBe('/kubernetes-fundamentals/workloads/deployment/labs/deployment-scaling-simulator');
+    const netLabLoc = findLabLocation('net-sim-tcp-handshake');
+    expect(netLabLoc?.labPath).toBe(
+      '/networking-fundamentals/transport-layer-tcp-udp/tcp-connections-and-reliability/labs/net-sim-tcp-handshake',
+    );
     expect(findLabLocation('unknown-lab')).toBeUndefined();
   });
 
@@ -209,7 +239,7 @@ describe('domain-neutral loaders and backward-compatible shims', () => {
       import: 'default',
       eager: true,
     });
-    const allowed = /^(\.\/types|\.\/registry|\.\/cloud-fundamentals\/domain|\.\/kubernetes-fundamentals)$/;
+    const allowed = /^(\.\/types|\.\/registry|\.\/cloud-fundamentals\/domain|\.\/kubernetes-fundamentals|\.\/networking-fundamentals\/domain)$/;
     const offenders: string[] = [];
     for (const [file, source] of Object.entries(sources)) {
       for (const [, specifier] of source.matchAll(/from '([^']+)'/g)) {

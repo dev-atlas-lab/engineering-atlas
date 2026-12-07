@@ -6,10 +6,12 @@ import {
   findLearningPathsForDomain,
   kubernetesLocalLabTrack,
   learningPaths,
+  networkingFoundationsPath,
   resolvePathStep,
   validateLearningPaths,
 } from './paths';
-import { defaultRegistry } from './registry';
+import { defaultRegistry, validateActivityRefs } from './registry';
+import { computeIsStepExecutable } from './path-progress';
 import type { LearningPath } from './types';
 
 describe('LearningPath registry and pilot track', () => {
@@ -37,6 +39,57 @@ describe('LearningPath registry and pilot track', () => {
       expect(resolved.available, step.id).toBe(true);
       expect(resolved.plannedActivities).toEqual([]);
     }
+  });
+
+  it('registers Networking Foundations for Software Engineers with 10 modules, 24 executable steps, 0 planned activities, and zero validation issues', () => {
+    expect(learningPaths.map((p) => p.id)).toContain('networking-foundations-for-software-engineers');
+    expect(findLearningPath('networking-foundations-for-software-engineers')).toBe(
+      networkingFoundationsPath,
+    );
+    expect(findLearningPathsForDomain('networking-fundamentals')).toEqual([networkingFoundationsPath]);
+    expect(validateLearningPaths(learningPaths, defaultRegistry)).toEqual([]);
+
+    expect(networkingFoundationsPath.modules).toHaveLength(10);
+    expect(networkingFoundationsPath.modules.map((m) => m.id)).toEqual([
+      'net-path-mod-01',
+      'net-path-mod-02',
+      'net-path-mod-03',
+      'net-path-mod-04',
+      'net-path-mod-05',
+      'net-path-mod-06',
+      'net-path-mod-07',
+      'net-path-mod-08',
+      'net-path-mod-09',
+      'net-path-mod-10',
+    ]);
+
+    const allSteps = networkingFoundationsPath.modules.flatMap((m) => m.steps);
+    expect(allSteps).toHaveLength(24);
+
+    allSteps.forEach((step, idx) => {
+      const expectedStepId = `net-path-step-${String(idx + 1).padStart(2, '0')}`;
+      expect(step.id).toBe(expectedStepId);
+
+      const expectedPrereqs =
+        idx === 0 ? [] : [`net-path-step-${String(idx).padStart(2, '0')}`];
+      expect(step.prerequisites).toEqual(expectedPrereqs);
+
+      const resolved = resolvePathStep(step, defaultRegistry);
+      expect(resolved.conceptLocation?.domain.id, step.id).toBe('networking-fundamentals');
+      expect(resolved.available, step.id).toBe(true);
+      expect(computeIsStepExecutable(step, resolved), step.id).toBe(true);
+      expect(resolved.plannedActivities, step.id).toEqual([]);
+      expect(Boolean(resolved.lab || resolved.lesson), step.id).toBe(true);
+
+      if (step.activityRefs) {
+        expect(validateActivityRefs(step.activityRefs, defaultRegistry), step.id).toEqual([]);
+      }
+    });
+
+    const practiceIdsInPath = allSteps.flatMap((s) =>
+      (s.activityRefs ?? []).filter((r) => r.kind === 'practice').map((r) => r.id),
+    );
+    expect(practiceIdsInPath).toHaveLength(10);
   });
 
   it('organizes the pilot track into 5 ordered modules with live local labs on all 14 steps and zero planned activities', () => {

@@ -2,6 +2,7 @@ import type { ConceptContentModule, ConceptMeta, LabDefinition, LabSimulationEnt
 import { findConceptById } from './registry';
 import { cloudFundamentalsLoaders, type ConceptModuleLoader } from './cloud-fundamentals/domain-loaders';
 import { kubernetesFundamentalsLoaders } from './kubernetes-fundamentals/domain-loaders';
+import { networkingFundamentalsLoaders } from './networking-fundamentals/domain-loaders';
 
 // Domain-neutral per-concept content loading (ADR-007 / ADR-011).
 // Each domain registers its own dynamic import map so no domain depends on
@@ -29,6 +30,7 @@ export function mergeConceptLoaders(
 export const conceptLoaders: Record<string, ConceptModuleLoader> = mergeConceptLoaders(
   cloudFundamentalsLoaders,
   kubernetesFundamentalsLoaders,
+  networkingFundamentalsLoaders,
 );
 
 /** A concept's metadata merged with its lazily loaded bodies, in metadata order. */

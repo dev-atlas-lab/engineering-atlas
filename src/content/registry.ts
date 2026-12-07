@@ -12,6 +12,7 @@ import type {
 } from './types';
 import { cloudFundamentals } from './cloud-fundamentals/domain';
 import { kubernetesFundamentals } from './kubernetes-fundamentals';
+import { networkingFundamentals } from './networking-fundamentals/domain';
 
 export type { ConceptStatus, Domain, Category, ConceptMeta, LessonMeta, LabMeta } from './types';
 
@@ -247,7 +248,7 @@ export function validateActivityRefs(
   return issues;
 }
 
-export const domains: Domain[] = [cloudFundamentals, kubernetesFundamentals];
+export const domains: Domain[] = [cloudFundamentals, kubernetesFundamentals, networkingFundamentals];
 
 export const defaultRegistry = createContentRegistry(domains);
 
