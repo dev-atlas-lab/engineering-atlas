@@ -92,16 +92,17 @@ describe('log investigation', () => {
     expect(errors).toHaveLength(3);
   });
 
-  it('reaches the root filter with the correct root service', () => {
+  it('reaches the root filter and agrees with trace-waterfall on root service bank-api', () => {
+    expect(ROOT_SERVICE).toBe('bank-api');
     const state = finalState(logInvestigationSimulation, { diagnosis: ROOT_SERVICE });
     expect(state.filter).toBe('root');
     expect(state.resolved).toBe(true);
     expect(state.diagnosisCorrect).toBe(true);
   });
 
-  it('rejects a wrong root-cause service', () => {
-    const state = finalState(logInvestigationSimulation, { diagnosis: 'frontend' }) as LogState;
-    expect(state.diagnosisCorrect).toBe(false);
+  it('rejects downstream or caller symptoms when identifying root-cause service', () => {
+    expect((finalState(logInvestigationSimulation, { diagnosis: 'payment' }) as LogState).diagnosisCorrect).toBe(false);
+    expect((finalState(logInvestigationSimulation, { diagnosis: 'frontend' }) as LogState).diagnosisCorrect).toBe(false);
   });
 
   it('only resolves on the final (root) step', () => {
@@ -111,7 +112,7 @@ describe('log investigation', () => {
   });
 
   it('is deterministic', () => {
-    expect(isDeterministic(logInvestigationSimulation, { diagnosis: 'payment' })).toBe(true);
+    expect(isDeterministic(logInvestigationSimulation, { diagnosis: 'bank-api' })).toBe(true);
   });
 });
 

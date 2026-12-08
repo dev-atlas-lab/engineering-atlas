@@ -18,7 +18,8 @@ export interface LogEntry {
 }
 
 export const TARGET_CORRELATION = 'req-7f3a';
-export const ROOT_SERVICE: Service = 'payment';
+export const ROOT_SERVICE: Service = 'bank-api';
+export const FIRST_ERROR_LOG_SERVICE: Service = 'payment';
 
 // Interleaved logs from several concurrent requests in the incident window.
 export const LOGS: LogEntry[] = [
@@ -74,7 +75,7 @@ function applyFilter(filter: Filter): { visible: LogEntry[]; highlightCorrelatio
         visible: LOGS.filter((l) => l.correlationId === TARGET_CORRELATION),
         highlightCorrelation: TARGET_CORRELATION,
         highlightRoot: true,
-        note: `The earliest error in the chain is payment timing out calling bank-api. The orders failure and the 502 are downstream symptoms. Structured fields (level, service, correlationId) are what let you reassemble one request from interleaved logs and find the first failure.`,
+        note: `The earliest error in the chain is payment timing out calling ${ROOT_SERVICE}, pinpointing ${ROOT_SERVICE} as the external dependency root cause. The orders failure and the 502 are downstream symptoms. Structured fields (level, service, correlationId) let you reassemble one request from interleaved logs and trace back to the source.`,
         resolved: true,
       };
   }
@@ -85,7 +86,7 @@ function pick<T extends string>(value: unknown, allowed: readonly T[], fallback:
 }
 
 export function readLogConfig(params: SimulationParams): { diagnosis: Service } {
-  return { diagnosis: pick(params.diagnosis, ['frontend', 'orders', 'payment', 'bank-api', 'catalog'] as const, 'payment') };
+  return { diagnosis: pick(params.diagnosis, ['frontend', 'orders', 'payment', 'bank-api', 'catalog'] as const, 'frontend') };
 }
 
 const FILTER_ORDER: Filter[] = ['all', 'errors', 'correlation', 'root'];
@@ -100,7 +101,7 @@ export const logInvestigationSimulation: SimulationDefinition<LogState> = {
       key: 'diagnosis',
       label: 'Which service is the root cause?',
       type: 'select',
-      default: 'payment',
+      default: 'frontend',
       options: [
         { label: 'frontend', value: 'frontend' },
         { label: 'orders', value: 'orders' },

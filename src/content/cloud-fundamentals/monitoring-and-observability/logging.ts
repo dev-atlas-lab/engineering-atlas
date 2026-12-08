@@ -349,7 +349,7 @@ const findFailedRequestLab: LabBody = {
       { id: 'all', label: '1. The noisy window', description: 'Run the default. The full window interleaves several requests — too noisy to read directly.' },
       { id: 'errors', label: '2. Filter to errors', description: 'Step forward to level = ERROR. Three error lines share one correlation ID.' },
       { id: 'pivot', label: '3. Pivot on the correlation ID', description: 'Step forward to see that one request’s whole journey across services, in order.' },
-      { id: 'root', label: '4. Find the first failure', description: 'Step to the root: payment timing out on bank-api, with the order failure and 502 as symptoms. Set your diagnosis to payment and confirm.' },
+      { id: 'root', label: '4. Find the first failure', description: 'Step to the root: payment logs the earliest error timing out on bank-api, with the order failure and 502 as symptoms. Set your diagnosis to bank-api (external dependency) and confirm.' },
     ],
     parameters: [],
     validationRules: [

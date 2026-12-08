@@ -67,3 +67,14 @@ Before adding new services, authorize **`Phase 1 — Slice 1` (`fix/cloud-accura
 4. **[SERVICE_CURRICULUM_BLUEPRINT.md](./SERVICE_CURRICULUM_BLUEPRINT.md)** — Tier 1–3 service matrix, 6-level pedagogical progression, `ADR-001`–`011` contract alignment, and PR quality gates (`D3` 4-Pillar Gate, `D4`, `D5`).
 5. **[AZURE_AWS_CURRICULUM_ROADMAP.md](./AZURE_AWS_CURRICULUM_ROADMAP.md)** — `P0`–`P3` prioritized **13-Phase Implementation Roadmap**, milestone metrics, deferred/bundled decisions, and Phase 1 execution blueprint.
 6. **[PRODUCT_ROADMAP.md](../PRODUCT_ROADMAP.md)** — Cross-referenced under active cross-cutting planning initiatives without altering shipped `M0`–`M5+` milestones.
+
+---
+
+## 6. Phase 1 Completion Addendum (`2026-12-08`)
+
+Following merge of PR #37, **Phase 1 (`fix/cloud-accuracy-practice-pilot`)** completed all baseline remediation and Cloud Practice Pilot objectives while leaving the `2026-12-07` `D0`–`D5` service expansion audit metrics clearly preserved as historical baseline:
+
+- **Accuracy & Lifecycle Remediation (`20/20` Closed):** Resolved all `11` technical inaccuracies, `6` retired/stale service references (`Azure Local`, `AWS Snowcone` / `Snowball Edge`, `Azure Basic LB` retirement, `Azure SQL Failover Groups`, `Azure Spot VMs`, GA `Predictive autoscale`, `Azure Cross-region Load Balancer`, fiber RTT, subnet `.2`/`.3` reservations, Cosmos DB/DynamoDB row, `log-investigation` vs. `trace-waterfall` alignment), and `3` core doc inconsistencies ([traceable checklist](./SERVICE_COVERAGE_GAP_ANALYSIS.md#4-phase-1-remediation-status--traceable-checklist-2026-12-08)).
+- **Cloud Practice Engine Pilot (`0 -> 10` Exercises; `29` Total Platform-Wide):** Added `10` deterministic `PracticeExercise` drills in [cloud-exercises.ts](../../src/content/cloud-fundamentals/practice/cloud-exercises.ts), lazily wired in [practice-loaders.ts](../../src/content/practice-loaders.ts), attached to all **`7` previously lab-less Cloud concepts** plus IAM, Object Storage, and DR (`34/34` Cloud concepts now carry interactive practice/lab coverage).
+- **Simulation & Boundary Test Parity (`22/22` Cloud Simulations Tested):** Added [shared-responsibility-model.test.ts](../../src/content/cloud-fundamentals/cloud-computing-models/shared-responsibility-model.test.ts) and strengthened `cloud-fundamentals/index.test.ts` (`./domain.ts` raw check) and `registry.test.ts` (`29` registered exercises).
+- **Next Gate:** **Phase 2** (Platform Architecture Scaling — sidebar navigation scaling, `multi-domain` path evolution, K8s test parity) followed by **Phases 3–6 (`P0`)** core Compute, Databases, IAM/Security, and Storage engineering elevation.

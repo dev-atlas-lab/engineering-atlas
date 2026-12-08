@@ -1,6 +1,6 @@
 # Cloud Fundamentals — Curriculum Coverage
 
-This document records what the Cloud Fundamentals domain actually contains, what remains, and the rules that decide how content is labelled. It reflects the code at the end of Slice 2D; update it whenever a concept's content or status changes.
+This document records what the Cloud Fundamentals domain actually contains, what remains, and the rules that decide how content is labelled. Originally drafted at the end of Slice 2D and updated through Phase 1 (`2026-12-08`): all 34 concepts are Active, all 22 simulations have dedicated unit tests, and 10 Cloud Practice exercises cover every previously lab-less concept plus IAM/Storage/DR drills.
 
 ---
 
@@ -25,9 +25,9 @@ The domain has 10 categories and 34 concepts. A concept is **Active** only when 
 
 ### Remaining gaps
 
-- All 10 categories and 34 concepts in Cloud Fundamentals are active with complete lessons, visualizations, labs, and knowledge checks. There are zero remaining concept gaps.
+- All 10 categories and 34 concepts in Cloud Fundamentals are Active with lessons, visualizations, knowledge checks, and interactive activities (`31` Labs + `10` Cloud Practice exercises — zero concepts lack interactive practice/lab coverage). Deep service-specific `D3`–`D5` engineering modules (`CodeBlock` CLI/IaC configs, Databases, Messaging, Data, AI/ML, DevOps/IaC) are tracked in [AZURE_AWS_CURRICULUM_ROADMAP.md](./cloud/AZURE_AWS_CURRICULUM_ROADMAP.md).
 - Security Fundamentals maps to providers through a comparison lesson only, because it teaches principles that every other security concept implements with provider services.
-- Serverless Functions (Slice 1) has no lab; Data Centers and Edge Locations has no lab. Both are Active, because a lab is optional where a concept does not naturally support one.
+- All `7` concepts that previously had `labs: []` (`Cloud Service Models`, `Cloud Deployment Models`, `Data Centers and Edge Locations`, `Serverless Functions`, `Block Storage`, `Application Load Balancing`, and `Network Load Balancing`) now include interactive Cloud Practice Engine exercises attached to their core lessons and Learning Path steps.
 - Three concepts map to providers through a single comparison lesson rather than separate Azure and AWS provider lessons: Data Centers and Edge Locations (about where provider services run, not one service per provider), Geographic Redundancy and Data Residency (a cross-provider trade-off comparison: Azure region pairs vs. AWS region choice), and Security Fundamentals (noted above). This is a deliberate pattern for conceptual topics, consistent with ADR-002 (provider implementations attach to concepts where a distinct per-provider service exists).
 
 ---
@@ -63,7 +63,7 @@ The Storage Model Explorer lives in Block Storage, the first concept in the cate
 | Connecting Networks | Peering and Hub-and-Spoke Topologies (C) · Hybrid and Private Connectivity (C) · Azure Network Connectivity (P) · AWS Network Connectivity (P) · Comparison (X) | Hub-and-spoke peering and transit | Connect Three Networks (challenge) |
 | DNS and Content Delivery | How DNS Resolution Works (C) · DNS in Cloud Networks (C) · DNS and Content Delivery Together (C) · Azure DNS (P) · Amazon Route 53 (P) · Comparison (X) | Recursive DNS resolution sequence | Trace DNS Resolution Locally (hands-on) |
 
-Network security rules (stateful vs. stateless filtering, NSGs, security groups, network ACLs) are taught in Virtual Networks at the depth needed for routing and segmentation. Firewalls, WAF, and DDoS protection remain in the Security category's Network Security concept, which is still Coming soon.
+Network security rules (stateful vs. stateless filtering, NSGs, security groups, network ACLs) are taught in Virtual Networks at the depth needed for routing and segmentation. Firewalls, WAF, and DDoS protection live in the Security category’s active Network Security concept (Slice 2B).
 
 ---
 
@@ -112,7 +112,7 @@ Network Security builds on Virtual Networks' security-rules lesson and does not 
 | Auto-Scaling | Vertical vs Horizontal Scaling (C) · How Auto-Scaling Works (C) · Azure VM Scale Sets and Monitor Autoscale (P) · AWS EC2 Auto Scaling (P) · Comparison (X) | Scale up vs out; auto-scaling simulation (SVG) | Design an Auto Scaling Policy (simulation) |
 | High Availability | Eliminating Single Points of Failure (C) · Failover and Availability Architectures (C) · Azure High Availability (P) · AWS High Availability (P) · Comparison (X) | Multi-AZ architecture with zone failure | Design a Highly Available Application (challenge) |
 
-Disaster Recovery remains Coming soon; RTO/RPO and cross-region failover are introduced in High Availability, and a dedicated Disaster Recovery concept is deferred to a later slice.
+Disaster Recovery is Active (Completion slice), expanding on RTO/RPO, cross-region failover strategies, Azure ASR/GRS vs. AWS DRS/S3 CRR/Route 53, a Disaster Recovery Challenge Lab, and an interactive failover-runbook Practice exercise.
 
 ---
 
@@ -312,9 +312,9 @@ These mappings are conceptual. Several are only partial, and the lessons call th
 - **Governance:** Azure Policy handles both prevention (deny) and detection (audit); AWS splits prevention (SCPs, RCPs, account settings, proactive controls) from detection (AWS Config, Security Hub CSPM).
 - **Layer 4 load balancing:** Azure Load Balancer and AWS Network Load Balancer (both regional L4). NLB adds a native TLS listener; Azure terminates TLS for routing at Layer 7 instead.
 - **Layer 7 load balancing:** Azure Application Gateway and AWS Application Load Balancer (both regional L7 proxies). ALB routes on more conditions; the health check and algorithm live in the AWS target group.
-- **Global routing:** Azure Front Door (global anycast L7 with caching/WAF) and Traffic Manager (DNS) versus AWS CloudFront (CDN), Route 53 (DNS), and Global Accelerator (L4 anycast). Not one-to-one: Global Accelerator's L4 anycast acceleration has no direct Azure equivalent.
+- **Global routing:** Azure Front Door (global anycast L7 with caching/WAF), Azure Cross-region Load Balancer (global L4 Anycast across supported regions), and Traffic Manager (DNS) versus AWS CloudFront (CDN), Route 53 (DNS), and Global Accelerator (global L4 Anycast across ALB/NLB/EC2/EIP). Not one-to-one: Front Door bundles L7 edge + WAF, Cross-region LB fronts regional Standard LBs across supported regions, and AWS splits or composes CloudFront, Route 53, and Global Accelerator.
 - **DNS vs anycast failover:** DNS-based routing (Traffic Manager, Route 53) fails over only as fast as record TTLs; anycast proxies (Front Door, Global Accelerator) reroute in seconds.
-- **Auto-scaling:** Azure VM Scale Sets plus Monitor autoscale, and AWS EC2 Auto Scaling groups. Both offer target/step/scheduled/predictive; Azure leans on per-rule cooldowns, AWS target/step policies use instance warm-up. Azure predictive autoscale is preview, scale-out only, Percentage CPU only.
+- **Auto-scaling:** Azure VM Scale Sets plus Monitor autoscale, and AWS EC2 Auto Scaling groups. Both offer target/step/scheduled/predictive; Azure leans on per-rule cooldowns, AWS target/step policies use instance warm-up. Azure predictive autoscale applies to VMSS, is scale-out only, and forecasts cyclical `Percentage CPU`.
 - **High availability:** Azure availability zones / zone-redundant services / availability sets, and AWS Availability Zones / Multi-AZ. Patterns match closely; zone redundancy is a per-service, per-SKU property on both.
 - **Observability suite:** Azure Monitor is the umbrella (Azure Monitor Metrics, Log Analytics, Application Insights, alerts via action groups, Workbooks/dashboards/Managed Grafana). AWS splits it across Amazon CloudWatch (metrics, Logs, alarms, dashboards) and AWS X-Ray (tracing). The biggest structural difference: Azure keeps tracing (Application Insights) on the same Log Analytics backend as logs, so app and infra data query together; AWS keeps tracing in a separate service that integrates with CloudWatch.
 - **Metric alerts:** an Azure metric alert rule (static or ML dynamic threshold, sensitivity, failing periods, severity 0–4, routed to an action group) and a CloudWatch alarm (static threshold or anomaly-detection band, M-of-N Datapoints-to-Alarm within Evaluation-Periods, OK/ALARM/INSUFFICIENT_DATA, routed to SNS). Azure has first-class severity; AWS expresses the window as explicit M-of-N datapoints and has a distinct INSUFFICIENT_DATA state.
@@ -362,7 +362,7 @@ Slice 2C:
 - Amazon Route 53 routing policies: https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/routing-policy.html
 - AWS Global Accelerator vs CloudFront: https://aws.amazon.com/compare/cloudfront-and-global-accelerator/
 - Azure Monitor autoscale overview: https://learn.microsoft.com/en-us/azure/azure-monitor/autoscale/autoscale-overview
-- Azure predictive autoscale (preview): https://learn.microsoft.com/en-us/azure/azure-monitor/autoscale/autoscale-predictive
+- Azure predictive autoscale: https://learn.microsoft.com/en-us/azure/azure-monitor/autoscale/autoscale-predictive
 - EC2 Auto Scaling dynamic scaling: https://docs.aws.amazon.com/autoscaling/ec2/userguide/as-scale-based-on-demand.html
 - Azure availability zones: https://learn.microsoft.com/en-us/azure/reliability/availability-zones-overview
 
@@ -380,7 +380,7 @@ Slice 2D:
 
 No Slice 2D content quotes prices, SLAs, or service limits. Alert-severity ranges (Azure 0–4), alarm states (OK/ALARM/INSUFFICIENT_DATA), and the M-of-N evaluation model are documented behaviour, checked against the sources above; no simulation reproduces a provider's proprietary dynamic-threshold or anomaly-detection maths, and the lessons say so.
 
-No Slice 2C content quotes prices, SLAs, scaling limits, or health-check timing guarantees. Provider behaviour that depends on SKU or configuration is described as such (for example Azure predictive autoscale's preview status, NLB client-IP preservation defaults, and Front Door tier-dependent WAF).
+No Slice 2C content quotes prices, SLAs, scaling limits, or health-check timing guarantees. Provider behaviour that depends on SKU or configuration is described as such (for example Azure predictive autoscale’s VMSS/Percentage CPU scope, NLB client-IP preservation defaults, and Front Door tier-dependent WAF).
 
 No Slice 2B content quotes prices, SLAs, or compliance certifications. The few numeric facts it states (KMS rotation range, Key Vault soft-delete retention, STS session durations, the federated identity credential limit) were checked against the sources above.
 

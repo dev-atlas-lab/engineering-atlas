@@ -11,6 +11,7 @@ import {
   validateLearningPaths,
 } from './paths';
 import { defaultRegistry, validateActivityRefs } from './registry';
+import { practiceRegistry } from './practice-loaders';
 import { computeIsStepExecutable } from './path-progress';
 import type { LearningPath } from './types';
 
@@ -24,7 +25,7 @@ describe('LearningPath registry and pilot track', () => {
     expect(validateLearningPaths(learningPaths, defaultRegistry)).toEqual([]);
   });
 
-  it('registers the Cloud Architecture Practitioner Track with 10 modules, 34 available steps, and zero validation issues', () => {
+  it('registers the Cloud Architecture Practitioner Track with 10 modules, 34 available steps, 10 Cloud Practice refs, and zero validation issues', () => {
     expect(learningPaths.map((p) => p.id)).toContain('cloud-fundamentals-track');
     expect(findLearningPath('cloud-fundamentals-track')).toBe(cloudFundamentalsTrack);
     expect(findLearningPathsForDomain('cloud-fundamentals')).toContain(cloudFundamentalsTrack);
@@ -38,6 +39,17 @@ describe('LearningPath registry and pilot track', () => {
       expect(resolved.conceptLocation, step.id).toBeDefined();
       expect(resolved.available, step.id).toBe(true);
       expect(resolved.plannedActivities).toEqual([]);
+      if (step.activityRefs) {
+        expect(validateActivityRefs(step.activityRefs, defaultRegistry), step.id).toEqual([]);
+      }
+    }
+
+    const practiceIdsInPath = allSteps.flatMap((s) =>
+      (s.activityRefs ?? []).filter((r) => r.kind === 'practice').map((r) => r.id),
+    );
+    expect(practiceIdsInPath).toHaveLength(10);
+    for (const pid of practiceIdsInPath) {
+      expect(practiceRegistry.has(pid), pid).toBe(true);
     }
   });
 

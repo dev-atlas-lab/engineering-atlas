@@ -407,7 +407,8 @@ const serviceModelsComparison: LessonBody = {
           rows: [
             ['General Compute', 'Azure VMs / AWS EC2', 'Azure App Service / AWS Elastic Beanstalk', 'Azure Functions / AWS Lambda'],
             ['Container Orchestration', 'Self-managed Kubernetes on VMs', 'Azure AKS / AWS EKS (Managed Control Plane)', 'Azure Container Apps / AWS Fargate (Serverless Containers)'],
-            ['Relational Database', 'SQL Server / PostgreSQL on VM', 'Azure SQL Managed Instance / Amazon RDS', 'Azure Cosmos DB / Amazon DynamoDB / Snowflake'],
+            ['Relational Database', 'SQL Server / PostgreSQL on VM', 'Azure SQL Managed Instance / Amazon RDS', 'Azure SQL Database Serverless / Amazon Aurora Serverless'],
+            ['NoSQL / Analytical Data', 'Self-managed MongoDB / Cassandra on VM', 'Azure Cosmos DB / Amazon DynamoDB (Managed PaaS & Serverless)', 'Snowflake / BigQuery (Managed Cloud Data Platforms)'],
             ['File Storage', 'Self-managed Samba / NFS server on VM', 'Azure Files / Amazon EFS', 'SharePoint / Google Drive (SaaS)'],
           ],
         },
@@ -441,6 +442,13 @@ const serviceModelsComparison: LessonBody = {
     },
   ],
   visualization: serviceModelLayersScene,
+  activityRefs: [
+    {
+      kind: 'practice',
+      id: 'cloud-practice-matching-service-models',
+      title: 'Classify Azure and AWS Services by Abstraction Model',
+    },
+  ],
   knowledgeCheck: [
     {
       id: 'service-models-migration-decision',

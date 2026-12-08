@@ -10,7 +10,7 @@ This document records the delivered architecture, category structure, concepts, 
 - **Title:** Networking Fundamentals — From Zero to Cloud
 - **Categories:** 10 progressive categories
 - **Concepts:** 24 Active concepts (`status: 'available'`, 0 `coming-soon`, 0 `in-development`)
-- **Lessons:** 50 structured lessons with declarative SVG topology/sequence scenes and knowledge checks
+- **Lessons:** 51 structured lessons (38 concept, 3 practical, 3 comparison, 7 troubleshooting) with declarative SVG topology/sequence scenes and knowledge checks
 - **Deterministic Browser Simulations:** 9 (`SimulationDefinition<TState>` + React views via `bindSimulation`)
 - **Cross-Platform Local Hands-On Labs:** 5 (Bash + Windows PowerShell commands, expected outputs, troubleshooting, and `self-completed` checklists)
 - **Capstone Architecture / Incident Challenge Lab:** 1 (`net-lab-capstone-failed-api-request`)

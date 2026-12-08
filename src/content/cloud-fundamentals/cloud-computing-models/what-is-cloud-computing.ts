@@ -211,7 +211,7 @@ const sharedResponsibility: LessonBody = {
       blocks: [
         {
           type: 'paragraph',
-          text: 'Gartner predicts that through 2025, 99% of cloud security failures will be the customer’s fault, primarily stemming from misconfigurations, unauthorized access, and mistaken assumptions about cloud provider responsibilities.',
+          text: 'Industry analyses consistently attribute the vast majority of cloud security incidents to customer-side misconfigurations, over-privileged access, and mistaken assumptions about cloud provider responsibilities.',
         },
         {
           type: 'list',
@@ -302,7 +302,7 @@ const cloudEconomicsComparison: LessonBody = {
     'Compare Azure Cost Management with AWS Cost Explorer',
   ],
   analogy:
-    'Cloud purchasing options mirror hotel booking options: On-Demand is booking a room night-by-night at the standard rack rate (maximum flexibility, highest price). Reserved Instances and Savings Plans are signing a 1-year or 3-year lease contract (30–72% discount in exchange for guaranteed payment). Spot Instances are standby standby airline tickets: you fly for an 80–90% discount, but if a full-fare passenger arrives, you get bumped with two minutes notice.',
+    'Cloud purchasing options mirror hotel booking options: On-Demand is booking a room night-by-night at the standard rack rate (maximum flexibility, highest price). Reserved Instances and Savings Plans are signing a 1-year or 3-year lease contract (30–72% discount in exchange for guaranteed payment). Spot Instances are standby airline tickets: you fly for an 80–90% discount, but if a full-fare passenger arrives, you get bumped with two minutes notice.',
   sections: [
     {
       heading: 'Cloud Pricing Models and Discount Structures',
@@ -314,7 +314,7 @@ const cloudEconomicsComparison: LessonBody = {
             ['On-Demand / Pay-As-You-Go', 'Maximum (hourly/per-second billing, cancel anytime)', '0% (baseline catalog rate)', 'Unpredictable, spiky, or short-lived experimental workloads'],
             ['Reserved Instances (RI)', '1 or 3-year term commitment to specific instance families/regions', '30% – 60% discount', 'Predictable, steady-state baselines (databases, core production VMs)'],
             ['Savings Plans / Compute Savings', '1 or 3-year commitment to hourly spend ($/hr) across compute', '30% – 66% discount', 'Dynamic fleets evolving across instance families, containers, and serverless'],
-            ['Spot / Low Priority VMs', 'Zero commitment; provider can reclaim capacity with short notice', '70% – 90% discount', 'Fault-tolerant, stateless batch jobs, CI/CD runners, rendering, big data'],
+            ['Spot Instances / Azure Spot VMs', 'Zero commitment; provider can reclaim capacity with short notice', '70% – 90% discount', 'Fault-tolerant, stateless batch jobs, CI/CD runners, rendering, big data'],
           ],
         },
         {
@@ -379,7 +379,7 @@ const cloudEconomicsComparison: LessonBody = {
         },
         {
           id: 'b',
-          label: 'Spot / Low-Priority instances, because the workload is stateless and fault-tolerant, allowing 70-90% savings.',
+          label: 'Spot instances (Azure Spot VMs / AWS Spot Instances), because the workload is stateless and fault-tolerant, allowing 70-90% savings.',
           correct: true,
           explanation: 'Spot instances (Azure Spot VMs / AWS Spot) offer massive 70-90% discounts specifically intended for workloads that can tolerate unexpected interruptions and re-queue failed tasks.',
         },

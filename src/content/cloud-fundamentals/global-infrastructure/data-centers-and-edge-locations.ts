@@ -176,6 +176,13 @@ const edgeComparison: LessonBody = {
       ],
     },
   ],
+  activityRefs: [
+    {
+      kind: 'practice',
+      id: 'cloud-practice-choice-edge-vs-az',
+      title: 'Separate Edge Locations (PoPs) from Availability Zones',
+    },
+  ],
   furtherReading: [
     { label: 'Azure Front Door overview', url: 'https://learn.microsoft.com/en-us/azure/frontdoor/front-door-overview' },
     { label: 'How CloudFront delivers content', url: 'https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/HowCloudFrontWorks.html' },

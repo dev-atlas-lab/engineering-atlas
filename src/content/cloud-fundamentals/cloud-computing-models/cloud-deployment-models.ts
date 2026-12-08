@@ -33,7 +33,7 @@ export const hybridConnectivityScene: SceneDefinition = {
     {
       id: 'edgeAppliance',
       type: 'server',
-      label: 'Hybrid Edge Appliance (Azure Stack / AWS Outposts)',
+      label: 'Hybrid Edge Appliance (Azure Local / AWS Outposts)',
       position: { x: 0, y: 250 },
       data: {
         Location: 'Local on-premises rack managed by cloud control plane',
@@ -127,7 +127,7 @@ export const hybridConnectivityScene: SceneDefinition = {
       id: 'edge-processing',
       label: 'Edge Local Execution',
       description:
-        'Edge hardware (Azure Stack Hub or AWS Outposts) runs cloud-native services inside local factory or hospital datacenters to meet single-digit millisecond latency or strict local data residency mandates.',
+        'Edge platforms (Azure Local, Azure Stack Hub, or AWS Outposts) run cloud-native services inside local factory or hospital datacenters to meet single-digit millisecond latency or strict local data residency mandates.',
       nodeOverrides: {
         edgeAppliance: { status: 'active' },
         cloudCompute: { status: 'inactive' },
@@ -398,11 +398,11 @@ const hybridAndMulticloudLesson: LessonBody = {
 const deploymentModelsComparison: LessonBody = {
   learningObjectives: [
     'Compare hybrid solutions between Microsoft Azure and Amazon Web Services',
-    'Examine edge computing appliances: Azure Stack Hub/Edge vs. AWS Outposts',
+    'Examine edge computing platforms: Azure Local vs. AWS Outposts',
     'Analyze hybrid control planes: Azure Arc vs. AWS Systems Manager / ECS Anywhere',
   ],
   analogy:
-    'Comparing modern hybrid solutions is like comparing global franchise operations: you can either invite the cloud provider to ship their custom branded cooking equipment directly into your private kitchen (AWS Outposts / Azure Stack), or use a unified management tablet that lets you control your existing kitchen appliances using the cloud’s master menu (Azure Arc).',
+    'Comparing modern hybrid solutions is like comparing global franchise operations: you can either invite the cloud provider to ship their custom branded cooking equipment directly into your private kitchen (AWS Outposts / Azure Local), or use a unified management tablet that lets you control your existing kitchen appliances using the cloud’s master menu (Azure Arc).',
   sections: [
     {
       heading: 'Azure vs. AWS Hybrid Solutions Portfolio',
@@ -412,9 +412,9 @@ const deploymentModelsComparison: LessonBody = {
           headers: ['Capability', 'Microsoft Azure', 'Amazon Web Services (AWS)'],
           rows: [
             ['Dedicated Physical Interconnect', 'Azure ExpressRoute (Private peering, Microsoft peering)', 'AWS Direct Connect (Private VIF, Transit VIF, Public VIF)'],
-            ['On-Premises Hardware Appliance', 'Azure Stack Hub / Azure Stack HCI / Azure Stack Edge', 'AWS Outposts (1U/2U servers or full 42U datacenter racks)'],
+            ['On-Premises Hardware Appliance', 'Azure Local (formerly Azure Stack HCI); legacy Azure Stack Hub (existing deployments)', 'AWS Outposts (1U/2U servers or full 42U datacenter racks)'],
             ['Hybrid Management Control Plane', 'Azure Arc (Extends Azure Resource Manager to any K8s, VM, or SQL Server)', 'AWS Systems Manager, Amazon ECS Anywhere, Amazon EKS Anywhere'],
-            ['Software-Defined Edge Computing', 'Azure IoT Edge, Azure Private Multi-Access Edge Compute (MEC)', 'AWS Wavelength (5G telco edge), AWS Snow Family (Snowball Edge, Snowcone)'],
+            ['Software-Defined Edge Computing', 'Azure IoT Edge, Azure Private Multi-Access Edge Compute (MEC)', 'AWS Wavelength (5G telco edge); AWS Outposts servers (note: AWS Snowcone retired Nov 2024 and Snowball Edge is unavailable to new commercial customers — use AWS DataSync / AWS Data Transfer Terminal for bulk data transfer)'],
           ],
         },
         {
@@ -429,9 +429,9 @@ const deploymentModelsComparison: LessonBody = {
         {
           type: 'list',
           items: [
-            'Ultra-Low Latency Manufacturing: When robotic assembly line sensors require sub-millisecond response times that speed-of-light transit to the nearest public cloud region cannot meet, deploy edge compute (AWS Outposts or Azure Stack HCI) directly on the factory floor.',
+            'Ultra-Low Latency Manufacturing: When robotic assembly line sensors require sub-millisecond response times that speed-of-light transit to the nearest public cloud region cannot meet, deploy edge compute (AWS Outposts or Azure Local, formerly Azure Stack HCI) directly on the factory floor.',
             'Data Sovereignty & Local Residency: Where federal law mandates that patient health records or citizen biometric data must physically reside inside municipal borders where no public cloud datacenter exists.',
-            'Disconnected Operations: Maritime vessels, remote mines, and military forward operating bases that must operate autonomously during extended satellite connectivity blackouts (supported by Azure Stack Hub and AWS Snowball Edge).',
+            'Disconnected Operations: Maritime vessels, remote mines, and remote edge sites that must operate autonomously during extended satellite connectivity blackouts rely on Azure Local disconnected operations or ruggedized edge compute nodes (note: legacy Azure Stack Hub is phasing out new deployments and AWS Snowcone / commercial Snowball Edge are retired or discontinued).',
           ],
         },
         {
@@ -443,6 +443,13 @@ const deploymentModelsComparison: LessonBody = {
     },
   ],
   visualization: hybridConnectivityScene,
+  activityRefs: [
+    {
+      kind: 'practice',
+      id: 'cloud-practice-scenario-deployment-model',
+      title: 'Select a Hybrid Governance and Edge Deployment Architecture',
+    },
+  ],
   knowledgeCheck: [
     {
       id: 'hybrid-comparison-arc-outposts',

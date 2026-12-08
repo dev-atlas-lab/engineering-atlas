@@ -1,5 +1,13 @@
 import { cn } from '../../../lib/utils';
-import { LOGS, ROOT_SERVICE, TARGET_CORRELATION, type Level, type LogEntry, type LogState } from './log-investigation';
+import {
+  FIRST_ERROR_LOG_SERVICE,
+  LOGS,
+  ROOT_SERVICE,
+  TARGET_CORRELATION,
+  type Level,
+  type LogEntry,
+  type LogState,
+} from './log-investigation';
 
 const levelClass: Record<Level, string> = {
   INFO: 'text-text-muted',
@@ -15,7 +23,7 @@ const filterLabel: Record<LogState['filter'], string> = {
 };
 
 function isRoot(entry: LogEntry): boolean {
-  return entry.service === ROOT_SERVICE && entry.level === 'ERROR' && entry.correlationId === TARGET_CORRELATION;
+  return entry.service === FIRST_ERROR_LOG_SERVICE && entry.level === 'ERROR' && entry.correlationId === TARGET_CORRELATION;
 }
 
 export function renderLogState(state: LogState) {
@@ -54,7 +62,7 @@ export function renderLogState(state: LogState) {
                   <td className={cn('px-2 py-1', correlated ? 'font-medium text-accent' : 'text-text-muted')}>{e.correlationId}</td>
                   <td className="px-2 py-1 text-text-secondary">
                     {e.message}
-                    {root && <span className="ml-1 font-sans font-medium text-error">← first failure</span>}
+                    {root && <span className="ml-1 font-sans font-medium text-error">← first error (calling {ROOT_SERVICE})</span>}
                   </td>
                 </tr>
               );
@@ -68,8 +76,9 @@ export function renderLogState(state: LogState) {
       {state.diagnosisCorrect !== null && (
         <p className={cn('rounded-md border px-3 py-2 text-text', state.diagnosisCorrect ? 'border-success/60 bg-success/5' : 'border-error/60 bg-error/5')}>
           <span className="font-medium">{state.diagnosisCorrect ? 'Correct. ' : 'Not quite. '}</span>
-          The root cause is the <span className="font-mono">{ROOT_SERVICE}</span> service timing out on its downstream dependency; the order failure and the 502 are symptoms.
-          {!state.diagnosisCorrect && ` You chose ${state.diagnosis} — trace back to the earliest error in the correlated chain.`}
+          The root cause is the external <span className="font-mono">{ROOT_SERVICE}</span> dependency timing out (first logged by{' '}
+          <span className="font-mono">{FIRST_ERROR_LOG_SERVICE}</span>); the order failure and the 502 are symptoms.
+          {!state.diagnosisCorrect && ` You chose ${state.diagnosis} — trace the earliest error message back to the failing dependency.`}
         </p>
       )}
 

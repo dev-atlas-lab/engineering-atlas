@@ -240,6 +240,76 @@ describe('Practice Engine — JSON config validator', () => {
     expect(partialRes.status).toBe('partially-correct');
     expect(partialRes.syntaxError).toBeUndefined();
   });
+
+  it('evaluates deterministic custom cross-field predicates and handles missing or throwing predicates cleanly', () => {
+    const customRuleEx: JsonConfigExercise = {
+      ...jsonEx,
+      id: 'json-custom-cross-field',
+      rules: [
+        {
+          id: 'cross-min',
+          path: 'total',
+          operator: 'custom',
+          predicate: (root) => {
+            if (!root || typeof root !== 'object' || Array.isArray(root)) return false;
+            const cfg = root as Record<string, unknown>;
+            return (
+              typeof cfg.base === 'number' &&
+              typeof cfg.total === 'number' &&
+              cfg.total >= 2 * cfg.base
+            );
+          },
+          message: 'total must be at least 2 * base.',
+        },
+      ],
+    };
+
+    expect(
+      validatePracticeSubmission(customRuleEx, {
+        type: 'json-config',
+        content: JSON.stringify({ base: 10, total: 20 }),
+      }).status,
+    ).toBe('correct');
+
+    expect(
+      validatePracticeSubmission(customRuleEx, {
+        type: 'json-config',
+        content: JSON.stringify({ base: 10, total: 19 }),
+      }).status,
+    ).toBe('incorrect');
+
+    const missingPredicateEx: JsonConfigExercise = {
+      ...customRuleEx,
+      rules: [{ id: 'missing-pred', path: 'total', operator: 'custom', message: 'missing predicate' }],
+    };
+    expect(
+      validatePracticeSubmission(missingPredicateEx, {
+        type: 'json-config',
+        content: JSON.stringify({ total: 20 }),
+      }).status,
+    ).toBe('incorrect');
+
+    const throwingPredicateEx: JsonConfigExercise = {
+      ...customRuleEx,
+      rules: [
+        {
+          id: 'throws-pred',
+          path: 'total',
+          operator: 'custom',
+          predicate: () => {
+            throw new Error('unexpected error');
+          },
+          message: 'throwing predicate',
+        },
+      ],
+    };
+    expect(
+      validatePracticeSubmission(throwingPredicateEx, {
+        type: 'json-config',
+        content: JSON.stringify({ total: 20 }),
+      }).status,
+    ).toBe('incorrect');
+  });
 });
 
 describe('Practice Engine — CLI command validator', () => {

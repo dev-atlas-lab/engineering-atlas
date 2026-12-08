@@ -240,15 +240,23 @@ export const SHARED_RESPONSIBILITY_PARAMETERS: SimulationParameter[] = [
   },
 ];
 
+const ALLOWED_MODELS: readonly ServiceModelType[] = ['on-premises', 'iaas', 'paas', 'saas'];
+const ALLOWED_FILTERS: readonly ('all' | ResponsibilityOwner)[] = ['all', 'customer', 'provider', 'shared'];
+const ALLOWED_SCENARIOS: readonly string[] = INCIDENT_SCENARIOS.map((s) => s.id);
+
+function pick<T extends string>(value: unknown, allowed: readonly T[], fallback: T): T {
+  return typeof value === 'string' && allowed.includes(value as T) ? (value as T) : fallback;
+}
+
 export const sharedResponsibilitySimulation: SimulationDefinition<SharedResponsibilityState> = {
   id: 'shared-responsibility-simulation',
   title: 'Shared Responsibility Model Explorer',
   description: 'Deterministic inspection of security, operational, and management boundaries across On-Premises, IaaS, PaaS, and SaaS.',
   parameters: SHARED_RESPONSIBILITY_PARAMETERS,
   createInitialState(params): SharedResponsibilityState {
-    const selectedModel = (params.serviceModel as ServiceModelType) || 'iaas';
-    const selectedScenarioId = (params.scenario as string) || 'os-kernel-vulnerability';
-    const filterOwner = (params.filterOwner as 'all' | ResponsibilityOwner) || 'all';
+    const selectedModel = pick(params.serviceModel, ALLOWED_MODELS, 'iaas');
+    const selectedScenarioId = pick(params.scenario, ALLOWED_SCENARIOS, 'os-kernel-vulnerability');
+    const filterOwner = pick(params.filterOwner, ALLOWED_FILTERS, 'all');
 
     return {
       selectedModel,

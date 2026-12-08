@@ -77,9 +77,56 @@ const networkingPracticeLoaders: Record<string, PracticeExerciseLoader> = {
     ),
 };
 
+const loadCloudExercises = () =>
+  import('./cloud-fundamentals/practice/cloud-exercises');
+
+const cloudPracticeLoaders: Record<string, PracticeExerciseLoader> = {
+  'cloud-practice-matching-service-models': () =>
+    loadCloudExercises().then(
+      (m) => m.cloudPracticeExercises['cloud-practice-matching-service-models'],
+    ),
+  'cloud-practice-scenario-deployment-model': () =>
+    loadCloudExercises().then(
+      (m) => m.cloudPracticeExercises['cloud-practice-scenario-deployment-model'],
+    ),
+  'cloud-practice-choice-edge-vs-az': () =>
+    loadCloudExercises().then(
+      (m) => m.cloudPracticeExercises['cloud-practice-choice-edge-vs-az'],
+    ),
+  'cloud-practice-debugging-serverless-timeout': () =>
+    loadCloudExercises().then(
+      (m) => m.cloudPracticeExercises['cloud-practice-debugging-serverless-timeout'],
+    ),
+  'cloud-practice-fill-blank-block-iops': () =>
+    loadCloudExercises().then(
+      (m) => m.cloudPracticeExercises['cloud-practice-fill-blank-block-iops'],
+    ),
+  'cloud-practice-json-alb-routing-rules': () =>
+    loadCloudExercises().then(
+      (m) => m.cloudPracticeExercises['cloud-practice-json-alb-routing-rules'],
+    ),
+  'cloud-practice-scenario-l4-load-balancing': () =>
+    loadCloudExercises().then(
+      (m) => m.cloudPracticeExercises['cloud-practice-scenario-l4-load-balancing'],
+    ),
+  'cloud-practice-json-iam-least-privilege': () =>
+    loadCloudExercises().then(
+      (m) => m.cloudPracticeExercises['cloud-practice-json-iam-least-privilege'],
+    ),
+  'cloud-practice-json-storage-lifecycle-policy': () =>
+    loadCloudExercises().then(
+      (m) => m.cloudPracticeExercises['cloud-practice-json-storage-lifecycle-policy'],
+    ),
+  'cloud-practice-ordering-dr-failover': () =>
+    loadCloudExercises().then(
+      (m) => m.cloudPracticeExercises['cloud-practice-ordering-dr-failover'],
+    ),
+};
+
 export const practiceLoaders: Record<string, PracticeExerciseLoader> = mergePracticeLoaders(
   kubernetesPracticeLoaders,
   networkingPracticeLoaders,
+  cloudPracticeLoaders,
 );
 
 export const practiceRegistry = createPracticeRegistry(practiceLoaders);

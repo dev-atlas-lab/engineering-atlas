@@ -216,7 +216,7 @@ const azureAutoscale: LessonBody = {
         {
           type: 'callout',
           tone: 'info',
-          text: 'Predictive autoscale (in preview, scale-out only, and currently limited to the Percentage CPU metric) forecasts cyclical CPU load and scales out ahead of it. Microsoft’s guidance is to start it in forecast-only mode and keep reactive rules for unexpected load and for scale-in.',
+          text: 'Predictive autoscale (scale-out only, limited to the Percentage CPU metric on VMSS) forecasts cyclical CPU load and scales out ahead of it. Microsoft’s guidance is to start it in forecast-only mode and keep reactive rules for unexpected load and for scale-in.',
         },
       ],
     },
@@ -229,7 +229,7 @@ const azureAutoscale: LessonBody = {
       'Azure Monitor autoscale: metric-based rules in profiles, with scale-out and scale-in pairs',
       'Schedule-based profiles (recurring or fixed-date)',
       'Per-rule cooldown; conservative scale-in',
-      'Predictive autoscale (preview, scale-out, Percentage CPU)',
+      'Predictive autoscale (scale-out, Percentage CPU on VMSS)',
     ],
     terminology: {
       'Instance group': 'Virtual Machine Scale Set',
@@ -243,7 +243,7 @@ const azureAutoscale: LessonBody = {
       'A metric look-back window normalises transient spikes.',
       'Scale-in is conservative when multiple rules match.',
     ],
-    limitations: ['Predictive autoscale is preview, scale-out only, and limited to Percentage CPU.', 'Metric and cooldown choices are configuration, not guarantees.'],
+    limitations: ['Predictive autoscale is scale-out only and limited to Percentage CPU on VMSS.', 'Metric and cooldown choices are configuration, not guarantees.'],
     documentationUrl: 'https://learn.microsoft.com/en-us/azure/azure-monitor/autoscale/autoscale-overview',
   },
   knowledgeCheck: [
@@ -343,7 +343,7 @@ const comparison: LessonBody = {
             ['Hold a metric at a target', 'Metric rule toward a threshold', 'Target tracking policy'],
             ['Sized steps', 'Rules per threshold', 'Step scaling policy'],
             ['Scheduled', 'Schedule-based profile', 'Scheduled action'],
-            ['Predictive', 'Predictive autoscale (preview)', 'Predictive scaling'],
+            ['Predictive', 'Predictive autoscale (VMSS, Percentage CPU)', 'Predictive scaling'],
             ['Damping', 'Per-rule cooldown; conservative scale-in', 'Instance warm-up; gentle scale-in'],
           ],
         },

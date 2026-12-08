@@ -70,9 +70,8 @@ export const serverlessFunctions: ConceptMeta = {
   prerequisites: ['virtual-machines'],
   relatedConcepts: ['containers', 'virtual-machines'],
   estimatedMinutes: 50,
-  // No lab in this slice — deferred and documented, not silently dropped
-  // (docs/M1B_DESIGN_DECISIONS.md pattern: deferral is explicit, not an
-  // empty placeholder pretending to be complete).
+  // Dedicated simulation/hands-on lab view deferred (Phase 3); backed in Phase 1
+  // by Practice Engine exercise `cloud-practice-debugging-serverless-timeout`.
   lessons: [
     { id: 'introduction-to-serverless', title: 'Introduction to Serverless Computing', kind: 'concept' },
     { id: 'event-driven-compute', title: 'Event-Driven Compute and Cold Starts', kind: 'concept' },

@@ -59,10 +59,13 @@ describe('createPracticeRegistry', () => {
   });
 });
 
-describe('practiceRegistry (real pilot exercises)', () => {
-  it('registers all 9 Kubernetes pilot exercises lazily as thunks and loads each by ID', async () => {
+describe('practiceRegistry (Kubernetes, Networking, and Cloud exercises)', () => {
+  it('registers all 29 exercises lazily as thunks across K8s, Networking, and Cloud and loads each by ID', async () => {
     const ids = practiceRegistry.listIds();
-    expect(ids.length).toBe(9);
+    expect(ids.length).toBe(29);
+    expect(ids.filter((id) => id.startsWith('k8s-practice-')).length).toBe(9);
+    expect(ids.filter((id) => id.startsWith('net-practice-')).length).toBe(10);
+    expect(ids.filter((id) => id.startsWith('cloud-practice-')).length).toBe(10);
     for (const loader of Object.values(practiceLoaders)) {
       expect(typeof loader).toBe('function');
     }

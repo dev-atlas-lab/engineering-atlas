@@ -11,6 +11,8 @@ import {
 } from './index';
 import { conceptLoaders, createConceptContentLoader, type LoadedConcept } from './concept-loaders';
 import { providers } from '../providers';
+import { defaultRegistry, validateActivityRefs } from '../registry';
+import { practiceLoaders, practiceRegistry } from '../practice-loaders';
 import type { ChallengeLab, ConceptMeta, LabDefinition, Lesson, SimulationLab } from '../types';
 import { validateSceneVisuals } from '../../engines/visualization/visual-resolver';
 
@@ -120,7 +122,7 @@ describe('Cloud Fundamentals metadata index — structure', () => {
 describe('metadata/content boundary', () => {
   // The source of every module in the eager index graph: the domain index,
   // each category's index and meta, and the Coming-soon category stubs.
-  const eagerSources = import.meta.glob<string>(['./index.ts', './*/index.ts', './*/meta.ts', './categories/*.ts'], {
+  const eagerSources = import.meta.glob<string>(['./domain.ts', './index.ts', './*/index.ts', './*/meta.ts', './categories/*.ts'], {
     query: '?raw',
     import: 'default',
     eager: true,
@@ -229,11 +231,22 @@ describe('content schema validation — loaded concept content', () => {
     }
   });
 
-  it('every lesson has learning objectives and at least one section with at least one block', () => {
+  it('every lesson has learning objectives, sections with blocks, and valid activityRefs', async () => {
     for (const lesson of allLessons) {
       expect(lesson.learningObjectives.length, lesson.id).toBeGreaterThan(0);
       expect(lesson.sections.length, lesson.id).toBeGreaterThan(0);
       for (const section of lesson.sections) expect(section.blocks.length, lesson.id).toBeGreaterThan(0);
+      if (lesson.activityRefs) {
+        expect(validateActivityRefs(lesson.activityRefs, defaultRegistry), lesson.id).toEqual([]);
+        for (const ref of lesson.activityRefs) {
+          if (ref.kind === 'practice') {
+            expect(practiceLoaders[ref.id], `${lesson.id} -> ${ref.id}`).toBeDefined();
+            const exercise = await practiceRegistry.load(ref.id);
+            expect(exercise, `${lesson.id} -> ${ref.id}`).toBeDefined();
+            expect(exercise?.id).toBe(ref.id);
+          }
+        }
+      }
     }
   });
 

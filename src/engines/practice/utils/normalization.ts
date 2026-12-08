@@ -106,6 +106,13 @@ function checkFieldRule(root: unknown, rule: PracticeFieldRule): boolean {
       if (rule.expected === 'array') return Array.isArray(value);
       if (rule.expected === 'object') return typeof value === 'object' && value !== null && !Array.isArray(value);
       return typeof value === rule.expected;
+    case 'custom':
+      if (typeof rule.predicate !== 'function') return false;
+      try {
+        return Boolean(rule.predicate(root));
+      } catch {
+        return false;
+      }
   }
 }
 

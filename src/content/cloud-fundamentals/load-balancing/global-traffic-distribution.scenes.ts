@@ -7,7 +7,7 @@ export const globalRoutingScene: SceneDefinition = {
   description: 'A global routing layer sends users to regional stacks; it steers at DNS or forwards from an anycast edge.',
   nodes: [
     { id: 'users', type: 'client', label: 'Users worldwide', position: { x: 0, y: 130 }, data: { Resolve: 'One global name, not a region-specific address' } },
-    { id: 'global', type: 'gateway', label: 'Global routing layer', position: { x: 190, y: 130 }, data: { 'DNS-based': 'Answers queries with a regional endpoint (Traffic Manager, Route 53)', Anycast: 'Forwards from the nearest edge (Front Door, Global Accelerator)', Uses: 'Health checks to steer away from down regions' } },
+    { id: 'global', type: 'gateway', label: 'Global routing layer', position: { x: 190, y: 130 }, data: { 'DNS-based': 'Answers queries with a regional endpoint (Traffic Manager, Route 53)', Anycast: 'Forwards from the nearest edge (Front Door, Cross-region Load Balancer, Global Accelerator)', Uses: 'Health checks to steer away from down regions' } },
     { id: 'lbA', type: 'loadbalancer', label: 'Region A load balancer', position: { x: 420, y: 30 }, data: { Fronts: 'The regional backend pool' }, status: 'active' },
     { id: 'lbB', type: 'loadbalancer', label: 'Region B load balancer', position: { x: 420, y: 230 }, data: { Fronts: 'The regional backend pool' }, status: 'active' },
     { id: 'appA', type: 'server', label: 'Region A backends', position: { x: 640, y: 30 }, data: { Serves: 'Users routed to Region A' }, status: 'active' },
