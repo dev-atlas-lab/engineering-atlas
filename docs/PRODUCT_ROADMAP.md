@@ -71,6 +71,17 @@ Proposed multi-domain architecture evolving Engineering Atlas along the **Learn 
 | F2 | Expand Kubernetes Local Lab Track Module 4 (Labs 11–12: RBAC & ServiceAccounts, Ingress & Traffic Routing) | Merged (`b8891f1`, PR #32) |
 | F3 | Expand Kubernetes Local Lab Track Module 5 (Labs 13–14: Troubleshooting & Observability, Helm Workflows) | Complete (Slice F3) |
 
+### Cross-Cutting Initiative — Azure & AWS Comprehensive Service Coverage Audit & Curriculum Roadmap
+
+Comprehensive baseline audit (`2026-12-07` vs. `origin/main`) of Engineering Atlas's Azure and AWS service depth across 15 cloud domains (`241` total items; `210` standalone cloud services) and multi-phase curriculum roadmap bridging from cross-cloud fundamentals (`D1`–`D3`) toward balanced Tier-1–3 engineering depth (`D3`–`D5`) and Cloud Practice Engine / emulator-backed labs:
+
+- [Cloud Coverage Executive Summary](cloud/CLOUD_COVERAGE_EXECUTIVE_SUMMARY.md) — Verified baseline metrics, direct answers to the 10 audit questions, and Phase 1 immediate execution ticket
+- [Service Coverage Matrix](cloud/SERVICE_COVERAGE_MATRIX.md) — Canonical 15-domain taxonomy and 15-dimension coverage assessment (`D0`–`D5`)
+- [Cross-Cloud Service Mapping](cloud/CROSS_CLOUD_SERVICE_MAPPING.md) — Native-first Azure ↔ AWS comparisons across all priority anchors and domain pairings
+- [Service Coverage Gap Analysis](cloud/SERVICE_COVERAGE_GAP_ANALYSIS.md) — Confirmed coverage, accuracy, lifecycle, Practice Engine, simulation-test, and architectural readiness findings
+- [Service Curriculum Blueprint](cloud/SERVICE_CURRICULUM_BLUEPRINT.md) — Complexity tiering rules, 6-level curriculum architecture, contract mappings, and `D3`/`D4`/`D5` quality gates
+- [Azure & AWS Curriculum Roadmap](cloud/AZURE_AWS_CURRICULUM_ROADMAP.md) — `P0`–`P3` prioritized 13-phase sequenced implementation plan and milestone coverage targets
+
 ## Milestone Overview
 
 | Milestone | Focus | Status |
