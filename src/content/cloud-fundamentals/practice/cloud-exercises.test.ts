@@ -127,44 +127,240 @@ describe('Cloud Fundamentals Practice Engine Pilot (10 exercises)', () => {
     expect(wrongIncluded.score).toBe(0);
   });
 
-  it('4. validates cloud-practice-debugging-serverless-timeout (diagnosis + JSON fix)', () => {
+  it('4. validates cloud-practice-debugging-serverless-timeout (AWS Lambda + SQS boundaries, redrivePolicy, concurrency, memory profile)', () => {
     const ex = cloudPracticeExercises['cloud-practice-debugging-serverless-timeout']!;
+    const validDiag = 'timeout-too-short-plus-no-idempotency-dlq';
+    const validDlqArn = 'arn:aws:sqs:us-east-1:123456789012:order-processor-dlq';
 
-    const solved = validatePracticeSubmission(ex, {
+    const makeFixJson = (overrides: Record<string, unknown> = {}) => {
+      const baseConfig = {
+        functionName: 'order-processor',
+        memoryMb: 256,
+        timeoutSeconds: 15,
+        batchingWindowSeconds: 5,
+        visibilityTimeoutSeconds: 95, // exact floor: 6 * 15 + 5
+        maximumConcurrency: 25,
+        redrivePolicy: {
+          deadLetterTargetArn: validDlqArn,
+          maxReceiveCount: 5,
+        },
+        idempotencyKeyRequired: true,
+      };
+      const merged = {
+        ...baseConfig,
+        ...overrides,
+        redrivePolicy:
+          overrides.redrivePolicy !== undefined
+            ? overrides.redrivePolicy
+            : baseConfig.redrivePolicy,
+      };
+      return JSON.stringify(merged);
+    };
+
+    // Valid: exact lower boundaries (memoryMb: 256 clears scenario peak without mandating 512 MB; exact 6*15+5=95; maxConcurrency: 2; maxReceiveCount: 5)
+    const exactLowerBoundary = validatePracticeSubmission(ex, {
       type: 'debugging',
-      diagnosisId: 'timeout-too-short-plus-no-idempotency-dlq',
+      diagnosisId: validDiag,
+      fixInput: makeFixJson({ maximumConcurrency: 2 }),
+    });
+    expect(exactLowerBoundary.status).toBe('correct');
+    expect(exactLowerBoundary.score).toBe(1);
+
+    // Valid: zero batching window exact boundary (6 * 20 + 0 = 120) and non-512 scenario memory (384 MB)
+    expect(
+      validatePracticeSubmission(ex, {
+        type: 'debugging',
+        diagnosisId: validDiag,
+        fixInput: makeFixJson({
+          memoryMb: 384,
+          timeoutSeconds: 20,
+          batchingWindowSeconds: 0,
+          visibilityTimeoutSeconds: 120,
+          redrivePolicy: { deadLetterTargetArn: validDlqArn, maxReceiveCount: 10 },
+        }),
+      }).status,
+    ).toBe('correct');
+
+    // Valid: higher Lambda timeout (60s) with matching 6 * 60 + 10 = 370s SQS visibility timeout (not artificially capped at 30s)
+    expect(
+      validatePracticeSubmission(ex, {
+        type: 'debugging',
+        diagnosisId: validDiag,
+        fixInput: makeFixJson({
+          memoryMb: 1024,
+          timeoutSeconds: 60,
+          batchingWindowSeconds: 10,
+          visibilityTimeoutSeconds: 370,
+        }),
+      }).status,
+    ).toBe('correct');
+
+    // Valid: upper boundaries (10240 MB, 900s timeout, 300s batching window, 43200s SQS visibility max, 50 gateway cap, 20 maxReceiveCount)
+    expect(
+      validatePracticeSubmission(ex, {
+        type: 'debugging',
+        diagnosisId: validDiag,
+        fixInput: makeFixJson({
+          memoryMb: 10240,
+          timeoutSeconds: 900,
+          batchingWindowSeconds: 300,
+          visibilityTimeoutSeconds: 43200,
+          maximumConcurrency: 50,
+          redrivePolicy: { deadLetterTargetArn: validDlqArn, maxReceiveCount: 20 },
+        }),
+      }).status,
+    ).toBe('correct');
+
+    // Invalid visibility cases (each isolates one boundary failure)
+    const assertFailsPath = (overrides: Record<string, unknown>, failingPath: string) => {
+      const res = validatePracticeSubmission(ex, {
+        type: 'debugging',
+        diagnosisId: validDiag,
+        fixInput: makeFixJson(overrides),
+      });
+      expect(res.status).toBe('partially-correct');
+      expect(res.score).toBeLessThan(1);
+      expect(res.feedback.some((f) => f.severity === 'error' && f.path === failingPath)).toBe(true);
+    };
+
+    // Legacy timeout <= 30s visibility anti-pattern must fail
+    assertFailsPath(
+      { timeoutSeconds: 20, batchingWindowSeconds: 0, visibilityTimeoutSeconds: 30 },
+      'visibilityTimeoutSeconds',
+    );
+    // Off-by-one below 6 * timeout + batchingWindow (6 * 15 + 5 = 95; 94 fails)
+    assertFailsPath(
+      { timeoutSeconds: 15, batchingWindowSeconds: 5, visibilityTimeoutSeconds: 94 },
+      'visibilityTimeoutSeconds',
+    );
+    // Neglecting + batchingWindowSeconds (6 * 15 + 10 = 100; 90 fails)
+    assertFailsPath(
+      { timeoutSeconds: 15, batchingWindowSeconds: 10, visibilityTimeoutSeconds: 90 },
+      'visibilityTimeoutSeconds',
+    );
+    // Above SQS 12h max (43201) & non-integer visibility/timeout/batchingWindow or omitted batchingWindowSeconds
+    assertFailsPath({ visibilityTimeoutSeconds: 43201 }, 'visibilityTimeoutSeconds');
+    assertFailsPath({ visibilityTimeoutSeconds: 95.5 }, 'visibilityTimeoutSeconds');
+    assertFailsPath({ timeoutSeconds: 15.5, visibilityTimeoutSeconds: 120 }, 'visibilityTimeoutSeconds');
+    assertFailsPath({ batchingWindowSeconds: 5.5, visibilityTimeoutSeconds: 120 }, 'visibilityTimeoutSeconds');
+    const missingBatchWindow = validatePracticeSubmission(ex, {
+      type: 'debugging',
+      diagnosisId: validDiag,
       fixInput: JSON.stringify({
         functionName: 'order-processor',
-        memoryMb: 1024,
-        timeoutSeconds: 20,
-        reservedConcurrency: 25,
-        deadLetterQueueEnabled: true,
+        memoryMb: 256,
+        timeoutSeconds: 15,
+        visibilityTimeoutSeconds: 120,
+        maximumConcurrency: 25,
+        redrivePolicy: { deadLetterTargetArn: validDlqArn, maxReceiveCount: 5 },
         idempotencyKeyRequired: true,
       }),
     });
-    expect(solved.status).toBe('correct');
-    expect(solved.score).toBe(1);
+    expect(missingBatchWindow.status).toBe('partially-correct');
+    expect(
+      missingBatchWindow.feedback.some(
+        (f) => f.severity === 'error' && f.path === 'visibilityTimeoutSeconds',
+      ),
+    ).toBe(true);
+
+    // Invalid memory bounds
+    assertFailsPath({ memoryMb: 128 }, 'memoryMb');
+    assertFailsPath({ memoryMb: 10241 }, 'memoryMb');
+
+    // Invalid DLQ redrivePolicy cases
+    assertFailsPath(
+      { redrivePolicy: { deadLetterTargetArn: validDlqArn, maxReceiveCount: 4 } },
+      'redrivePolicy.maxReceiveCount',
+    );
+    assertFailsPath(
+      { redrivePolicy: { deadLetterTargetArn: validDlqArn, maxReceiveCount: 21 } },
+      'redrivePolicy.maxReceiveCount',
+    );
+    assertFailsPath(
+      { redrivePolicy: { deadLetterTargetArn: validDlqArn, maxReceiveCount: null } },
+      'redrivePolicy.maxReceiveCount',
+    );
+    assertFailsPath(
+      { redrivePolicy: { deadLetterTargetArn: '', maxReceiveCount: 5 } },
+      'redrivePolicy.deadLetterTargetArn',
+    );
+    assertFailsPath(
+      { redrivePolicy: { deadLetterTargetArn: 'order-processor-dlq', maxReceiveCount: 5 } },
+      'redrivePolicy.deadLetterTargetArn',
+    );
+    assertFailsPath(
+      { redrivePolicy: { deadLetterTargetArn: 'arn:aws:sns:us-east-1:123456789012:topic', maxReceiveCount: 5 } },
+      'redrivePolicy.deadLetterTargetArn',
+    );
+    assertFailsPath(
+      {
+        redrivePolicy: {
+          deadLetterTargetArn: 'arn:aws:sqs:us-east-1:123456789012:order-processor-dlq.fifo',
+          maxReceiveCount: 5,
+        },
+      },
+      'redrivePolicy.deadLetterTargetArn',
+    );
+
+    // Invalid ESM maximumConcurrency cases
+    assertFailsPath({ maximumConcurrency: 1 }, 'maximumConcurrency');
+    assertFailsPath({ maximumConcurrency: 51 }, 'maximumConcurrency');
+    assertFailsPath({ maximumConcurrency: null }, 'maximumConcurrency');
+
+    // Missing idempotency guard
+    assertFailsPath({ idempotencyKeyRequired: false }, 'idempotencyKeyRequired');
+
+    // Unmodified starter code, wrong diagnosis, malformed JSON, and determinism
+    if (ex.type === 'debugging' && ex.fix?.kind === 'json-config') {
+      const unmodifiedStarter = validatePracticeSubmission(ex, {
+        type: 'debugging',
+        diagnosisId: validDiag,
+        fixInput: ex.fix.starterCode,
+      });
+      expect(unmodifiedStarter.status).toBe('partially-correct');
+      expect(unmodifiedStarter.score).toBeCloseTo(0.5 + 0.5 * (7 / 15));
+      for (const expectedErrorPath of [
+        'memoryMb',
+        'timeoutSeconds',
+        'maximumConcurrency',
+        'redrivePolicy.deadLetterTargetArn',
+        'redrivePolicy.maxReceiveCount',
+        'idempotencyKeyRequired',
+      ]) {
+        expect(
+          unmodifiedStarter.feedback.some((f) => f.severity === 'error' && f.path === expectedErrorPath),
+          expectedErrorPath,
+        ).toBe(true);
+      }
+    }
 
     const wrongDiagRightFix = validatePracticeSubmission(ex, {
       type: 'debugging',
       diagnosisId: 'serverless-never-scales-past-one',
-      fixInput: JSON.stringify({
-        functionName: 'order-processor',
-        memoryMb: 512,
-        timeoutSeconds: 15,
-        reservedConcurrency: 10,
-        deadLetterQueueEnabled: true,
-        idempotencyKeyRequired: true,
-      }),
+      fixInput: makeFixJson(),
     });
     expect(wrongDiagRightFix.status).toBe('partially-correct');
+    expect(wrongDiagRightFix.score).toBeCloseTo(0.5);
 
     const badJson = validatePracticeSubmission(ex, {
       type: 'debugging',
-      diagnosisId: 'timeout-too-short-plus-no-idempotency-dlq',
+      diagnosisId: validDiag,
       fixInput: '{ bad json',
     });
     expect(badJson.status).toBe('partially-correct');
+    expect(badJson.syntaxError).toBeDefined();
+
+    const first = validatePracticeSubmission(ex, {
+      type: 'debugging',
+      diagnosisId: validDiag,
+      fixInput: makeFixJson(),
+    });
+    const second = validatePracticeSubmission(ex, {
+      type: 'debugging',
+      diagnosisId: validDiag,
+      fixInput: makeFixJson(),
+    });
+    expect(first).toEqual(second);
   });
 
   it('5. validates cloud-practice-fill-blank-block-iops', () => {

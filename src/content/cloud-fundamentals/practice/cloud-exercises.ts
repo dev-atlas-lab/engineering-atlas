@@ -200,47 +200,50 @@ export const cloudPracticeExercises: Record<string, PracticeExercise> = {
   'cloud-practice-debugging-serverless-timeout': {
     id: 'cloud-practice-debugging-serverless-timeout',
     type: 'debugging',
-    title: 'Debug Serverless Queue Timeout Storms and Duplicate Orders',
+    title: 'Debug AWS Lambda + Amazon SQS Timeout Storms and Duplicate Orders',
     instructions:
-      'An event-driven `order-processor` function drains an async message queue, yet customers are being double-billed during traffic spikes while CloudWatch/Monitor logs show repeated 3-second timeouts. Diagnose the root cause from the telemetry snapshot and harden the function configuration JSON.',
+      'An AWS Lambda `order-processor` function consumes a Standard Amazon SQS queue via an event source mapping (ESM), yet customers are being double-billed during bursts while Amazon CloudWatch Logs show repeated `Task timed out after 3.00 seconds` errors. Diagnose the root cause from the telemetry snapshot and harden the Lambda + SQS configuration JSON (using existing Standard DLQ `arn:aws:sqs:us-east-1:123456789012:order-processor-dlq`).',
     difficulty: 'advanced',
     learningObjective:
-      'Diagnose serverless cold-start + timeout + queue redelivery amplification loops and apply memory/timeout/concurrency/DLQ/idempotency controls',
+      'Diagnose AWS Lambda + Amazon SQS timeout/visibility-timeout mismatch and redelivery storms, and configure 6x timeout + batching window visibility, DLQ redrive policy, ESM maximum concurrency, idempotency, and profiled memory sizing',
     artifact: {
       language: 'text',
-      caption: 'Serverless Execution Telemetry & Queue Snapshot (order-processor)',
-      code: `Trigger Source:     Queue (visibilityTimeout = 30s, maxReceiveCount = unlimited)
-Observed Cold Start: 2.1s (runtime + SDK client init at 128 MB memory / minimal vCPU fraction)
-Downstream Payment:  p95 = 1.8s, p99 = 4.2s
-Configured Function: timeoutSeconds = 3, memoryMb = 128, reservedConcurrency = null (unreserved — unbounded burst)
+      caption: 'AWS Lambda + Amazon SQS Event Source Mapping Telemetry (order-processor)',
+      code: `SQS Queue Type:      Standard (visibilityTimeoutSeconds = 30, redrivePolicy = null [unlimited retries])
+Available Standard DLQ: arn:aws:sqs:us-east-1:123456789012:order-processor-dlq
+ESM Configuration:   batchSize = 10, batchingWindowSeconds = 5, maximumConcurrency = null (unbounded up to 1,250)
+Lambda Function:     memoryMb = 128, timeoutSeconds = 3
+Power Tuning Sweep:  128 MB -> 124 MB peak (near OOM), 2.1s cold init | 256 MB -> 144 MB peak, 1.1s cold init | 512 MB -> 148 MB peak, 0.6s cold init
+Downstream Payment:  max safe concurrency = 50, latency p95 = 1.8s, p99 = 4.2s
 Outcome Trace:
-  00:00.000Z  Invocation #1 (cold) starts -> SDK init 2.1s -> calls chargeCard (succeeds at +3.4s)
-  00:03.000Z  Runtime KILLS invocation #1 at timeoutSeconds=3s BEFORE handler deletes message!
-  00:30.000Z  Queue visibility expires -> re-delivers SAME message -> Invocation #2 charges card AGAIN`,
+  00:00.000Z  Lambda invocation #1 (cold @ 128 MB) starts -> SDK init 2.1s -> calls chargeCard (settles at +3.4s)
+  00:03.000Z  Lambda KILLS invocation #1 at timeoutSeconds=3 before returning -> SQS does not delete batch
+  00:30.000Z  SQS visibilityTimeoutSeconds=30 expires -> re-delivers SAME message -> Invocation #2 charges card AGAIN (forever, no DLQ/idempotency)`,
     },
     diagnosisPrompt:
-      'Why does this serverless architecture cause both execution failures and duplicate customer charges?',
+      'Why does this AWS Lambda + Amazon SQS integration cause both execution failures and duplicate customer charges?',
     diagnosisOptions: [
       {
         id: 'timeout-too-short-plus-no-idempotency-dlq',
-        label: 'Tiny memory (128 MB) slows cold start to 2.1s, the 3s timeout kills execution before downstream calls finish, and infinite queue retries without an idempotency key or DLQ repeatedly re-charge the card.',
+        label:
+          'At 128 MB (124 MB peak, 2.1s cold init) and a 3s timeout, Lambda aborts mid-charge while no DLQ redrive policy (maxReceiveCount >= 5) or idempotency key causes infinite duplicate-charge retries; moreover, SQS’s 30s default visibilityTimeout will fall far below AWS’s 6x timeout + batching window baseline as soon as timeoutSeconds is raised for this workload.',
         correct: true,
         explanation:
-          'At 128 MB, CPU share is throttled so SDK initialization consumes 2.1s of a 3s timeout budget. Killing the handler leaves the queue message unacknowledged so it redelivers every 30s forever without idempotency protection or a dead-letter queue.',
+          'Telemetry shows 128 MB is near memory exhaustion and CPU-starved, making cold SDK init consume 2.1s of a 3s timeout budget. Because Lambda aborts before deleting processed SQS messages—and there is neither an idempotency key guard for at-least-once delivery nor a DLQ redrive policy—messages redeliver indefinitely. Raising `timeoutSeconds` to fit the workload (e.g., >= 15s) also makes SQS’s 30s visibility timeout violate AWS’s `6 * timeoutSeconds + batchingWindowSeconds` baseline (`>= 95s`), risking premature redeliveries during throttling/backoff retries unless visibility timeout is increased first.',
       },
       {
         id: 'serverless-never-scales-past-one',
-        label: 'Serverless functions only execute one message per hour globally unless moved onto Virtual Machines.',
+        label: 'AWS Lambda SQS event source mappings can only poll one message per hour globally unless moved onto EC2.',
         correct: false,
         explanation:
-          'Event-driven functions scale concurrently out of the box; here unbounded concurrency can actually overwhelm downstream payment gateways unless capped safely.',
+          'An Amazon SQS ESM starts with 5 concurrent batches and can scale up to 1,250 concurrent Lambda invocations in standard mode; here unbounded ESM scaling can actually overwhelm the downstream payment gateway (limit 50) unless capped via `maximumConcurrency`.',
       },
       {
         id: 'queue-encrypts-payload-on-retry',
-        label: 'Message queues intentionally scramble the JSON body after the first delivery attempt, preventing handlers from reading order IDs.',
+        label: 'Amazon SQS intentionally scrambles JSON message bodies after the first ReceiveMessage call, preventing handlers from reading order IDs.',
         correct: false,
         explanation:
-          'The queue redelivers the original message identically after visibility timeout expiration because the timed-out function never acknowledged/deleted it.',
+          'Amazon SQS redelivers the same message payload after visibility timeout expires because the timed-out Lambda function failed to delete it.',
       },
     ],
     fix: {
@@ -249,8 +252,13 @@ Outcome Trace:
   "functionName": "order-processor",
   "memoryMb": 128,
   "timeoutSeconds": 3,
-  "reservedConcurrency": null,
-  "deadLetterQueueEnabled": false,
+  "batchingWindowSeconds": 5,
+  "visibilityTimeoutSeconds": 30,
+  "maximumConcurrency": null,
+  "redrivePolicy": {
+    "deadLetterTargetArn": "",
+    "maxReceiveCount": null
+  },
   "idempotencyKeyRequired": false
 }`,
       rules: [
@@ -262,63 +270,152 @@ Outcome Trace:
           message: 'Keep `functionName` set to `"order-processor"`.',
         },
         {
-          id: 'fn-memory',
+          id: 'fn-memory-min',
           path: 'memoryMb',
           operator: 'number-min',
-          expected: 512,
-          message: 'Increase `memoryMb` to at least `512` MB so vCPU allocation speeds up cold-start initialization.',
+          expected: 256,
+          message:
+            'For this profiled workload (128 MB hits 124 MB peak with 2.1s cold init), set `memoryMb` >= `256` based on Power Tuning telemetry (not a universal fixed minimum—tune memory/CPU per workload between 128 and 10,240 MB).',
         },
         {
-          id: 'fn-timeout',
+          id: 'fn-memory-max',
+          path: 'memoryMb',
+          operator: 'number-max',
+          expected: 10240,
+          message: 'Keep `memoryMb` <= `10240` (AWS Lambda maximum memory quota; 1,769 MB equals 1 vCPU).',
+        },
+        {
+          id: 'fn-timeout-min',
           path: 'timeoutSeconds',
           operator: 'number-min',
           expected: 15,
-          message: 'Raise `timeoutSeconds` to at least `15` (and no higher than queue visibility timeout) so cold start + downstream p99 complete safely.',
+          message:
+            'Raise `timeoutSeconds` >= `15` for this batching + payment p99 (4.2s) workload so cold init and batch processing complete without premature kills.',
         },
         {
           id: 'fn-timeout-max',
           path: 'timeoutSeconds',
           operator: 'number-max',
-          expected: 30,
-          message: 'Keep `timeoutSeconds` <= `30` so function timeout never exceeds the 30s queue visibility timeout.',
+          expected: 900,
+          message: 'Keep `timeoutSeconds` <= `900` (AWS Lambda maximum 15-minute execution timeout).',
         },
         {
-          id: 'fn-concurrency',
-          path: 'reservedConcurrency',
+          id: 'sqs-batch-window-min',
+          path: 'batchingWindowSeconds',
           operator: 'number-min',
-          expected: 1,
-          message: 'Set a positive `reservedConcurrency` ceiling (`>= 1`) to protect downstream dependencies from unbounded burst overload.',
+          expected: 0,
+          message: 'Keep `batchingWindowSeconds` >= `0` (`MaximumBatchingWindowInSeconds` on the SQS ESM).',
         },
         {
-          id: 'fn-dlq',
-          path: 'deadLetterQueueEnabled',
-          operator: 'equals',
-          expected: true,
-          message: 'Set `deadLetterQueueEnabled` to `true` so poison messages stop retrying infinitely.',
+          id: 'sqs-batch-window-max',
+          path: 'batchingWindowSeconds',
+          operator: 'number-max',
+          expected: 300,
+          message: 'Keep `batchingWindowSeconds` <= `300` (Amazon SQS ESM max batching window is 300 seconds).',
+        },
+        {
+          id: 'sqs-visibility-formula',
+          path: 'visibilityTimeoutSeconds',
+          operator: 'custom',
+          predicate: (root) => {
+            if (!root || typeof root !== 'object' || Array.isArray(root)) return false;
+            const cfg = root as Record<string, unknown>;
+            const timeout = cfg.timeoutSeconds;
+            const batchWindow = cfg.batchingWindowSeconds;
+            const visibility = cfg.visibilityTimeoutSeconds;
+            if (
+              typeof timeout !== 'number' ||
+              typeof batchWindow !== 'number' ||
+              typeof visibility !== 'number' ||
+              !Number.isInteger(timeout) ||
+              !Number.isInteger(batchWindow) ||
+              !Number.isInteger(visibility) ||
+              timeout <= 0 ||
+              batchWindow < 0
+            ) {
+              return false;
+            }
+            return visibility >= 6 * timeout + batchWindow;
+          },
+          message:
+            'Set integer `visibilityTimeoutSeconds` >= `6 * timeoutSeconds + batchingWindowSeconds` (with integer `timeoutSeconds` and `batchingWindowSeconds`) per AWS Lambda + SQS guidance — raise SQS visibility timeout before raising Lambda timeout so throttling retries never cause duplicate processing.',
+        },
+        {
+          id: 'sqs-visibility-max',
+          path: 'visibilityTimeoutSeconds',
+          operator: 'number-max',
+          expected: 43200,
+          message: 'Keep `visibilityTimeoutSeconds` <= `43200` (Amazon SQS maximum visibility timeout is 12 hours).',
+        },
+        {
+          id: 'esm-max-concurrency-min',
+          path: 'maximumConcurrency',
+          operator: 'number-min',
+          expected: 2,
+          message:
+            'Set SQS event source mapping `maximumConcurrency` >= `2` (minimum allowed by AWS ESM) instead of leaving polling unbounded.',
+        },
+        {
+          id: 'esm-max-concurrency-max',
+          path: 'maximumConcurrency',
+          operator: 'number-max',
+          expected: 50,
+          message:
+            'Cap `maximumConcurrency` <= `50` to respect the downstream payment gateway concurrency limit (AWS ESM supports 2–1,000 without poller-throttle DLQ churn).',
+        },
+        {
+          id: 'sqs-dlq-target',
+          path: 'redrivePolicy.deadLetterTargetArn',
+          operator: 'matches-regex',
+          expected: '^arn:aws(?:-[a-z]+)*:sqs:[a-z0-9-]+:\\d{12}:[A-Za-z0-9_-]+$',
+          message:
+            'Set `redrivePolicy.deadLetterTargetArn` to a valid Standard Amazon SQS DLQ ARN (e.g. `"arn:aws:sqs:us-east-1:123456789012:order-processor-dlq"`, matching Standard queue type—not `.fifo`).',
+        },
+        {
+          id: 'sqs-dlq-max-receive-min',
+          path: 'redrivePolicy.maxReceiveCount',
+          operator: 'number-min',
+          expected: 5,
+          message:
+            'Set `redrivePolicy.maxReceiveCount` >= `5` per AWS Lambda + SQS best practices so transient throttling/errors have retry headroom before moving poison messages to the DLQ.',
+        },
+        {
+          id: 'sqs-dlq-max-receive-max',
+          path: 'redrivePolicy.maxReceiveCount',
+          operator: 'number-max',
+          expected: 20,
+          message:
+            'Keep `redrivePolicy.maxReceiveCount` <= `20` in this payment queue policy so malformed messages escalate to the DLQ cleanly.',
         },
         {
           id: 'fn-idempotency',
           path: 'idempotencyKeyRequired',
           operator: 'equals',
           expected: true,
-          message: 'Set `idempotencyKeyRequired` to `true` so at-least-once queue retries cannot double-charge customers.',
+          message:
+            'Set `idempotencyKeyRequired` to `true` because AWS Lambda SQS event source mappings provide at-least-once delivery and duplicates can still occur.',
         },
       ],
     },
     hints: [
       {
         id: 'h1',
-        label: 'Hint 1',
-        text: 'Compare the sum of cold start (`2.1s`) + downstream `p99` (`4.2s`) against `timeoutSeconds = 3` and queue `visibilityTimeout = 30`.',
+        label: 'Hint 1 — Timing & Scenario Memory/CPU Trade-Offs',
+        text: 'Check both constraints: (a) AWS Lambda scales CPU proportionally with memory (`128–10,240 MB`, `1,769 MB = 1 vCPU`); there is no universal 512 MB minimum, yet CloudWatch/Power Tuning for *this* workload shows `128 MB` peaks at `124 MB` with `2.1s` init while `256+ MB` relieves memory pressure. (b) Always size SQS `visibilityTimeoutSeconds >= 6 * timeoutSeconds + batchingWindowSeconds` (for example, `15s` timeout + `5s` batch window requires at least `95s`).',
       },
       {
         id: 'h2',
-        label: 'Hint 2',
-        text: 'Raise `memoryMb` (>= 512), set `timeoutSeconds` between `15` and `30`, set a positive `reservedConcurrency`, and enable both `deadLetterQueueEnabled: true` and `idempotencyKeyRequired: true`.',
+        label: 'Hint 2 — Concurrency, DLQ Redrive & Idempotency',
+        text: 'Cap SQS ESM `maximumConcurrency` between `2` and `50` (preventing poller-throttle errors that burn retries), configure `redrivePolicy` with Standard DLQ ARN `"arn:aws:sqs:us-east-1:123456789012:order-processor-dlq"` and `maxReceiveCount` between `5` and `20`, and set `idempotencyKeyRequired: true`.',
+      },
+      {
+        id: 'h3',
+        label: 'Hint 3 — Valid Configuration Example',
+        text: 'One valid config uses `memoryMb: 256` (or `512` if lower cold-start latency justifies memory cost), `timeoutSeconds: 20`, `batchingWindowSeconds: 5`, `visibilityTimeoutSeconds: 125` (`6 * 20 + 5`), `maximumConcurrency: 25`, `redrivePolicy: { "deadLetterTargetArn": "arn:aws:sqs:us-east-1:123456789012:order-processor-dlq", "maxReceiveCount": 5 }`, and `idempotencyKeyRequired: true`.',
       },
     ],
     explanation:
-      'In serverless architectures, memory controls proportional CPU allocation, so starving a function at 128 MB inflates cold starts. Setting function timeout safely above p99 (15–25s) while staying below queue visibility timeout (30s) avoids premature termination, capping reserved concurrency prevents overwhelming downstream databases/APIs, a DLQ bounds poison retries, and an idempotency key guarantees at-least-once queue delivery stays safe.',
+      'Per AWS Lambda + Amazon SQS best practices: (1) Set `visibilityTimeoutSeconds >= 6 * timeoutSeconds + batchingWindowSeconds` (and raise the SQS visibility timeout *before* raising Lambda timeout) so throttling backoff retries never let messages become visible while still processing. (2) Tune Lambda memory (`128–10,240 MB`; `1 vCPU` at `1,769 MB`) using CloudWatch memory metrics and AWS Lambda Power Tuning for the specific latency/cost trade-off rather than guessing a universal size—here telemetry shows `128 MB` is near OOM while `256+ MB` clears memory pressure and accelerates cold start. (3) Bound downstream burst via SQS ESM `maximumConcurrency` (`2–1,000`, scenario cap `50`)—or if using function `reservedConcurrency`, keep it `>= 5` and >= total ESM concurrency so SQS pollers are not throttled into DLQ churn. (4) Attach a same-type DLQ `redrivePolicy` (`maxReceiveCount >= 5`), enable `ReportBatchItemFailures` for partial batch success, and enforce idempotency keys because SQS ESM delivery is at-least-once.',
   },
 
   'cloud-practice-fill-blank-block-iops': {

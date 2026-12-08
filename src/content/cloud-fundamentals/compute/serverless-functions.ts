@@ -102,7 +102,7 @@ const eventDrivenCompute: LessonBody = {
     {
       kind: 'practice',
       id: 'cloud-practice-debugging-serverless-timeout',
-      title: 'Debug Serverless Queue Timeout Storms and Duplicate Orders',
+      title: 'Debug AWS Lambda + Amazon SQS Timeout Storms and Duplicate Orders',
     },
   ],
   knowledgeCheck: [

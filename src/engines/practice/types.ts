@@ -143,7 +143,8 @@ export type FieldRuleOperator =
   | 'number-min'
   | 'number-max'
   | 'matches-regex'
-  | 'type-is';
+  | 'type-is'
+  | 'custom';
 
 export interface PracticeFieldRule {
   readonly id: string;
@@ -151,6 +152,8 @@ export interface PracticeFieldRule {
   readonly path: string;
   readonly operator: FieldRuleOperator;
   readonly expected?: unknown;
+  /** Pure deterministic cross-field predicate used when `operator === 'custom'`. */
+  readonly predicate?: (root: unknown) => boolean;
   readonly message: string;
 }
 
