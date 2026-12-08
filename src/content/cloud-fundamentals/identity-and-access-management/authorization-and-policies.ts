@@ -657,6 +657,13 @@ const awsIamPolicies: LessonBody = {
       ],
     },
   ],
+  activityRefs: [
+    {
+      kind: 'practice',
+      id: 'cloud-practice-json-iam-least-privilege',
+      title: 'Harden an Overly Permissive AWS IAM S3 Policy to Least Privilege',
+    },
+  ],
   furtherReading: [
     { label: 'Policy evaluation for requests within a single account', url: 'https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_evaluation-logic_policy-eval-basics.html' },
     { label: 'Cross-account policy evaluation logic', url: 'https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_evaluation-logic-cross-account.html' },

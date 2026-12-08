@@ -511,6 +511,13 @@ export const cloudFundamentalsTrack: LearningPath = {
           lessonId: 'iaas-infrastructure-as-a-service',
           summary: 'Understand the abstraction spectrum from raw VMs to turnkey software applications.',
           prerequisites: ['step-c01-what-is-cloud-computing'],
+          activityRefs: [
+            {
+              kind: 'practice',
+              id: 'cloud-practice-matching-service-models',
+              title: 'Classify Azure and AWS Services by Abstraction Model',
+            },
+          ],
         },
         {
           id: 'step-c03-cloud-deployment-models',
@@ -519,6 +526,13 @@ export const cloudFundamentalsTrack: LearningPath = {
           lessonId: 'public-cloud-architecture',
           summary: 'Examine public, private, hybrid, and multi-cloud strategies and dedicated interconnects.',
           prerequisites: ['step-c02-cloud-service-models'],
+          activityRefs: [
+            {
+              kind: 'practice',
+              id: 'cloud-practice-scenario-deployment-model',
+              title: 'Select a Hybrid Governance and Edge Deployment Architecture',
+            },
+          ],
         },
       ],
     },
@@ -542,6 +556,13 @@ export const cloudFundamentalsTrack: LearningPath = {
           lessonId: 'inside-a-cloud-datacenter',
           summary: 'Tour physical hyper-scale datacenter design and CDN edge points of presence.',
           prerequisites: ['step-c04-regions-and-availability-zones'],
+          activityRefs: [
+            {
+              kind: 'practice',
+              id: 'cloud-practice-choice-edge-vs-az',
+              title: 'Separate Edge Locations (PoPs) from Availability Zones',
+            },
+          ],
         },
         {
           id: 'step-c06-geographic-redundancy-and-data-residency',
@@ -581,6 +602,13 @@ export const cloudFundamentalsTrack: LearningPath = {
           lessonId: 'introduction-to-serverless',
           summary: 'Build event-driven serverless architectures and analyze cold-start characteristics.',
           prerequisites: ['step-c08-containers'],
+          activityRefs: [
+            {
+              kind: 'practice',
+              id: 'cloud-practice-debugging-serverless-timeout',
+              title: 'Debug Serverless Queue Timeout Storms and Duplicate Orders',
+            },
+          ],
         },
       ],
     },
@@ -596,6 +624,13 @@ export const cloudFundamentalsTrack: LearningPath = {
           lessonId: 'storage-models-block-file-object',
           summary: 'Evaluate SSD/HDD block storage performance, IOPS throughput, and snapshot lifecycles.',
           prerequisites: ['step-c07-virtual-machines'],
+          activityRefs: [
+            {
+              kind: 'practice',
+              id: 'cloud-practice-fill-blank-block-iops',
+              title: 'Calculate Cloud Block Storage Throughput and Provisioning Limits',
+            },
+          ],
         },
         {
           id: 'step-c11-object-storage',
@@ -604,6 +639,13 @@ export const cloudFundamentalsTrack: LearningPath = {
           labId: 'replication-and-durability-lab',
           summary: 'Configure bucket lifecycle tiers and inspect 11 nines of durability replication.',
           prerequisites: ['step-c10-block-storage'],
+          activityRefs: [
+            {
+              kind: 'practice',
+              id: 'cloud-practice-json-storage-lifecycle-policy',
+              title: 'Harden Object Storage Public Access Guardrails and Lifecycle Rules',
+            },
+          ],
         },
         {
           id: 'step-c12-file-storage',
@@ -674,6 +716,13 @@ export const cloudFundamentalsTrack: LearningPath = {
           labId: 'iam-policy-evaluation-lab',
           summary: 'Evaluate granular IAM policies, explicit denies, and role-based access control.',
           prerequisites: ['step-c17-identity-and-authentication'],
+          activityRefs: [
+            {
+              kind: 'practice',
+              id: 'cloud-practice-json-iam-least-privilege',
+              title: 'Harden an Overly Permissive AWS IAM S3 Policy to Least Privilege',
+            },
+          ],
         },
         {
           id: 'step-c19-workload-and-federated-identity',
@@ -744,14 +793,28 @@ export const cloudFundamentalsTrack: LearningPath = {
           lessonId: 'how-layer-7-routing-works',
           summary: 'Route HTTP traffic based on URL path, host header, and HTTP method rules.',
           prerequisites: ['step-c24-load-balancing-fundamentals'],
+          activityRefs: [
+            {
+              kind: 'practice',
+              id: 'cloud-practice-json-alb-routing-rules',
+              title: 'Fix Layer 7 Application Load Balancer Listener Rule Shadowing',
+            },
+          ],
         },
         {
           id: 'step-c26-network-load-balancing',
           title: 'Network Load Balancing (Layer 4)',
           conceptId: 'network-load-balancing',
           lessonId: 'how-layer-4-load-balancing-works',
-          summary: 'Deliver ultra-high throughput TCP/UDP packet switching with static Anycast IPs.',
+          summary: 'Deliver ultra-high throughput regional Layer 4 TCP/UDP flow distribution with static regional/zonal IPs and source-IP preservation.',
           prerequisites: ['step-c24-load-balancing-fundamentals'],
+          activityRefs: [
+            {
+              kind: 'practice',
+              id: 'cloud-practice-scenario-l4-load-balancing',
+              title: 'Choose a Regional Layer 4 Load Balancer for Binary TCP Telemetry',
+            },
+          ],
         },
         {
           id: 'step-c27-global-traffic-distribution',
@@ -791,6 +854,13 @@ export const cloudFundamentalsTrack: LearningPath = {
           labId: 'design-a-disaster-recovery-strategy-lab',
           summary: 'Design cross-region disaster recovery strategies balancing RTO, RPO, and budget.',
           prerequisites: ['step-c29-high-availability', 'step-c06-geographic-redundancy-and-data-residency'],
+          activityRefs: [
+            {
+              kind: 'practice',
+              id: 'cloud-practice-ordering-dr-failover',
+              title: 'Sequence a Split-Brain-Safe Cross-Region Disaster Recovery Failover',
+            },
+          ],
         },
       ],
     },
@@ -804,7 +874,7 @@ export const cloudFundamentalsTrack: LearningPath = {
           title: 'Observability Fundamentals',
           conceptId: 'observability-fundamentals',
           labId: 'end-to-end-incident-investigation-lab',
-          summary: 'Investigate production incidents across metrics, logs, and distributed trace traces.',
+          summary: 'Investigate production incidents across metrics, logs, and distributed traces.',
           prerequisites: ['step-c28-auto-scaling'],
         },
         {

@@ -110,7 +110,7 @@ const sharedResponsibility: LessonBody = {
           rows: [
             ['Physical datacenter, hosts, and network', 'Provider', 'Provider', 'Provider'],
             ['Operating system patching', 'Customer', 'Provider', 'Provider'],
-            ['Network controls around the resource', 'Customer', 'Shared — the customer configures firewall rules, private endpoints, and public access', 'Mostly provider'],
+            ['Network controls around the resource', 'Shared — provider isolates the physical/SDN fabric; customer configures VNet/VPC subnets, route tables, NSGs/Security Groups, and firewalls', 'Shared — the customer configures firewall rules, private endpoints, and public access', 'Mostly provider'],
             ['Application code and configuration', 'Customer', 'Customer', 'Provider (configuration settings remain the customer’s)'],
             ['Identities and access', 'Customer', 'Customer', 'Customer'],
             ['Data classification and protection', 'Customer', 'Customer', 'Customer'],

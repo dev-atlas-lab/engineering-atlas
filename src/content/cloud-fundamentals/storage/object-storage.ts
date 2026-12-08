@@ -229,6 +229,13 @@ const securingObjectStorage: LessonBody = {
       ],
     },
   ],
+  activityRefs: [
+    {
+      kind: 'practice',
+      id: 'cloud-practice-json-storage-lifecycle-policy',
+      title: 'Harden Object Storage Public Access Guardrails and Lifecycle Rules',
+    },
+  ],
   knowledgeCheck: [
     {
       id: 'sec-kc-1',

@@ -168,6 +168,46 @@ describe('WeakAreaReview', () => {
     expect(within(item).getByRole('link', { name: /Re-attempt/i })).toHaveAttribute('href', expect.stringContaining('/kubernetes-fundamentals'));
   });
 
+  it('formats net-practice-* and cloud-practice-* titles cleanly and links via learningPaths', () => {
+    useProgressStore.setState({
+      practiceResults: {
+        'net-practice-fill-blank-cidr-subnet': {
+          exerciseId: 'net-practice-fill-blank-cidr-subnet',
+          status: 'attempted',
+          attempts: 1,
+          hintsUsed: 0,
+        },
+        'cloud-practice-json-iam-least-privilege': {
+          exerciseId: 'cloud-practice-json-iam-least-privilege',
+          status: 'attempted',
+          attempts: 2,
+          hintsUsed: 1,
+        },
+      },
+    });
+
+    render(
+      <MemoryRouter>
+        <WeakAreaReview />
+      </MemoryRouter>,
+    );
+
+    const items = screen.getAllByTestId('weak-area-item');
+    expect(items).toHaveLength(2);
+
+    expect(within(items[0]!).getByText('Fill Blank Cidr Subnet')).toBeInTheDocument();
+    expect(within(items[0]!).getByRole('link', { name: /Re-attempt/i })).toHaveAttribute(
+      'href',
+      '/networking-fundamentals/network-addressing/subnets-cidr-and-gateways',
+    );
+
+    expect(within(items[1]!).getByText('Json Iam Least Privilege')).toBeInTheDocument();
+    expect(within(items[1]!).getByRole('link', { name: /Re-attempt/i })).toHaveAttribute(
+      'href',
+      '/cloud-fundamentals/identity-and-access-management/authorization-and-policies',
+    );
+  });
+
   it('identifies and renders local labs with status === "blocked"', () => {
     useProgressStore.setState({
       labs: {

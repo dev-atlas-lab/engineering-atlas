@@ -187,6 +187,13 @@ const blockPerformance: LessonBody = {
       ],
     },
   ],
+  activityRefs: [
+    {
+      kind: 'practice',
+      id: 'cloud-practice-fill-blank-block-iops',
+      title: 'Calculate Cloud Block Storage Throughput and Provisioning Limits',
+    },
+  ],
   knowledgeCheck: [
     {
       id: 'perf-kc-1',
@@ -314,7 +321,7 @@ const awsEbs: LessonBody = {
       blocks: [
         {
           type: 'paragraph',
-          text: 'Amazon Elastic Block Store (EBS) provides block volumes for EC2 instances. Each volume lives in one Availability Zone and is replicated within that AZ; it can only attach to instances in the same AZ. Volume types include General Purpose SSD (gp3, which lets you set IOPS and throughput independently of size, and the older gp2), Provisioned IOPS SSD (io1, io2), and HDD-backed Throughput Optimized (st1) and Cold (sc1). io1 and io2 support Multi-Attach for cluster-aware applications.',
+          text: 'Amazon Elastic Block Store (EBS) provides block volumes for EC2 instances. Each volume lives in one Availability Zone and is replicated within that AZ; it can only attach to instances in the same AZ. Volume types include General Purpose SSD (gp3, which includes 3,000 baseline IOPS and 125 MB/s throughput regardless of volume size and lets you scale IOPS and throughput independently, alongside the older gp2), Provisioned IOPS SSD (io1, io2), and HDD-backed Throughput Optimized (st1) and Cold (sc1). io1 and io2 support Multi-Attach for cluster-aware applications.',
         },
         {
           type: 'paragraph',

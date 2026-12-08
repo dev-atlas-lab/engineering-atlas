@@ -290,7 +290,7 @@ const drStrategiesLesson: LessonBody = {
       blocks: [
         {
           type: 'paragraph',
-          text: 'Because public cloud regions are separated by hundreds or thousands of kilometers, synchronous replication across regions introduces unacceptable latency due to the speed of light in optical fiber (~5ms per 1,000 km round-trip).',
+          text: 'Because public cloud regions are separated by hundreds or thousands of kilometers, synchronous replication across regions introduces unacceptable latency due to the speed of light in silica optical fiber (~5 ms one-way, or ~10 ms round-trip, per 1,000 km).',
         },
         {
           type: 'list',
@@ -303,6 +303,13 @@ const drStrategiesLesson: LessonBody = {
     },
   ],
   visualization: drStrategiesSpectrumScene,
+  activityRefs: [
+    {
+      kind: 'practice',
+      id: 'cloud-practice-ordering-dr-failover',
+      title: 'Sequence a Split-Brain-Safe Cross-Region Disaster Recovery Failover',
+    },
+  ],
   knowledgeCheck: [
     {
       id: 'dr-strategy-tradeoff-scenario',
@@ -402,9 +409,9 @@ const azureDisasterRecovery: LessonBody = {
     ],
     limitations: [
       'GRS read access requires explicit opt-in to RA-GRS endpoint.',
-      'Manual failover of storage accounts initiates an irrevocable primary DNS switch.',
+      'Customer-managed storage failover distinguishes planned failover (zero data loss, supports planned failback) from unplanned failover during a primary outage (converts to LRS in the secondary region with potential RPO data loss until geo-redundancy is re-enabled and resynchronized).',
     ],
-    documentationUrl: 'https://learn.microsoft.com/azure/site-recovery/site-recovery-overview',
+    documentationUrl: 'https://learn.microsoft.com/en-us/azure/site-recovery/site-recovery-overview',
   },
   visualization: drStrategiesSpectrumScene,
   knowledgeCheck: [
@@ -569,7 +576,7 @@ const disasterRecoveryComparison: LessonBody = {
           headers: ['Architecture Component', 'Microsoft Azure', 'Amazon Web Services (AWS)'],
           rows: [
             ['DRaaS Replication Engine', 'Azure Site Recovery (ASR)', 'AWS Elastic Disaster Recovery (AWS DRS)'],
-            ['Cross-Region Database Sync', 'Azure SQL Auto-Failover Groups / Cosmos DB Multi-Region', 'Amazon RDS / Aurora Global Database (storage-level <1s sync)'],
+            ['Cross-Region Database Sync', 'Azure SQL Failover Groups / Cosmos DB Multi-Region', 'Amazon RDS Cross-Region Read Replicas (async) / Amazon Aurora Global Database (storage-level <1s typical sync)'],
             ['Object Storage Geo-Replication', 'GRS / GZRS / RA-GRS (Automated paired region replication)', 'Amazon S3 Cross-Region Replication (CRR) with RTC (15-min SLA)'],
             ['Global DNS / Anycast Rerouting', 'Azure Traffic Manager (DNS) / Azure Front Door (Anycast)', 'Amazon Route 53 (DNS Failover) / AWS Global Accelerator (Anycast)'],
             ['Backup Orchestration', 'Azure Backup (Cross-Region Restore enabled)', 'AWS Backup (Cross-Region, Cross-Account Backup Vaults)'],

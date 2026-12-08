@@ -376,7 +376,7 @@ const vnetsVpcsAndAzScopeLesson: LessonBody = {
         },
         {
           type: 'paragraph',
-          text: 'Never assume a 1-to-1 subnet translation when porting architectures between AWS and Azure. An AWS Application Load Balancer refuses to deploy unless given at least two subnets in distinct AZs; by contrast, an Azure Standard Load Balancer has no subnet placement at all (its frontend IP distributes across zone-redundant backend NICs in a single regional VNet), whereas Azure Application Gateway requires its own dedicated subnet.',
+          text: 'Never assume a 1-to-1 subnet translation when porting architectures between AWS and Azure. An AWS Application Load Balancer refuses to deploy unless given at least two subnets in distinct AZs; by contrast, a public Azure Standard Load Balancer has no subnet placement (its frontend uses a regional Public IP distributing across zone-redundant backend NICs, whereas an internal Azure Standard Load Balancer requires a private frontend IP inside a specific VNet subnet), and Azure Application Gateway requires its own dedicated subnet.',
         },
       ],
     },

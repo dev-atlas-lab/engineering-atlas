@@ -99,13 +99,13 @@ const subnetPlanning: LessonBody = {
       blocks: [
         {
           type: 'paragraph',
-          text: 'Both Azure and AWS reserve five addresses in every subnet — the first four and the last — for the network address, the virtual router, DNS, future use, and the broadcast address. A /24 therefore offers 251 assignable addresses, not 254. The reservation matters most for small subnets: a /28 has only 11 usable addresses.',
+          text: 'Both Azure and AWS reserve five addresses in every IPv4 subnet — the first four and the last — so a /24 offers 251 assignable addresses rather than 254, and a /28 has only 11 usable addresses. Both reserve .0 (network), .1 (default gateway/router), and the last address (broadcast), while differing on .2 and .3: AWS assigns .2 to the VPC DNS server and reserves .3 for future use, whereas Azure reserves both .2 and .3 to map Azure DNS IPs into the VNet space.',
         },
         {
           type: 'comparisonTable',
           headers: ['', 'Azure', 'AWS'],
           rows: [
-            ['Reserved per subnet', 'Five (first four and last)', 'Five (first four and last)'],
+            ['Reserved per subnet', 'Five (.0 net, .1 gateway, .2–.3 Azure DNS mapping, last broadcast)', 'Five (.0 net, .1 VPC router, .2 DNS, .3 future use, last broadcast)'],
             ['Smallest IPv4 subnet', '/29', '/28'],
             ['Largest IPv4 subnet', 'Bounded by the virtual network’s address space', '/16'],
           ],

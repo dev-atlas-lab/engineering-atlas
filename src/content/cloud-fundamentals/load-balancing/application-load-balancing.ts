@@ -44,6 +44,13 @@ const howL7RoutingWorks: LessonBody = {
     },
   ],
   visualization: l7RoutingScene,
+  activityRefs: [
+    {
+      kind: 'practice',
+      id: 'cloud-practice-json-alb-routing-rules',
+      title: 'Fix Layer 7 Application Load Balancer Listener Rule Shadowing',
+    },
+  ],
   knowledgeCheck: [
     {
       id: 'alb-1',

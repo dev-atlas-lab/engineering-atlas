@@ -70,7 +70,7 @@ export const cloudDeploymentModels: ConceptMeta = {
     'Identify drivers for hybrid architectures including latency, legacy systems, data residency, and compliance regulations',
     'Understand dedicated hybrid interconnects (ExpressRoute, Direct Connect) versus site-to-site VPNs',
     'Explain multi-cloud architectures, vendor lock-in mitigation, and the realities of cross-cloud data transfer costs',
-    'Compare hybrid and edge offerings between Microsoft Azure (Azure Arc, Azure Stack) and AWS (AWS Outposts, Direct Connect)',
+    'Compare hybrid and edge offerings between Microsoft Azure (Azure Arc, Azure Local) and AWS (AWS Outposts, Direct Connect)',
   ],
   prerequisites: ['what-is-cloud-computing', 'cloud-service-models'],
   relatedConcepts: ['what-is-cloud-computing', 'connecting-networks', 'geographic-redundancy-and-data-residency'],

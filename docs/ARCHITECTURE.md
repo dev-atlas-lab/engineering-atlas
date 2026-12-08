@@ -182,7 +182,7 @@ All data is stored locally in the browser.
 - Graceful degradation if storage is unavailable (private browsing).
 - Export/import progress as JSON (future consideration).
 
-> **Proposed evolution (ADR-011, not yet implemented):** [ADR-011](decisions/ADR-011-learning-progress-and-path-model.md) (`Proposed`) proposes keeping the single `progressStore` footprint (ADR-006) while upgrading its IndexedDB payload to `PersistedProgressV2` (`schemaVersion: 2`) with `v1 → v2` migration, separated completion/correctness/mastery/verification tracking, `lastVisited` resume state, and client-side JSON export/import.
+> **Implemented evolution (ADR-011):** [ADR-011](decisions/ADR-011-learning-progress-and-path-model.md) (`Implemented`) keeps the single `progressStore` footprint (ADR-006) while upgrading its IndexedDB payload to `PersistedProgressV2` (`schemaVersion: 2`) with `v1 → v2` migration, separated completion/correctness/mastery/verification tracking, `lastVisited` resume state, and client-side JSON export/import.
 
 ---
 
@@ -235,7 +235,7 @@ Content is code: no CMS, no content API. "Lazy" means a dynamic `import()` of a 
 - **Pages:** lesson and lab pages render their heading, breadcrumbs and `LessonNav` from metadata straight away, then render the body when it loads. Discovery and Learning Path overview pages never load concept content.
 - **Recovery:** a failed download offers a full page reload. Chromium caches a failed dynamic import for the life of the page, so retrying in place cannot work.
 
-See `docs/decisions/ADR-007-per-concept-content-loading.md` and `docs/decisions/ADR-011-learning-progress-and-path-model.md` (Slice A implemented; progress v2 planned for Slice E).
+See `docs/decisions/ADR-007-per-concept-content-loading.md` and `docs/decisions/ADR-011-learning-progress-and-path-model.md` (Implemented across Slices A–F3, including `PersistedProgressV2` and `LearningPath` integration).
 
 ---
 

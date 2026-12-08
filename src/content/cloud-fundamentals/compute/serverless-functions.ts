@@ -98,6 +98,13 @@ const eventDrivenCompute: LessonBody = {
     },
   ],
   visualization: serverlessRequestFlowScene,
+  activityRefs: [
+    {
+      kind: 'practice',
+      id: 'cloud-practice-debugging-serverless-timeout',
+      title: 'Debug Serverless Queue Timeout Storms and Duplicate Orders',
+    },
+  ],
   knowledgeCheck: [
     {
       id: 'event-driven-kc-1',

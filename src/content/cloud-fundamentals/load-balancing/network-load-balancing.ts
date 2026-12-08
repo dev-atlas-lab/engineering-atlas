@@ -88,7 +88,7 @@ const azureLoadBalancer: LessonBody = {
       blocks: [
         {
           type: 'paragraph',
-          text: 'Azure Load Balancer is a regional Layer 4 (TCP/UDP) load balancer. It distributes flows to a backend pool using a hash of the connection tuple, supports inbound and outbound scenarios, and can be zone-redundant. The Standard tier supports TCP, HTTP, and HTTPS health probes; a backend is removed from rotation after a configured number of consecutive probe failures. Because it is Layer 4, it does not read HTTP — host/path routing and TLS termination for routing belong to Application Gateway or Front Door.',
+          text: 'Azure Load Balancer is a regional Layer 4 (TCP/UDP) load balancer. It distributes flows to a backend pool using a hash of the connection tuple, supports inbound and outbound scenarios, and can be zone-redundant. Following the retirement of the Basic SKU on September 30, 2025, the Standard tier (alongside Gateway SKU for NVA chaining) is the baseline: it supports TCP, HTTP, and HTTPS health probes and removes a backend from rotation after a configured number of consecutive probe failures. Because it is Layer 4, it does not read HTTP — host/path routing and TLS termination for routing belong to Application Gateway or Front Door.',
         },
         {
           type: 'callout',
@@ -113,7 +113,10 @@ const azureLoadBalancer: LessonBody = {
       'Health check': 'Health probe (TCP/HTTP/HTTPS)',
       'Frontend': 'Frontend IP configuration',
     },
-    architecturalNotes: ['Regional and Layer 4; it does not read HTTP.', 'Standard tier adds HTTPS probes and zone redundancy.'],
+    architecturalNotes: [
+      'Regional and Layer 4; it does not read HTTP.',
+      'Standard tier is the baseline SKU (Basic SKU retired September 30, 2025) with HTTPS probes and zone redundancy.',
+    ],
     limitations: ['No host/path routing or TLS termination for routing (use Application Gateway or Front Door).'],
     documentationUrl: 'https://learn.microsoft.com/en-us/azure/load-balancer/load-balancer-overview',
   },
@@ -212,6 +215,13 @@ const comparison: LessonBody = {
           text: 'Both are regional Layer 4 balancers and pair cleanly. A notable difference: NLB offers a native TLS listener to terminate TLS at Layer 4, whereas on Azure, TLS termination for routing is an Application Gateway/Front Door (Layer 7) job.',
         },
       ],
+    },
+  ],
+  activityRefs: [
+    {
+      kind: 'practice',
+      id: 'cloud-practice-scenario-l4-load-balancing',
+      title: 'Choose a Regional Layer 4 Load Balancer for Binary TCP Telemetry',
     },
   ],
   knowledgeCheck: [

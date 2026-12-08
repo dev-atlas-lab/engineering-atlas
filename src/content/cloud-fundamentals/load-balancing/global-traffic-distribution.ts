@@ -240,13 +240,13 @@ const comparison: LessonBody = {
           rows: [
             ['DNS-based routing', 'Traffic Manager', 'Route 53 routing policies'],
             ['Anycast HTTP edge (proxy, cache, WAF)', 'Front Door', 'CloudFront (+ origin failover); ALB behind it'],
-            ['Anycast L4 acceleration (TCP/UDP, static IPs)', '— (no direct equivalent)', 'Global Accelerator'],
+            ['Anycast L4 acceleration (TCP/UDP, static IPs)', 'Azure Cross-region Load Balancer (Global tier; fronts regional Standard LBs across supported regions)', 'Global Accelerator'],
           ],
         },
         {
           type: 'callout',
           tone: 'warning',
-          text: 'Azure bundles global HTTP routing, caching, and WAF into Front Door; AWS composes them from CloudFront, Route 53, and ALB, and adds Global Accelerator for Layer 4 anycast that Azure has no direct match for. Do not pair “Front Door = CloudFront” blindly — they overlap but are not equivalent.',
+          text: 'Azure bundles global HTTP routing, caching, and WAF into Front Door (L7), and provides Azure Cross-region Load Balancer (Global tier) for a static global L4 Anycast IP across supported home regions. AWS composes L7 edge delivery from CloudFront, Route 53, and ALB, and offers AWS Global Accelerator for global L4 Anycast across ALB, NLB, EC2, and EIP endpoints. Do not pair "Front Door = CloudFront" blindly — layer and scope matter.',
         },
       ],
     },
@@ -255,13 +255,28 @@ const comparison: LessonBody = {
     {
       id: 'gtd-cmp-1',
       type: 'single-choice',
-      prompt: 'Which capability has no direct Azure equivalent?',
+      prompt: 'Which comparison accurately captures global Layer 4 Anycast vs. Layer 7 HTTP edge services on Azure and AWS?',
       difficulty: 'advanced',
       learningObjective: 'Map Azure and AWS global routing services by mechanism, not marketing category',
       options: [
-        { id: 'a', label: 'Anycast Layer 4 (TCP/UDP) acceleration with static anycast IPs, like AWS Global Accelerator', correct: true, explanation: 'Correct — Azure Front Door is Layer 7; there is no direct Azure L4 anycast acceleration equivalent.' },
-        { id: 'b', label: 'DNS-based routing', correct: false, explanation: 'Azure Traffic Manager provides this.' },
-        { id: 'c', label: 'Global HTTP edge with caching and WAF', correct: false, explanation: 'Azure Front Door provides this.' },
+        {
+          id: 'a',
+          label: 'Azure uses Cross-region Load Balancer for global Layer 4 Anycast (across supported regions) and Front Door for Layer 7; AWS uses Global Accelerator for Layer 4 Anycast and CloudFront + ALB for Layer 7',
+          correct: true,
+          explanation: 'Correct — Front Door and CloudFront operate at Layer 7 HTTP, whereas Azure Cross-region Load Balancer and AWS Global Accelerator provide global Layer 4 TCP/UDP Anycast.',
+        },
+        {
+          id: 'b',
+          label: 'Traffic Manager and Route 53 both terminate client TCP connections at global Anycast edges',
+          correct: false,
+          explanation: 'Both Traffic Manager and Route 53 are DNS-based routing services; neither sits in the client data path.',
+        },
+        {
+          id: 'c',
+          label: 'Azure Front Door and CloudFront both forward arbitrary raw UDP game traffic directly to VMs',
+          correct: false,
+          explanation: 'Both are HTTP/HTTPS Layer 7 edge services, not raw TCP/UDP Layer 4 forwarders.',
+        },
       ],
     },
   ],

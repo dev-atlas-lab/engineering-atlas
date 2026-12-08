@@ -47,7 +47,7 @@ function findLessonLocation(lessonId: string) {
 }
 
 function formatPracticeTitle(exerciseId: string): string {
-  const cleaned = exerciseId.replace(/^(k8s-)?practice-/, '');
+  const cleaned = exerciseId.replace(/^(?:(?:k8s|net|cloud)-)?practice-/, '');
   return cleaned
     .split('-')
     .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
